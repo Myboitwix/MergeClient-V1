@@ -1,0 +1,57 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.18.4'
+    id 'maven-publish'
+}
+
+def minecraftVersion = providers.gradleProperty('minecraft_version').getOrElse('1.21.4')
+def yarnVersion = providers.gradleProperty('yarn_version').getOrElse('1.21.4+build.8')
+def fabricLoaderVersion = providers.gradleProperty('fabric_loader_version').getOrElse('0.19.5')
+def fabricApiVersion = providers.gradleProperty('fabric_api_version').getOrElse('0.119.2+1.21.4')
+def modVersion = providers.gradleProperty('mod_version').getOrElse('1.0.0')
+
+version = modVersion
+group = 'com.mergeclient'
+base { archivesName = "mergeclient-pvp-${minecraftVersion}" }
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    mappings "net.fabricmc:yarn:${yarnVersion}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${fabricLoaderVersion}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+}
+
+def compatibilityJavaDir = providers.gradleProperty('compat_java_dir').orNull
+if (compatibilityJavaDir) {
+    sourceSets.main.java.setSrcDirs([file(compatibilityJavaDir)])
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'minecraftVersion', minecraftVersion
+    inputs.property 'fabricLoaderVersion', fabricLoaderVersion
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version,
+               'minecraftVersion': minecraftVersion,
+               'fabricLoaderVersion': fabricLoaderVersion
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.named('jar') {
+    archiveFileName = "mergeclient-pvp-${minecraftVersion}-${modVersion}.jar"
+}

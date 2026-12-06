@@ -1,0 +1,335 @@
+package com.mergeclient.pvp;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Hud;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+public final class PvPHud {
+    private PvPHud() {}
+    private static final int WHITE = 0xFFF3F7FF;
+
+    /** One movable HUD element. Width and height are measured before the HUD scale is applied. */
+    record Element(String id, int x, int y, int w, int h, String line, List<Effect> effects) {}
+    private record Effect(Holder<MobEffect> type, int amplifier, int ticks, boolean infinite) {}
+
+    private static final int TILE = 26, TILE_GAP = 2, COLUMNS = 4;
+
+    static int hudScale() { return Math.max(1, Math.min(3, MergeClientPvP.number("hud.scale", 1))); }
+
+    public static void render(Minecraft mc, GuiGraphicsExtractor draw) {
+        if (mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
+        if (mc.gui.screen() instanceof HudEditorScreen) return;
+        Player p = mc.player;
+        for (Element e : layout(mc, false)) drawElement(mc, draw, e);
+
+        if (MergeClientPvP.enabled("waypoints.enabled", true)) renderWaypoints(mc, draw);
+
+        if (MergeClientPvP.enabled("visual.hit_color", false) && p.tickCount - MergeClientPvP.lastHitAge() >= 0
+                && p.tickCount - MergeClientPvP.lastHitAge() <= 5) {
+            int flash = (0x99 << 24) | (MergeClientPvP.number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF);
+            int inset = 3, sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
+            draw.fill(0, 0, sw, inset, flash);
+            draw.fill(0, sh - inset, sw, sh, flash);
+            draw.fill(0, 0, inset, sh, flash);
+            draw.fill(sw - inset, 0, sw, sh, flash);
+        }
+        if (MergeClientPvP.enabled("hud.custom_crosshair", false)) {
+            int cx = mc.getWindow().getGuiScaledWidth() / 2, cy = mc.getWindow().getGuiScaledHeight() / 2;
+            int gap = MergeClientPvP.number("crosshair.gap", 4), len = MergeClientPvP.number("crosshair.length", 5), thick = MergeClientPvP.number("crosshair.thickness", 1);
+            int color = MergeClientPvP.number("crosshair.color", 0xFF62B8FF);
+            draw.fill(cx - len - gap, cy - thick / 2, cx - gap, cy + (thick + 1) / 2, color);
+            draw.fill(cx + gap, cy - thick / 2, cx + gap + len, cy + (thick + 1) / 2, color);
+            draw.fill(cx - thick / 2, cy - len - gap, cx + (thick + 1) / 2, cy - gap, color);
+            draw.fill(cx - thick / 2, cy + gap, cx + (thick + 1) / 2, cy + gap + len, color);
+        }
+    }
+
+    // ------------------------------------------------------------------ HUD elements
+    /** Builds the enabled HUD elements. In sample mode (HUD editor) empty elements show placeholder content. */
+    static List<Element> layout(Minecraft mc, boolean sample) {
+        List<Element> out = new ArrayList<>();
+        Player p = mc.player;
+        if (p == null) return out;
+        if (MergeClientPvP.enabled("hud.fps", true)) line(mc, out, "fps", "FPS  " + mc.getFps());
+        if (MergeClientPvP.enabled("hud.ping", true)) {
+            var connection = mc.getConnection();
+            var entry = connection == null ? null : connection.getPlayerInfo(p.getUUID());
+            line(mc, out, "ping", "PING  " + (entry == null ? "-" : entry.getLatency() + " ms"));
+        }
+        if (MergeClientPvP.enabled("hud.coords", true)) line(mc, out, "coords", String.format("XYZ  %d / %d / %d", p.getBlockX(), p.getBlockY(), p.getBlockZ()));
+        if (MergeClientPvP.enabled("hud.direction", true)) line(mc, out, "direction", "FACING  " + p.getDirection().getName().toUpperCase());
+        if (MergeClientPvP.enabled("hud.keystrokes", true)) {
+            int w = 204, h = 22;
+            int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4 : 4;
+            x = MergeClientPvP.number("hud.pos.keys.x", x);
+            int y = MergeClientPvP.number("hud.pos.keys.y", (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + 4 * 12 * hudScale());
+            out.add(new Element("keys", x, y, w, h, null, null));
+        }
+        if (MergeClientPvP.enabled("hud.cps", true)) line(mc, out, "cps", "CPS  L " + MergeClientPvP.cps(0) + "  R " + MergeClientPvP.cps(1));
+        if (MergeClientPvP.enabled("hud.armor", true)) {
+            int total = 0, pieces = 0;
+            for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                var stack = p.getItemBySlot(slot);
+                if (!stack.isEmpty() && stack.isDamageableItem()) { total += Math.max(0, 100 - (int) (100.0 * stack.getDamageValue() / stack.getMaxDamage())); pieces++; }
+            }
+            line(mc, out, "armor", "ARMOR  " + (pieces == 0 ? "-" : (total / pieces) + "%"));
+        }
+        if (MergeClientPvP.enabled("hud.combo", true) && (sample || MergeClientPvP.combo() > 0)) line(mc, out, "combo", "COMBO  " + MergeClientPvP.combo());
+        if (MergeClientPvP.enabled("hud.reach", false)) {
+            if (mc.hitResult instanceof EntityHitResult hit) line(mc, out, "reach", String.format("TARGET DIST  %.2f m", p.distanceTo(hit.getEntity())));
+            else if (sample) line(mc, out, "reach", "TARGET DIST  3.00 m");
+        }
+        if (MergeClientPvP.enabled("hud.potions", true)) {
+            List<Effect> effects = new ArrayList<>();
+            for (MobEffectInstance i : p.getActiveEffects()) effects.add(new Effect(i.getEffect(), i.getAmplifier(), i.getDuration(), i.isInfiniteDuration()));
+            effects.sort(Comparator.comparing((Effect e) -> e.type().value().getDescriptionId()));
+            if (effects.isEmpty() && sample) {
+                effects.add(new Effect(MobEffects.SPEED, 1, 1240, false));
+                effects.add(new Effect(MobEffects.STRENGTH, 0, 9600, false));
+                effects.add(new Effect(MobEffects.FIRE_RESISTANCE, 0, 160, false));
+            }
+            if (!effects.isEmpty()) {
+                int cols = Math.min(COLUMNS, effects.size()), rows = (effects.size() + COLUMNS - 1) / COLUMNS;
+                int w = cols * (TILE + TILE_GAP) - TILE_GAP, h = rows * (TILE + TILE_GAP) - TILE_GAP;
+                int x = MergeClientPvP.number("hud.pos.potions.x", mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4);
+                int y = MergeClientPvP.number("hud.pos.potions.y", 4);
+                out.add(new Element("potions", x, y, w, h, null, effects));
+            }
+        }
+        return out;
+    }
+
+    /** Adds a text element. Positions are stored per module, so enabling one mod never moves another. */
+    private static void line(Minecraft mc, List<Element> out, String id, String text) {
+        int w = mc.font.width(text) + 6, h = 12;
+        int slot = 0;
+        for (Element e : out) if (e.line() != null) slot++;
+        int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4 : 4;
+        x = MergeClientPvP.number("hud.pos." + id + ".x", x);
+        int y = MergeClientPvP.number("hud.pos." + id + ".y", (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + slot * 12 * hudScale());
+        out.add(new Element(id, x, y, w, h, text, null));
+    }
+
+    static void drawElement(Minecraft mc, GuiGraphicsExtractor draw, Element e) {
+        var m = draw.pose();
+        RenderCompat.push(m);
+        RenderCompat.translate(m, (float) e.x(), (float) e.y(), 0f);
+        RenderCompat.scale(m, hudScale(), hudScale(), 1f);
+        if (e.line() != null) {
+            if (MergeClientPvP.enabled("hud.background", false)) draw.fill(0, 0, e.w(), e.h(), 0x80000000);
+            draw.text(mc.font, Component.literal(e.line()), 3, 2, WHITE, true);
+        } else if ("keys".equals(e.id())) {
+            drawKeystrokes(mc, draw);
+        } else {
+            for (int i = 0; i < e.effects().size(); i++)
+                drawEffect(mc, draw, e.effects().get(i), (i % COLUMNS) * (TILE + TILE_GAP), (i / COLUMNS) * (TILE + TILE_GAP));
+        }
+        RenderCompat.pop(m);
+    }
+
+    /** Compact outlined keycaps matching the classic Minecraft keystrokes layout. */
+    private static void drawKeystrokes(Minecraft mc, GuiGraphicsExtractor draw) {
+        int accent = MergeClientPvP.accent();
+        var options = mc.options;
+        draw.text(mc.font, Component.literal("KEYS"), 0, 4, WHITE, true);
+        int[] xs = {34, 48, 62, 76};
+        net.minecraft.client.KeyMapping[] movement = {
+                options.keyUp, options.keyLeft, options.keyDown, options.keyRight
+        };
+        for (int i = 0; i < movement.length; i++)
+            drawKey(mc, draw, movement[i], xs[i], 3, 9, accent);
+        draw.text(mc.font, Component.literal("JUMP"), 101, 4, WHITE, true);
+        drawKey(mc, draw, options.keyJump, 143, 3, 9, accent);
+    }
+
+    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw,
+                                net.minecraft.client.KeyMapping binding,
+                                int x, int y, int width, int accent) {
+        boolean pressed = binding.isDown();
+        int edge = pressed ? accent : 0xFFD7D9DE;
+        draw.fill(x, y, x + width, y + 10, edge);
+        draw.fill(x + 1, y + 1, x + width - 1, y + 9, pressed ? 0xFF303030 : 0xFF050505);
+        String label = binding.getTranslatedKeyMessage().getString().toUpperCase();
+        if (label.length() > 3) label = label.substring(0, 3);
+        int tw = mc.font.width(label);
+        draw.text(mc.font, Component.literal(label), x + (width - tw) / 2, y + 1,
+                pressed ? accent : WHITE, true);
+    }
+
+    /** Beveled slot with the effect icon, level in the top right and time left in the bottom left. */
+    private static void drawEffect(Minecraft mc, GuiGraphicsExtractor draw, Effect e, int x, int y) {
+        draw.fill(x + 1, y, x + TILE - 1, y + TILE, 0xFF0C0E10);
+        draw.fill(x, y + 1, x + TILE, y + TILE - 1, 0xFF0C0E10);
+        draw.fill(x + 1, y + 1, x + TILE - 1, y + TILE - 1, 0xFF6A7076);
+        draw.fill(x + 2, y + 2, x + TILE - 2, y + TILE - 2, 0xE61B1F22);
+        draw.fill(x + 2, y + TILE - 3, x + TILE - 2, y + TILE - 2, 0xFF33383D);
+        draw.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(e.type()), x + 4, y + 3, 18, 18);
+        var m = draw.pose();
+        RenderCompat.push(m);
+        // Newer GUI matrix stacks are 2D; sequential draw order keeps labels above the icon.
+        if (e.amplifier() > 0) {
+            String level = roman(e.amplifier() + 1);
+            draw.text(mc.font, level, x + TILE - 2 - mc.font.width(level), y + 2, WHITE, true);
+        }
+        String time = e.infinite() ? "\u221e" : e.ticks() >= 72000 ? (e.ticks() / 72000) + "h"
+                : e.ticks() >= 12000 ? (e.ticks() / 1200) + "m" : formatTime(e.ticks());
+        int color = !e.infinite() && e.ticks() <= 200 ? 0xFFFF5555 : WHITE;
+        draw.text(mc.font, time, x + 2, y + TILE - 9, color, true);
+        RenderCompat.pop(m);
+    }
+
+    private static String roman(int n) {
+        String[] r = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+        return n >= 1 && n <= r.length ? r[n - 1] : Integer.toString(n);
+    }
+
+    // ------------------------------------------------------------------ waypoints in the world
+    private static void renderWaypoints(Minecraft mc, GuiGraphicsExtractor draw) {
+        Camera cam = mc.gameRenderer.mainCamera();
+        if (cam == null) return;
+        int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
+        float fov = MergeClientPvP.worldFov();
+        String dimension = mc.level.dimension().identifier().toString();
+        boolean beams = MergeClientPvP.enabled("waypoints.beam", false);
+        int maxDistance = MergeClientPvP.number("waypoint.max_distance", 0);
+        double beamHeight = MergeClientPvP.number("waypoint.beam_height", 256);
+        Vec3 camPos = cam.position();
+
+        for (MergeClientPvP.Waypoint wp : MergeClientPvP.WAYPOINTS) {
+            if (!wp.visible() || !wp.dimension().equals(dimension)) continue;
+            double cx = Math.floor(wp.x()) + 0.5, cz = Math.floor(wp.z()) + 0.5; // block center
+            double dx = cx - camPos.x, dy = wp.y() - camPos.y, dz = cz - camPos.z;
+            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (maxDistance > 0 && distance > maxDistance) continue;
+            if (beams) drawBeam(draw, cam, cx, wp.y(), cz, beamHeight, wp.color(), sw, sh, fov);
+            double[] label = project(cam, cx, wp.y() + 1.6, cz, sw, sh, fov);
+            if (label != null && label[0] > -40 && label[0] < sw + 40 && label[1] > 0 && label[1] < sh + 20 && distance > 1.5)
+                drawLabel(mc, draw, wp, (int) Math.round(label[0]), (int) Math.round(label[1]), distance);
+        }
+    }
+
+    /** Colored square with the initial (a skull for deaths), then the name and the distance in meters. */
+    private static void drawLabel(Minecraft mc, GuiGraphicsExtractor draw, MergeClientPvP.Waypoint wp, int sx, int sy, double distance) {
+        var font = mc.font;
+        String name = wp.name().isEmpty() ? "Waypoint" : wp.name();
+        String dist = String.format("%.1fm", distance);
+        if (wp.death()) {
+            drawSkull(draw, sx - 9, sy - 40);
+        } else {
+            int color = 0xC8000000 | (wp.color() & 0xFFFFFF);
+            draw.fill(sx - 9, sy - 41, sx + 9, sy - 20, color);
+            String initial = name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase();
+            var m = draw.pose();
+            RenderCompat.push(m);
+            RenderCompat.translate(m, sx - (font.width(initial) - 1) * 0.75f, sy - 36f, 0f);
+            RenderCompat.scale(m, 1.5f, 1.5f, 1f);
+            draw.text(font, initial, 0, 0, WHITE, true);
+            RenderCompat.pop(m);
+        }
+        tag(mc, draw, name, sx, sy - 18);
+        tag(mc, draw, dist, sx, sy - 8);
+    }
+
+    private static void tag(Minecraft mc, GuiGraphicsExtractor draw, String s, int sx, int y) {
+        int w = mc.font.width(s);
+        draw.fill(sx - w / 2 - 2, y - 1, sx - w / 2 + w + 1, y + 9, 0x59000000);
+        draw.text(mc.font, s, sx - w / 2, y, WHITE, true);
+    }
+
+    private static final String[] SKULL = {
+            ".#######.", "#########", "#########", "#..###..#", "#..###..#", "####.####", ".#######.", "..#.#.#..", "..#.#.#.."};
+
+    private static void drawSkull(GuiGraphicsExtractor draw, int x, int y) {
+        for (int row = 0; row < SKULL.length; row++)
+            for (int col = 0; col < SKULL[row].length(); col++)
+                if (SKULL[row].charAt(col) == '#') draw.fill(x + col * 2, y + row * 2, x + col * 2 + 2, y + row * 2 + 2, WHITE);
+    }
+
+    /**
+     * Thin vertical beam rising from the waypoint. It is built in screen space from the real 3D line, so it stays
+     * thin at any distance and is visible from far away. Near-plane clipping handles beams you are standing next to.
+     */
+    private static void drawBeam(GuiGraphicsExtractor draw, Camera cam, double wx, double wy, double wz, double height,
+                                 int color, int sw, int sh, float fov) {
+        double[] a = toCamera(cam, wx, wy, wz);
+        double[] b = toCamera(cam, wx, wy + height, wz);
+        final double near = 0.15;
+        if (a[2] < near && b[2] < near) return;
+        if (a[2] < near) a = lerpToNear(a, b, near);
+        else if (b[2] < near) b = lerpToNear(b, a, near);
+        double[] pa = toScreen(a, sw, sh, fov), pb = toScreen(b, sw, sh, fov);
+        double dy = pb[1] - pa[1];
+        if (Math.abs(dy) < 2.0) return;
+        int rgb = color & 0xFFFFFF;
+        int top = (int) Math.max(0, Math.floor(Math.min(pa[1], pb[1])));
+        int bottom = (int) Math.min(sh, Math.ceil(Math.max(pa[1], pb[1])));
+        for (int row = top; row < bottom; row++) {
+            double t = (row - pa[1]) / dy;
+            double t2 = (row + 1 - pa[1]) / dy;
+            if (t < 0 || t > 1) continue;
+            int xa = (int) Math.round(pa[0] + t * (pb[0] - pa[0]));
+            int xb = (int) Math.round(pa[0] + t2 * (pb[0] - pa[0]));
+            int lo = Math.min(xa, xb), hi = Math.max(xa, xb) + 1;
+            if (hi < 0 || lo > sw) continue;
+            // brightest at the base of the beam, fading as it climbs
+            int core = (int) (210 - 150 * Math.min(1.0, Math.abs(t)));
+            draw.fill(lo - 1, row, hi + 1, row + 1, ((core / 4) << 24) | rgb);
+            draw.fill(lo, row, hi, row + 1, (core << 24) | rgb);
+        }
+    }
+
+    private static double[] lerpToNear(double[] behind, double[] front, double near) {
+        double t = (near - behind[2]) / (front[2] - behind[2]);
+        return new double[]{
+                behind[0] + t * (front[0] - behind[0]),
+                behind[1] + t * (front[1] - behind[1]),
+                near};
+    }
+
+    /** World position -> camera space (x = right, y = up, z = forward). */
+    private static double[] toCamera(Camera cam, double wx, double wy, double wz) {
+        Vec3 c = cam.position();
+        double rx = wx - c.x, ry = wy - c.y, rz = wz - c.z;
+        double yaw = Math.toRadians(cam.yaw()), pitch = Math.toRadians(cam.xRot());
+        double fx = -Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch);
+        double sx = -Math.cos(yaw), sy = 0.0, sz = -Math.sin(yaw);      // right
+        double ux = sy * fz - sz * fy, uy = sz * fx - sx * fz, uz = sx * fy - sy * fx; // up = right x forward
+        return new double[]{
+                rx * sx + ry * sy + rz * sz,
+                rx * ux + ry * uy + rz * uz,
+                rx * fx + ry * fy + rz * fz};
+    }
+
+    private static double[] toScreen(double[] cs, int sw, int sh, float fov) {
+        double tanHalf = Math.tan(Math.toRadians(fov) / 2.0);
+        double aspect = sw / (double) sh;
+        double ndcX = cs[0] / (cs[2] * tanHalf * aspect);
+        double ndcY = cs[1] / (cs[2] * tanHalf);
+        return new double[]{(ndcX * 0.5 + 0.5) * sw, (0.5 - ndcY * 0.5) * sh};
+    }
+
+    /** Returns {screenX, screenY} or null when the point is behind the camera. */
+    private static double[] project(Camera cam, double wx, double wy, double wz, int sw, int sh, float fov) {
+        double[] cs = toCamera(cam, wx, wy, wz);
+        if (cs[2] < 0.15) return null;
+        return toScreen(cs, sw, sh, fov);
+    }
+
+    private static String key(net.minecraft.client.KeyMapping key) { return key.isDown() ? "\u25a0" : "\u25a1"; }
+    private static String formatTime(int ticks) { int seconds = Math.max(0, ticks) / 20; return String.format("%d:%02d", seconds / 60, seconds % 60); }
+}

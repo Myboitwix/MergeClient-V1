@@ -1,0 +1,720 @@
+package com.mergeclient.pvp;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.text.Text;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.BiConsumer;
+
+/**
+ * MergeClient Right Shift menu. Dark card-grid layout in the style of Feather: module cards with an
+ * ENABLED / DISABLED bar and a settings icon, category chips, instant search, a waypoint manager
+ * and a general settings page. Everything is custom drawn so it animates smoothly.
+ */
+public final class MergeMenuScreen extends Screen {
+    private enum Tab { MODS, WAYPOINTS, SETTINGS }
+
+    // ------------------------------------------------------------ setting model
+    private static final int T_TOGGLE = 0, T_SLIDER = 1, T_COLOR = 2;
+    private record Setting(int type, String label, String key, int min, int max, int def, int div, String suffix, String zeroLabel) {}
+    private record Mod(String name, String key, boolean def, String cat, int icon, String desc, List<Setting> settings) {}
+    private record Hit(int x, int y, int w, int h, BiConsumer<Double, Double> click, BiConsumer<Double, Double> drag) {}
+
+    private static Setting toggle(String label, String key, boolean def) { return new Setting(T_TOGGLE, label, key, 0, 1, def ? 1 : 0, 1, "", null); }
+    private static Setting slider(String label, String key, int min, int max, int def, int div, String suffix) { return new Setting(T_SLIDER, label, key, min, max, def, div, suffix, null); }
+    private static Setting slider(String label, String key, int min, int max, int def, int div, String suffix, String zero) { return new Setting(T_SLIDER, label, key, min, max, def, div, suffix, zero); }
+    private static Setting color(String label, String key, int def) { return new Setting(T_COLOR, label, key, 0, 0, def, 1, "", null); }
+
+    private static final String[] CATS = {"ALL", "HUD", "COMBAT", "VISUAL", "MOVEMENT", "WAYPOINTS"};
+
+    private static final List<Mod> MODS = List.of(
+            new Mod("FPS Counter", "hud.fps", true, "HUD", 0, "Shows your frames per second.", List.of()),
+            new Mod("Ping", "hud.ping", true, "HUD", 1, "Shows your server latency.", List.of()),
+            new Mod("Coordinates", "hud.coords", true, "HUD", 2, "Shows your block position.", List.of()),
+            new Mod("Direction", "hud.direction", true, "HUD", 3, "Shows the way you are facing.", List.of()),
+            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Shows which movement keys are pressed.", List.of()),
+            new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Average durability of your worn armor.", List.of()),
+            new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
+            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Outlines hunger icons in yellow to show your stored saturation.", List.of()),
+            new Mod("CPS Counter", "hud.cps", true, "COMBAT", 7, "Left and right clicks per second.", List.of()),
+            new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
+            new Mod("Reach Display", "hud.reach", false, "COMBAT", 9, "Distance to the entity you are aiming at.", List.of()),
+            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Screen-edge flash when you land a hit.",
+                    List.of(color("Flash color", "visual.hit_color_value", 0xFFFF4F72))),
+            new Mod("Crosshair", "hud.custom_crosshair", false, "VISUAL", 11, "Fully custom crosshair.",
+                    List.of(slider("Gap", "crosshair.gap", 0, 12, 4, 1, "px"),
+                            slider("Length", "crosshair.length", 1, 16, 5, 1, "px"),
+                            slider("Thickness", "crosshair.thickness", 1, 4, 1, 1, "px"),
+                            color("Color", "crosshair.color", 0xFF62B8FF))),
+            new Mod("Zoom", "visual.zoom", true, "VISUAL", 12, "Hold Z to zoom. Scroll while zooming to adjust.",
+                    List.of(slider("Zoom level", "zoom.level10", 15, 150, 35, 10, "x"),
+                            slider("Smoothness", "zoom.speed", 4, 30, 12, 1, ""),
+                            toggle("Scroll to adjust zoom", "zoom.scroll", true),
+                            toggle("Hide hand while zooming", "zoom.hide_hand", true))),
+            new Mod("Full Bright", "visual.fullbright", false, "VISUAL", 13, "See clearly in the dark. Key: B.", List.of()),
+            new Mod("Freelook", "visual.freelook", true, "VISUAL", 14, "Hold Left Alt to look around. Some servers ban this.", List.of()),
+            new Mod("Motion Blur", "visual.motion_blur", false, "VISUAL", 15, "Smooth trails when the camera moves.",
+                    List.of(slider("Strength", "motion_blur.strength", 1, 85, 1, 1, "%"))),
+            new Mod("Toggle Sprint", "movement.toggle_sprint", false, "MOVEMENT", 18, "Hold forward to keep sprinting.", List.of()),
+            new Mod("Waypoints", "waypoints.enabled", true, "WAYPOINTS", 19, "Markers with name and distance in the world.",
+                    List.of(toggle("Save a waypoint when you die", "waypoints.death", true),
+                            toggle("Show light beam", "waypoints.beam", false),
+                            slider("Beam height", "waypoint.beam_height", 16, 512, 256, 1, "m"),
+                            slider("Max distance", "waypoint.max_distance", 0, 5000, 0, 1, "m", "Unlimited")))
+    );
+
+    private static final List<Setting> GENERAL = List.of(
+            color("Accent color", "ui.accent", MergeClientPvP.PALETTE[0]),
+            toggle("Anchor HUD to the right", "hud.right", false),
+            toggle("Dark background behind HUD text", "hud.background", false),
+            slider("HUD scale", "hud.scale", 1, 3, 1, 1, "x"));
+
+    // ------------------------------------------------------------ palette
+    private static final int PANEL = 0xFF000000, HEADER = 0xFF000000, CARD = 0xFF050505, CARD_HOVER = 0xFF0A0A0A,
+            LINE = 0xFF202020, TXT = 0xFFF2F3F5, DIM = 0xFF9A9DA6, DARK = 0xFF000000, ON_BG = 0xFF23804F, ON_TXT = 0xFFEFFFF5,
+            OFF_BG = 0xFF33353C, OFF_TXT = 0xFFB4B7BF, DANGER = 0xFFFF5F6D, FIELD = 0xFF050505;
+
+    // ------------------------------------------------------------ state
+    private Tab tab = Tab.MODS;
+    private String cat = "ALL";
+    private Mod openMod = null;
+    private String searchText = "";
+    private int selectedWp = -1;
+    private int scroll = 0, maxScroll = 0;
+    private float scrollAnim = 0f;
+    private float dt = 0.016f;
+    private long lastNanos = System.nanoTime();
+    private final long openedAt = System.currentTimeMillis();
+    private final Map<String, Float> anim = new HashMap<>();
+    private final List<Hit> hits = new ArrayList<>();
+    private Hit activeDrag = null;
+    private String hoverDesc = null;
+    private int accent = 0xFF3D9BFF;
+
+    private TextFieldWidget search, wpName, wpX, wpY, wpZ, wpHex;
+    // geometry (computed in init)
+    private int px, py, pw, ph, cx0, cx1, cy0, cy1, cw;
+
+    public MergeMenuScreen() { super(Text.literal("MergeClient")); }
+
+    public boolean isTyping() {
+        for (TextFieldWidget f : new TextFieldWidget[]{search, wpName, wpX, wpY, wpZ, wpHex}) if (f != null && f.isFocused()) return true;
+        return false;
+    }
+
+    // ------------------------------------------------------------ layout / widgets
+    @Override protected void init() {
+        pw = Math.min(width - 16, 660);
+        ph = Math.min(height - 12, 372);
+        px = (width - pw) / 2;
+        py = (height - ph) / 2;
+        cx0 = px + 12; cx1 = px + pw - 12; cw = cx1 - cx0;
+        cy0 = py + 40; cy1 = py + ph - 26;
+        clearChildren();
+        search = wpName = wpX = wpY = wpZ = wpHex = null;
+        hits.clear();
+        activeDrag = null;
+
+        if (tab == Tab.MODS && openMod == null) {
+            search = field(px + pw - 36 - 106, py + 9, 106, 16, "Search mods...", 40);
+            search.setText(searchText);
+            search.setChangedListener(s -> { searchText = s; scroll = 0; });
+        } else if (tab == Tab.WAYPOINTS) {
+            var mc = MinecraftClient.getInstance();
+            wpName = field(cx0 + 6, cy0 + 5, 104, 16, "Waypoint name", 24);
+            wpX = coordField(cx0 + 118, cy0 + 5, 52, "X", mc == null || mc.player == null ? null : mc.player.getBlockX());
+            wpY = coordField(cx0 + 176, cy0 + 5, 52, "Y", mc == null || mc.player == null ? null : mc.player.getBlockY());
+            wpZ = coordField(cx0 + 234, cy0 + 5, 52, "Z", mc == null || mc.player == null ? null : mc.player.getBlockZ());
+            wpHex = field(cx0 + 96, cy1 - 18, 62, 16, "#RRGGBB", 7);
+            wpHex.setTextPredicate(v -> v.isEmpty() || v.matches("#?[0-9a-fA-F]{0,6}"));
+            if (selectedWp >= 0 && selectedWp < MergeClientPvP.WAYPOINTS.size())
+                wpHex.setText(String.format("#%06X", MergeClientPvP.WAYPOINTS.get(selectedWp).color() & 0xFFFFFF));
+        }
+    }
+
+    /** Text field placed inside a custom drawn background rectangle (x, y, w, h describe that rectangle). */
+    private TextFieldWidget field(int x, int y, int w, int h, String placeholder, int maxLen) {
+        TextFieldWidget f = new TextFieldWidget(textRenderer, x + 5, y + (h - 8) / 2, w - 10, 10, Text.literal(placeholder));
+        f.setDrawsBackground(false);
+        f.setPlaceholder(Text.literal(placeholder));
+        f.setMaxLength(maxLen);
+        addDrawableChild(f);
+        return f;
+    }
+
+    private TextFieldWidget coordField(int x, int y, int w, String hint, Integer current) {
+        TextFieldWidget f = field(x, y, w, 16, current == null ? hint : String.valueOf(current), 9);
+        f.setTextPredicate(v -> v.isEmpty() || v.matches("-?\\d*(\\.\\d*)?"));
+        return f;
+    }
+
+    private void rebuild() { init(); }
+
+    private void setTab(Tab t) {
+        tab = t; openMod = null; scroll = 0; scrollAnim = 0; selectedWp = -1;
+        rebuild();
+    }
+
+    // ------------------------------------------------------------ drawing helpers
+    private static void rr(DrawContext c, int x, int y, int w, int h, int col) {
+        Gfx.round(c, x, y, w, h, Math.min(4, Math.min(w, h) / 3), col);
+    }
+
+    private static void rrBorder(DrawContext c, int x, int y, int w, int h, int border, int fill) {
+        rr(c, x, y, w, h, border);
+        rr(c, x + 1, y + 1, w - 2, h - 2, fill);
+    }
+
+    private static int mix(int a, int b, float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        int r = 0;
+        for (int s = 24; s >= 0; s -= 8) {
+            int ca = (a >> s) & 255, cb = (b >> s) & 255;
+            r |= (((int) (ca + (cb - ca) * t)) & 255) << s;
+        }
+        return r;
+    }
+
+    private static int alpha(int col, int a) { return (col & 0xFFFFFF) | (a << 24); }
+
+    private int tw(String s) { return Gfx.width(s, false); }
+
+    private void text(DrawContext c, String s, float x, float y, int col, boolean bold) { Gfx.text(c, s, x, y, col, bold); }
+
+    private void ctext(DrawContext c, String s, int cx, int y, int col, boolean bold) { Gfx.centered(c, s, cx, y, col, bold); }
+
+    private float an(String id, float target, float speed) {
+        float v = anim.getOrDefault(id, target);
+        v += (target - v) * Math.min(1f, speed * dt);
+        if (Math.abs(target - v) < 0.003f) v = target;
+        anim.put(id, v);
+        return v;
+    }
+
+    private void hit(int x, int y, int w, int h, BiConsumer<Double, Double> click) { hits.add(new Hit(x, y, w, h, click, null)); }
+    private void hitDrag(int x, int y, int w, int h, BiConsumer<Double, Double> click, BiConsumer<Double, Double> drag) { hits.add(new Hit(x, y, w, h, click, drag)); }
+
+    /** Registers a hit rectangle clipped to a vertical viewport so scrolled-away items cannot steal clicks. */
+    private void hitClip(int x, int y, int w, int h, int top, int bottom, BiConsumer<Double, Double> click) {
+        int y0 = Math.max(y, top), y1 = Math.min(y + h, bottom);
+        if (y1 > y0) hits.add(new Hit(x, y0, w, y1 - y0, click, null));
+    }
+
+    private void hitDragClip(int x, int y, int w, int h, int top, int bottom, BiConsumer<Double, Double> click, BiConsumer<Double, Double> drag) {
+        int y0 = Math.max(y, top), y1 = Math.min(y + h, bottom);
+        if (y1 > y0) hits.add(new Hit(x, y0, w, y1 - y0, click, drag));
+    }
+
+    private static boolean in(int mx, int my, int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
+
+    private void clampScroll() {
+        scroll = Math.max(0, Math.min(maxScroll, scroll));
+        scrollAnim += (scroll - scrollAnim) * Math.min(1f, 18f * dt);
+        if (Math.abs(scroll - scrollAnim) < 0.4f) scrollAnim = scroll;
+    }
+
+    private void scrollbar(DrawContext c, int x, int top, int bottom, int contentH) {
+        int viewH = bottom - top;
+        if (contentH <= viewH) return;
+        int barH = Math.max(16, viewH * viewH / contentH);
+        int barY = top + (int) ((viewH - barH) * (scrollAnim / (float) Math.max(1, maxScroll)));
+        c.fill(x, top, x + 2, bottom, 0xFF222327);
+        c.fill(x, barY, x + 2, barY + barH, alpha(accent, 200));
+    }
+
+    // ------------------------------------------------------------ render
+    @Override
+    public void render(DrawContext c, int mx, int my, float delta) {
+        long now = System.nanoTime();
+        dt = Math.min(0.05f, (now - lastNanos) / 1.0e9f);
+        lastNanos = now;
+        accent = MergeClientPvP.accent();
+        hits.clear();
+        hoverDesc = null;
+
+        float p = Math.min(1f, (System.currentTimeMillis() - openedAt) / 230f);
+        float e = 1f - (1f - p) * (1f - p) * (1f - p);
+
+        // backdrop: soft vignette gradient, no vanilla blur so it never covers the panel
+        c.fillGradient(0, 0, width, height, alpha(0x000000, (int) (130 * e)), alpha(0x000000, (int) (175 * e)));
+
+        var m = c.getMatrices();
+        RenderCompat.push(m);
+        RenderCompat.translate(m, 0f, (1f - e) * 16f, 0f);
+
+        // panel
+        Gfx.round(c, px - 1, py - 1, pw + 2, ph + 2, 8, alpha(0x3A3C44, (int) (255 * e)));
+        Gfx.round(c, px, py, pw, ph, 7, PANEL);
+        Gfx.round(c, px + 1, py + 1, pw - 2, 33, 6, HEADER);
+        c.fill(px + 1, py + 34, px + pw - 1, py + 35, LINE);
+
+        drawHeader(c, mx, my);
+        if (tab == Tab.MODS) drawMods(c, mx, my);
+        else if (tab == Tab.WAYPOINTS) drawWaypoints(c, mx, my);
+        else drawSettingsTab(c, mx, my);
+        drawFooter(c, mx, my);
+
+        // text fields (drawn by hand so the vanilla background blur is never applied over the panel)
+        for (TextFieldWidget f : new TextFieldWidget[]{search, wpName, wpX, wpY, wpZ, wpHex}) {
+            if (f == null) continue;
+            drawField(c, f);
+        }
+        RenderCompat.pop(m);
+    }
+
+    /** Draws a text field with the smooth font. The vanilla widget still handles all keyboard input. */
+    private void drawField(DrawContext c, TextFieldWidget f) {
+        String value = f.getText();
+        int x = f.getX(), y = f.getY(), w = f.getWidth();
+        boolean focus = f.isFocused();
+        c.enableScissor(x, y - 3, x + w + 1, y + 12);
+        if (value.isEmpty() && !focus) {
+            text(c, f.getMessage().getString(), x, y, 0xFF70737C, false);
+        } else {
+            int cursor = Math.max(0, Math.min(value.length(), f.getCursor()));
+            int before = tw(value.substring(0, cursor));
+            int shift = Math.max(0, before - w + 2);
+            text(c, value, x - shift, y, TXT, false);
+            if (focus && System.currentTimeMillis() / 500 % 2 == 0) c.fill(x - shift + before, y - 1, x - shift + before + 1, y + 9, TXT);
+        }
+        c.disableScissor();
+    }
+
+    private void fieldBg(DrawContext c, TextFieldWidget f, int bx, int by, int bw, int bh) {
+        boolean focus = f != null && f.isFocused();
+        rrBorder(c, bx, by, bw, bh, focus ? accent : LINE, FIELD);
+        if (f != null) hit(bx, by, bw, bh, (a, b) -> { setFocused(f); f.setCursorToEnd(false); });
+    }
+
+    private void drawHeader(DrawContext c, int mx, int my) {
+        // logo
+        rr(c, px + 12, py + 9, 16, 16, accent);
+        ctext(c, "M", px + 20, py + 13, DARK, true);
+        text(c, "MERGECLIENT", px + 34, py + 13, TXT, true);
+
+        // tabs
+        String[] names = {"MODS", "WAYPOINTS", "SETTINGS"};
+        Tab[] tabs = {Tab.MODS, Tab.WAYPOINTS, Tab.SETTINGS};
+        int x = px + 126;
+        for (int i = 0; i < names.length; i++) {
+            int w = Gfx.width(names[i], true) + 18;
+            boolean sel = tab == tabs[i];
+            boolean hover = in(mx, my, x, py + 9, w, 17);
+            float s = an("tab" + i, sel ? 1f : 0f, 16f);
+            float h = an("tabh" + i, hover ? 1f : 0f, 18f);
+            if (s > 0.01f || h > 0.01f) rr(c, x, py + 9, w, 17, mix(HEADER, alpha(accent, 255), Math.max(s * 0.28f, h * 0.10f)));
+            ctext(c, names[i], x + w / 2, py + 13, mix(DIM, TXT, Math.max(s, h)), true);
+            c.fill(x + 4, py + 33, x + w - 4, py + 35, alpha(accent, (int) (255 * s)));
+            final Tab target = tabs[i];
+            hit(x, py + 9, w, 20, (a, b) -> { if (tab != target) setTab(target); });
+            x += w + 4;
+        }
+
+        // close
+        boolean hc = in(mx, my, px + pw - 28, py + 9, 16, 16);
+        float ch = an("close", hc ? 1f : 0f, 18f);
+        rr(c, px + pw - 28, py + 9, 16, 16, mix(0xFF2A2B31, DANGER, ch * 0.85f));
+        ctext(c, "×", px + pw - 20, py + 13, mix(DIM, TXT, ch), false);
+        hit(px + pw - 28, py + 9, 16, 16, (a, b) -> close());
+
+        // search background (field is created in init)
+        if (search != null) fieldBg(c, search, px + pw - 36 - 106, py + 9, 106, 16);
+    }
+
+    private void drawFooter(DrawContext c, int mx, int my) {
+        int fy = py + ph - 20;
+        c.fill(px + 1, fy - 1, px + pw - 1, fy, LINE);
+        String left = hoverDesc != null ? hoverDesc : "Right Shift to close  ·  Z zoom  ·  B full bright  ·  Alt freelook  ·  v" + MergeClientPvP.VERSION;
+        text(c, left, px + 12, fy + 6, hoverDesc != null ? TXT : DIM, false);
+        String label = "HUD EDITOR";
+        int w = tw(label) + 16;
+        int bx = px + pw - 12 - w;
+        boolean hover = in(mx, my, bx, fy + 3, w, 14);
+        float h = an("hudedit", hover ? 1f : 0f, 18f);
+        rrBorder(c, bx, fy + 3, w, 14, mix(LINE, accent, h), mix(CARD, CARD_HOVER, h));
+        ctext(c, label, bx + w / 2, fy + 6, mix(DIM, TXT, h), false);
+        hit(bx, fy + 3, w, 14, (a, b) -> MinecraftClient.getInstance().setScreen(new HudEditorScreen()));
+    }
+
+    // ------------------------------------------------------------ MODS tab
+    private List<Mod> filtered() {
+        List<Mod> out = new ArrayList<>();
+        String q = searchText.toLowerCase(Locale.ROOT).trim();
+        for (Mod mod : MODS) {
+            if (!cat.equals("ALL") && !mod.cat().equals(cat)) continue;
+            if (!q.isEmpty() && !mod.name().toLowerCase(Locale.ROOT).contains(q) && !mod.desc().toLowerCase(Locale.ROOT).contains(q)) continue;
+            out.add(mod);
+        }
+        return out;
+    }
+
+    private void drawMods(DrawContext c, int mx, int my) {
+        if (openMod != null) { drawModSettings(c, mx, my); return; }
+
+        // category chips
+        int x = cx0;
+        for (String name : CATS) {
+            int w = tw(name) + 14;
+            boolean sel = name.equals(cat);
+            boolean hover = in(mx, my, x, cy0, w, 14);
+            float s = an("cat" + name, sel ? 1f : 0f, 16f);
+            float h = an("cath" + name, hover ? 1f : 0f, 18f);
+            rr(c, x, cy0, w, 14, mix(mix(CARD, CARD_HOVER, h), accent, s));
+            ctext(c, name, x + w / 2, cy0 + 3, mix(mix(DIM, TXT, h), DARK, s), false);
+            final String target = name;
+            hit(x, cy0, w, 14, (a, b) -> { cat = target; scroll = 0; scrollAnim = 0; });
+            x += w + 4;
+        }
+
+        int top = cy0 + 20, bottom = cy1;
+        List<Mod> list = filtered();
+        int gap = 8;
+        int cols = Math.max(2, (cw + gap) / (100 + gap));
+        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+        int rows = (list.size() + cols - 1) / cols;
+        int contentH = rows * (cardH + gap) - gap;
+        maxScroll = Math.max(0, contentH - (bottom - top));
+        clampScroll();
+        int off = Math.round(scrollAnim);
+
+        c.enableScissor(cx0 - 2, top, cx1 + 4, bottom);
+        for (int i = 0; i < list.size(); i++) {
+            int col = i % cols, row = i / cols;
+            int cx = cx0 + col * (cardW + gap);
+            int cy = top + row * (cardH + gap) - off;
+            if (cy + cardH < top || cy > bottom) continue;
+            drawCard(c, list.get(i), cx, cy, cardW, cardH, mx, my, top, bottom);
+        }
+        c.disableScissor();
+        scrollbar(c, cx1 + 5, top, bottom, contentH);
+
+        if (list.isEmpty()) ctext(c, "No modules match your search.", (cx0 + cx1) / 2, top + 40, DIM, false);
+    }
+
+    private void drawCard(DrawContext c, Mod mod, int x, int y, int w, int h, int mx, int my, int top, int bottom) {
+        boolean on = MergeClientPvP.enabled(mod.key(), mod.def());
+        boolean hover = in(mx, my, x, y, w, h) && my >= top && my < bottom;
+        float hv = an("card" + mod.key(), hover ? 1f : 0f, 16f);
+        float ov = an("on" + mod.key(), on ? 1f : 0f, 14f);
+        if (hover) hoverDesc = mod.desc();
+
+        rrBorder(c, x, y, w, h, mix(LINE, alpha(accent, 255), hv * 0.9f), mix(CARD, CARD_HOVER, hv));
+        ctext(c, mod.name(), x + w / 2, y + 7, TXT, true);
+        Gfx.icon(c, mod.icon(), x + w / 2, y + 21, mix(0xFF787B85, 0xFFFFFFFF, ov));
+
+        // enabled / disabled bar, with the settings button beside it
+        boolean configurable = !mod.settings().isEmpty();
+        int by = y + h - 20, bx = x + 6 + (configurable ? 18 : 0), bw = w - 12 - (configurable ? 18 : 0);
+        rr(c, bx, by, bw, 14, mix(OFF_BG, ON_BG, ov));
+        ctext(c, on ? "Enabled" : "Disabled", bx + bw / 2, by + 3, mix(OFF_TXT, ON_TXT, ov), true);
+        hitClip(x, y, w, h, top, bottom, (a, b) -> { MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def())); });
+
+        if (configurable) {
+            boolean gh = hover && in(mx, my, x + 6, by, 15, 14);
+            rr(c, x + 6, by, 15, 14, gh ? 0xFF4A4D56 : OFF_BG);
+            Gfx.gear(c, x + 8, by + 2, gh ? 0xFFFFFFFF : OFF_TXT);
+            hitClip(x + 6, by, 15, 14, top, bottom, (a, b) -> { openMod = mod; scroll = 0; scrollAnim = 0; rebuild(); });
+            if (gh) hoverDesc = "Open " + mod.name() + " settings";
+        }
+    }
+
+    private void drawModSettings(DrawContext c, int mx, int my) {
+        Mod mod = openMod;
+        // back button
+        boolean hover = in(mx, my, cx0, cy0, 48, 14);
+        float h = an("back", hover ? 1f : 0f, 18f);
+        rrBorder(c, cx0, cy0, 48, 14, mix(LINE, accent, h), mix(CARD, CARD_HOVER, h));
+        ctext(c, "‹ BACK", cx0 + 24, cy0 + 3, mix(DIM, TXT, h), false);
+        hit(cx0, cy0, 48, 14, (a, b) -> { openMod = null; scroll = 0; scrollAnim = 0; rebuild(); });
+
+        text(c, mod.name(), cx0 + 58, cy0 + 3, TXT, true);
+        text(c, mod.desc(), cx0 + 58 + Gfx.width(mod.name(), true) + 14, cy0 + 3, DIM, false);
+
+        // master toggle row, then the mod specific settings
+        List<Setting> all = new ArrayList<>();
+        all.add(toggle("Enable " + mod.name(), mod.key(), mod.def()));
+        all.addAll(mod.settings());
+        settingsList(c, all, cx0, cy0 + 22, cx1, cy1, mx, my);
+    }
+
+    // ------------------------------------------------------------ SETTINGS tab
+    private void drawSettingsTab(DrawContext c, int mx, int my) {
+        text(c, "GENERAL", cx0, cy0 + 2, DIM, false);
+        settingsList(c, GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
+    }
+
+    /** Scrolling list of toggle / slider / color rows. Also registers the click and drag areas. */
+    private void settingsList(DrawContext c, List<Setting> list, int x0, int top, int x1, int bottom, int mx, int my) {
+        int rowH = 24, gap = 4;
+        int contentH = list.size() * (rowH + gap) - gap;
+        maxScroll = Math.max(0, contentH - (bottom - top));
+        clampScroll();
+        int off = Math.round(scrollAnim);
+        c.enableScissor(x0 - 2, top, x1 + 4, bottom);
+        for (int i = 0; i < list.size(); i++) {
+            Setting s = list.get(i);
+            int y = top + i * (rowH + gap) - off;
+            if (y + rowH < top || y > bottom) continue;
+            boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
+            float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
+            rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
+            text(c, s.label(), x0 + 9, y + 8, TXT, false);
+            int right = x1 - 10;
+            if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
+            else if (s.type() == T_SLIDER) drawSliderRow(c, s, y, right, top, bottom);
+            else drawColorRow(c, s, y, right, mx, my, top, bottom);
+        }
+        c.disableScissor();
+        scrollbar(c, x1 + 5, top, bottom, contentH);
+    }
+
+    private boolean toggleValue(Setting s) { return MergeClientPvP.enabled(s.key(), s.def() == 1); }
+
+    private void drawToggleRow(DrawContext c, Setting s, int x, int y, int w, int h, int right, int top, int bottom) {
+        boolean on = toggleValue(s);
+        float v = an("tg" + s.key() + s.label(), on ? 1f : 0f, 16f);
+        int sx = right - 28, sy = y + 6;
+        rr(c, sx, sy, 28, 12, mix(0xFF3A3C44, accent, v));
+        int kx = sx + 2 + Math.round(v * 16);
+        rr(c, kx, sy + 2, 8, 8, 0xFFFFFFFF);
+        hitClip(x, y, w, h, top, bottom, (a, b) -> MergeClientPvP.setEnabled(s.key(), !toggleValue(s)));
+    }
+
+    private int sliderValue(Setting s) { return Math.max(s.min(), Math.min(s.max(), MergeClientPvP.number(s.key(), s.def()))); }
+
+    private String sliderText(Setting s, int v) {
+        if (s.zeroLabel() != null && v == s.min() && s.min() == 0) return s.zeroLabel();
+        if (s.div() > 1) return String.format(Locale.ROOT, "%.1f%s", v / (double) s.div(), s.suffix());
+        return v + s.suffix();
+    }
+
+    private void drawSliderRow(DrawContext c, Setting s, int y, int right, int top, int bottom) {
+        int v = sliderValue(s);
+        int valueW = 48;
+        String vt = sliderText(s, v);
+        text(c, vt, right - tw(vt), y + 8, accent, false);
+        int trackW = 110, tx = right - valueW - 8 - trackW, ty = y + 10;
+        float frac = (v - s.min()) / (float) Math.max(1, s.max() - s.min());
+        float shown = an("sl" + s.key(), frac, 22f);
+        c.fill(tx, ty, tx + trackW, ty + 4, 0xFF3A3C44);
+        c.fill(tx, ty, tx + Math.round(trackW * shown), ty + 4, accent);
+        int kx = tx + Math.round(trackW * shown) - 3;
+        rr(c, kx, ty - 3, 6, 10, 0xFFFFFFFF);
+        BiConsumer<Double, Double> set = (mxd, myd) -> {
+            double f = Math.max(0.0, Math.min(1.0, (mxd - tx) / trackW));
+            MergeClientPvP.setNumberQuiet(s.key(), s.min() + (int) Math.round(f * (s.max() - s.min())));
+        };
+        hitDragClip(tx - 6, y, trackW + 12, 24, top, bottom, set, set);
+    }
+
+    private void drawColorRow(DrawContext c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
+        int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
+        int[] pal = MergeClientPvP.PALETTE;
+        int size = 11, gap = 3;
+        int start = right - (pal.length * (size + gap) - gap);
+        for (int i = 0; i < pal.length; i++) {
+            int sx = start + i * (size + gap), sy = y + 6;
+            boolean sel = (pal[i] & 0xFFFFFF) == (current & 0xFFFFFF);
+            boolean hover = in(mx, my, sx, sy, size, size);
+            float g = an("sw" + s.key() + i, sel ? 1f : hover ? 0.5f : 0f, 18f);
+            if (g > 0.02f) rr(c, sx - 2, sy - 2, size + 4, size + 4, mix(0xFF2A2C32, 0xFFFFFFFF, g));
+            rr(c, sx, sy, size, size, pal[i]);
+            final int chosen = pal[i];
+            hitClip(sx - 2, sy - 2, size + 4, size + 4, top, bottom, (a, b) -> MergeClientPvP.setNumber(s.key(), chosen));
+        }
+    }
+
+    // ------------------------------------------------------------ WAYPOINTS tab
+    private void drawWaypoints(DrawContext c, int mx, int my) {
+        var mc = MinecraftClient.getInstance();
+
+        // creation strip
+        rrBorder(c, cx0, cy0, cw, 26, LINE, CARD);
+        fieldBg(c, wpName, cx0 + 6, cy0 + 5, 104, 16);
+        fieldBg(c, wpX, cx0 + 118, cy0 + 5, 52, 16);
+        fieldBg(c, wpY, cx0 + 176, cy0 + 5, 52, 16);
+        fieldBg(c, wpZ, cx0 + 234, cy0 + 5, 52, 16);
+        int addW = 70, addX = cx1 - 6 - addW;
+        boolean addHover = in(mx, my, addX, cy0 + 5, addW, 16);
+        float ah = an("wpadd", addHover ? 1f : 0f, 18f);
+        rr(c, addX, cy0 + 5, addW, 16, mix(accent, 0xFFFFFFFF, ah * 0.18f));
+        ctext(c, "+ ADD", addX + addW / 2, cy0 + 9, DARK, false);
+        hit(addX, cy0 + 5, addW, 16, (a, b) -> addWaypointFromFields(mc));
+        if (cw > 560) text(c, "Empty XYZ = your position", cx0 + 294, cy0 + 9, DIM, false);
+
+        // list
+        int top = cy0 + 32, bottom = cy1 - 24;
+        List<MergeClientPvP.Waypoint> wps = MergeClientPvP.WAYPOINTS;
+        int rowH = 28, gap = 4;
+        int contentH = wps.size() * (rowH + gap) - gap;
+        maxScroll = Math.max(0, contentH - (bottom - top));
+        clampScroll();
+        int off = Math.round(scrollAnim);
+
+        c.enableScissor(cx0 - 2, top, cx1 + 4, bottom);
+        for (int i = 0; i < wps.size(); i++) {
+            int y = top + i * (rowH + gap) - off;
+            if (y + rowH < top || y > bottom) continue;
+            drawWaypointRow(c, wps.get(i), i, y, rowH, mx, my, top, bottom, mc);
+        }
+        c.disableScissor();
+        scrollbar(c, cx1 + 5, top, bottom, contentH);
+        if (wps.isEmpty()) {
+            ctext(c, "No waypoints yet.", (cx0 + cx1) / 2, top + 36, TXT, false);
+            ctext(c, "Name one above and press + ADD to save your position, or type XYZ.", (cx0 + cx1) / 2, top + 50, DIM, false);
+        }
+
+        // beam color strip for the selected waypoint
+        int sy = cy1 - 20;
+        c.fill(cx0, sy - 3, cx1, sy - 2, LINE);
+        boolean has = selectedWp >= 0 && selectedWp < wps.size();
+        text(c, "COLOR", cx0, sy + 4, has ? DIM : 0xFF5A5D66, false);
+        fieldBg(c, wpHex, cx0 + 90, sy + 0, 70, 16);
+        int ax = cx0 + 166, aw = 52;
+        boolean hv = has && in(mx, my, ax, sy, aw, 16);
+        float h = an("wpapply", hv ? 1f : 0f, 18f);
+        rrBorder(c, ax, sy, aw, 16, has ? mix(LINE, accent, h) : LINE, has ? mix(CARD, CARD_HOVER, h) : 0xFF18191D);
+        ctext(c, "APPLY", ax + aw / 2, sy + 4, has ? TXT : 0xFF5A5D66, false);
+        hit(ax, sy, aw, 16, (a, b) -> applyHex(mc));
+        if (has) {
+            var wp = wps.get(selectedWp);
+            text(c, wp.name(), ax + aw + 12, sy + 4, wp.color(), false);
+        } else if (!wps.isEmpty()) {
+            text(c, "Select a waypoint to change its color.", ax + aw + 12, sy + 4, DIM, false);
+        }
+    }
+
+    private void drawWaypointRow(DrawContext c, MergeClientPvP.Waypoint wp, int index, int y, int h, int mx, int my, int top, int bottom, MinecraftClient mc) {
+        int x = cx0, w = cw;
+        boolean sel = index == selectedWp;
+        boolean hover = in(mx, my, x, y, w, h) && my >= top && my < bottom;
+        float hv = an("wr" + index, hover ? 1f : 0f, 16f);
+        rrBorder(c, x, y, w, h, sel ? accent : LINE, mix(CARD, CARD_HOVER, hv));
+        hitClip(x, y, w, h, top, bottom, (a, b) -> selectWaypoint(index));
+
+        // icon
+        int color = wp.visible() ? wp.color() : 0xFF44464E;
+        rr(c, x + 6, y + 6, 16, 16, color);
+        String icon = wp.death() ? "☠" : (wp.name().isEmpty() ? "W" : String.valueOf(Character.toUpperCase(wp.name().charAt(0))));
+        ctext(c, icon, x + 14, y + 10, DARK, false);
+
+        // name + info
+        String dist;
+        if (mc.player == null || mc.world == null) dist = "";
+        else if (!wp.dimension().equals(mc.world.getRegistryKey().getValue().toString())) dist = "other dimension";
+        else dist = String.format(Locale.ROOT, "%.1fm", wp.distanceTo(mc.player));
+        text(c, wp.name(), x + 29, y + 6, wp.visible() ? TXT : DIM, false);
+        text(c, (int) Math.floor(wp.x()) + ", " + (int) Math.floor(wp.y()) + ", " + (int) Math.floor(wp.z()) + "   " + dist, x + 29, y + 16, DIM, false);
+
+        // right side: trash, eye, swatches
+        int tx = x + w - 20;
+        boolean th = in(mx, my, tx, y + 7, 14, 14) && hover;
+        float t = an("wt" + index, th ? 1f : 0f, 18f);
+        rr(c, tx, y + 7, 14, 14, mix(0xFF2E3037, DANGER, t * 0.9f));
+        ctext(c, "×", tx + 7, y + 10, mix(DIM, TXT, t), false);
+        hitClip(tx, y + 7, 14, 14, top, bottom, (a, b) -> {
+            MergeClientPvP.removeWaypoint(index);
+            if (selectedWp == index) selectedWp = -1; else if (selectedWp > index) selectedWp--;
+            rebuild();
+        });
+
+        int ex = tx - 18;
+        boolean eh = in(mx, my, ex, y + 7, 14, 14) && hover;
+        float ev = an("we" + index, eh ? 1f : 0f, 18f);
+        rr(c, ex, y + 7, 14, 14, mix(wp.visible() ? alpha(accent, 255) : 0xFF2E3037, 0xFFFFFFFF, ev * 0.15f));
+        ctext(c, wp.visible() ? "●" : "○", ex + 7, y + 10, wp.visible() ? DARK : DIM, false);
+        hitClip(ex, y + 7, 14, 14, top, bottom, (a, b) -> MergeClientPvP.setWaypointVisible(index, !wp.visible()));
+
+        int size = 9, sg = 3, n = 8;
+        int sx0 = ex - 10 - (n * (size + sg) - sg);
+        if (cw > 400) {
+            for (int i = 0; i < n; i++) {
+                int sx = sx0 + i * (size + sg), sy = y + 9;
+                boolean cur = (MergeClientPvP.PALETTE[i] & 0xFFFFFF) == (wp.color() & 0xFFFFFF);
+                if (cur) rr(c, sx - 2, sy - 2, size + 4, size + 4, 0xFFFFFFFF);
+                rr(c, sx, sy, size, size, MergeClientPvP.PALETTE[i]);
+                final int chosen = MergeClientPvP.PALETTE[i];
+                hitClip(sx - 2, sy - 2, size + 4, size + 4, top, bottom, (a, b) -> {
+                    MergeClientPvP.setWaypointColor(index, chosen);
+                    selectWaypoint(index);
+                });
+            }
+        }
+    }
+
+    private void selectWaypoint(int index) {
+        selectedWp = index;
+        if (wpHex != null && index >= 0 && index < MergeClientPvP.WAYPOINTS.size())
+            wpHex.setText(String.format("#%06X", MergeClientPvP.WAYPOINTS.get(index).color() & 0xFFFFFF));
+    }
+
+    private void applyHex(MinecraftClient mc) {
+        if (selectedWp < 0 || selectedWp >= MergeClientPvP.WAYPOINTS.size() || wpHex == null) return;
+        String hex = wpHex.getText().replace("#", "");
+        if (hex.length() != 6) { if (mc.player != null) mc.player.sendMessage(Text.literal("Use a six-digit hex color, e.g. #39A9FF."), true); return; }
+        try { MergeClientPvP.setWaypointColor(selectedWp, (int) Long.parseLong(hex, 16)); }
+        catch (NumberFormatException ignored) { }
+    }
+
+    private void addWaypointFromFields(MinecraftClient mc) {
+        if (mc.player == null || mc.world == null) return;
+        try {
+            double x = wpX.getText().isBlank() ? mc.player.getX() : Double.parseDouble(wpX.getText());
+            double y = wpY.getText().isBlank() ? mc.player.getY() : Double.parseDouble(wpY.getText());
+            double z = wpZ.getText().isBlank() ? mc.player.getZ() : Double.parseDouble(wpZ.getText());
+            String name = wpName.getText().isBlank() ? "Waypoint " + (MergeClientPvP.WAYPOINTS.size() + 1) : wpName.getText().trim();
+            MergeClientPvP.addWaypoint(name, x, y, z, mc);
+            selectedWp = MergeClientPvP.WAYPOINTS.size() - 1;
+            scroll = 1 << 20;
+            rebuild();
+            selectWaypoint(selectedWp);
+        } catch (NumberFormatException ex) {
+            mc.player.sendMessage(Text.literal("Enter valid X, Y and Z numbers (or leave them empty)."), true);
+        }
+    }
+
+    // ------------------------------------------------------------ input
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (super.mouseClicked(mx, my, button)) return true;
+        setFocused(null);
+        if (button == 0) {
+            for (int i = hits.size() - 1; i >= 0; i--) {
+                Hit h = hits.get(i);
+                if (mx >= h.x() && mx < h.x() + h.w() && my >= h.y() && my < h.y() + h.h()) {
+                    h.click().accept(mx, my);
+                    if (h.drag() != null) activeDrag = h;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (activeDrag != null && activeDrag.drag() != null) { activeDrag.drag().accept(mx, my); return true; }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        if (activeDrag != null) { activeDrag = null; MergeClientPvP.saveConfig(); return true; }
+        return super.mouseReleased(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+        scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.round(vertical * 22)));
+        return true;
+    }
+
+    @Override public boolean shouldPause() { return false; }
+}

@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 2,
+  "launcherVersion": "1.0.0",
+  "buildStrategy": "one exact JAR per 1.21.x patch release; separate ports for 26.x and 1.8.9",
+  "availableBuilds": [
+    "fabric-1.21.1",
+    "fabric-1.21.2",
+    "fabric-1.21.3",
+    "fabric-1.21.4",
+    "fabric-1.21.5",
+    "fabric-1.21.6",
+    "fabric-1.21.7",
+    "fabric-1.21.8",
+    "fabric-1.21.9",
+    "fabric-1.21.10",
+    "fabric-1.21.11",
+    "fabric-26.1",
+    "fabric-26.2",
+    "fabric-26.3"
+  ],
+  "targets": [
+    {
+      "id": "fabric-1.21.1",
+      "minecraft": [
+        "1.21.1"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.1.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-1.21.2",
+      "minecraft": [
+        "1.21.2"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.2.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-1.21.3",
+      "minecraft": [
+        "1.21.3"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.3.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-1.21.4",
+      "minecraft": [
+        "1.21.4"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.4.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-1.21.5",
+      "minecraft": [
+        "1.21.5"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.5.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-1.21.6",
+      "minecraft": [
+        "1.21.6"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.6.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-1.21.7",
+      "minecraft": [
+        "1.21.7"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.7.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-1.21.8",
+      "minecraft": [
+        "1.21.8"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.8.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-1.21.9",
+      "minecraft": [
+        "1.21.9"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.9.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-1.21.10",
+      "minecraft": [
+        "1.21.10"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.10.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-1.21.11",
+      "minecraft": [
+        "1.21.11"
+      ],
+      "loader": "fabric",
+      "java": 21,
+      "artifact": "pvp-mod/variants/fabric-1.21.11.jar",
+      "status": "built"
+    },
+    {
+      "id": "legacy-1.8.9",
+      "minecraft": [
+        "1.8.9"
+      ],
+      "loader": "legacy-fabric-or-forge",
+      "java": 8,
+      "artifact": "pvp-mod/variants/legacy-1.8.9.jar",
+      "status": "port-required"
+    },
+    {
+      "id": "fabric-26.1",
+      "minecraft": [
+        "26.1"
+      ],
+      "loader": "fabric",
+      "java": 25,
+      "javaRelease": 25,
+      "loom": "1.19.7",
+      "mappings": "official Mojang names (Minecraft is not remapped)",
+      "loaderVersion": "0.20.1",
+      "fabricApiVersion": "0.155.4+26.1.2",
+      "artifact": "pvp-mod/variants/fabric-26.1.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-26.2",
+      "minecraft": [
+        "26.2"
+      ],
+      "loader": "fabric",
+      "java": 25,
+      "javaRelease": 25,
+      "loom": "1.19.7",
+      "mappings": "official Mojang names (Minecraft is not remapped)",
+      "loaderVersion": "0.20.1",
+      "fabricApiVersion": "0.161.1+26.2",
+      "artifact": "pvp-mod/variants/fabric-26.2.jar",
+      "status": "built"
+    },
+    {
+      "id": "fabric-26.3",
+      "minecraft": [
+        "26.3"
+      ],
+      "loader": "fabric",
+      "java": 25,
+      "javaRelease": 25,
+      "loom": "1.19.7",
+      "mappings": "official Mojang names (Minecraft is not remapped)",
+      "loaderVersion": "0.20.1",
+      "fabricApiVersion": "0.168.0+26.3",
+      "artifact": "pvp-mod/variants/fabric-26.3.jar",
+      "status": "built"
+    }
+  ]
+}

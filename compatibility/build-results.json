@@ -1,0 +1,12 @@
+{
+  "builtAt": "2026-12-04T15:19:20.370Z",
+  "successful": [
+    "1.21.11"
+  ],
+  "failed": [],
+  "requested": [
+    "1.21.11"
+  ],
+  "fullBuild": false,
+  "packageable": true
+}
