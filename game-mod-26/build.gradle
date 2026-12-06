@@ -1,0 +1,70 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
+}
+
+def minecraftVersion = providers.gradleProperty('minecraft_version').get()
+def fabricLoaderVersion = providers.gradleProperty('fabric_loader_version').get()
+def fabricApiVersion = providers.gradleProperty('fabric_api_version').get()
+def modVersion = providers.gradleProperty('mod_version').getOrElse('1.0.0')
+def javaVersion = 25
+def compatibilityJavaDir = providers.gradleProperty('compat_java_dir').orNull
+if (!compatibilityJavaDir) {
+    throw new GradleException('A version-specific 26.x source port is required via -Pcompat_java_dir.')
+}
+def compatibilitySourceRoot = file(compatibilityJavaDir)
+if (!compatibilitySourceRoot.isDirectory() || fileTree(compatibilitySourceRoot).matching { include '**/*.java' }.isEmpty()) {
+    throw new GradleException("No version-specific 26.x Java sources found in ${compatibilitySourceRoot}.")
+}
+
+version = modVersion
+group = 'com.mergeclient'
+base { archivesName = "mergeclient-pvp-${minecraftVersion}" }
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    implementation "net.fabricmc:fabric-loader:${fabricLoaderVersion}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+}
+
+sourceSets.main.java.setSrcDirs([
+        compatibilitySourceRoot,
+        file('../compatibility/26-common/java')
+])
+sourceSets.main.resources.setSrcDirs([file('src/main/resources')])
+
+processResources {
+    from('../game-mod/src/main/resources') {
+        exclude 'fabric.mod.json', 'mergeclient-pvp.mixins.json'
+        exclude 'assets/mergeclient_pvp/shaders/post/motion_blur.fsh'
+    }
+    inputs.property 'version', project.version
+    inputs.property 'minecraftVersion', minecraftVersion
+    inputs.property 'fabricLoaderVersion', fabricLoaderVersion
+    inputs.property 'javaVersion', javaVersion
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version,
+                'minecraftVersion': minecraftVersion,
+                'fabricLoaderVersion': fabricLoaderVersion,
+                'javaVersion': javaVersion
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = javaVersion
+    options.encoding = 'UTF-8'
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.toVersion(javaVersion)
+    targetCompatibility = JavaVersion.toVersion(javaVersion)
+}
+
+tasks.named('jar') {
+    archiveFileName = "mergeclient-pvp-${minecraftVersion}-${modVersion}.jar"
+}

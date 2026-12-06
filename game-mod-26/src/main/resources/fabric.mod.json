@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "mergeclient_pvp",
+  "version": "${version}",
+  "name": "MergeClient PvP",
+  "description": "Fair-play PvP HUD, configurable overlays, and waypoints for MergeClient.",
+  "authors": [
+    "MergeClient"
+  ],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.mergeclient.pvp.MergeClientPvP"
+    ]
+  },
+  "mixins": [
+    "mergeclient-pvp.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${fabricLoaderVersion}",
+    "minecraft": "${minecraftVersion}",
+    "java": ">=${javaVersion}",
+    "fabric-api": "*"
+  }
+}
