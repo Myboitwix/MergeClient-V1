@@ -1,0 +1,15 @@
+{
+  "version": "1.1.10",
+  "title": "MergeClient 1.1.10",
+  "sections": [
+    {
+      "title": "Fixed",
+      "items": [
+        "Fixed the 1.21.4 potion HUD render-layer factory so status-effect icons use DrawContext\u2019s required Identifier-to-RenderLayer function.",
+        "Made a MergeClient HUD rendering failure disable only the custom HUD for the current session instead of crashing the game render loop.",
+        "Captured the current launch\u2019s Minecraft crash report and latest.log tail in MergeClient launch-latest.log when Java exits.",
+        "Kept the 1.1.9 vanilla/Fabric launch metadata repair."
+      ]
+    }
+  ]
+}
