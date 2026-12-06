@@ -51,6 +51,8 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static int lastHitAge = -1000;
     private static boolean rightShiftDown;
     private static boolean wasAlive = true;
+    private static boolean leftWasDown;
+    private static boolean rightWasDown;
 
     // ---- zoom state (advanced every rendered frame, not every tick) ----
     private static double zoomLog = 0.0;          // ln(current magnification)
@@ -80,6 +82,13 @@ public final class MergeClientPvP implements ClientModInitializer {
         System.out.println("[MergeClient PvP] " + VERSION + " loaded for Minecraft 1.21.x. Menu: Right Shift. Zoom: Z.");
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            boolean leftDown = client.options != null && client.options.attackKey.isPressed();
+            boolean rightDown = client.options != null && client.options.useKey.isPressed();
+            if (leftDown && !leftWasDown) recordClick(0);
+            if (rightDown && !rightWasDown) recordClick(1);
+            leftWasDown = leftDown;
+            rightWasDown = rightDown;
+
             boolean bindingPressed = openMenu.wasPressed();
             boolean windowFocused = GLFW.glfwGetWindowAttrib(
                     client.getWindow().getHandle(), GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE;

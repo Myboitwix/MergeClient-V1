@@ -63,7 +63,13 @@ if errorlevel 1 (
   echo Build failed. See the error above.
   goto :fail
 )
-if not exist "release\MergeClient Setup 1.0.0.exe" (
+for /f "delims=" %%v in ('node -p "require('./package.json').version"') do set APP_VERSION=%%v
+if not defined APP_VERSION (
+  echo ERROR: Could not determine the launcher version.
+  goto :fail
+)
+set "INSTALLER=release\MergeClient-Setup-%APP_VERSION%.exe"
+if not exist "%INSTALLER%" (
   echo ERROR: Electron Builder returned success but the expected NSIS installer is missing.
   goto :fail
 )
@@ -74,9 +80,8 @@ for %%V in (1.21.1 1.21.2 1.21.3 1.21.4 1.21.5 1.21.6 1.21.7 1.21.8 1.21.9 1.21.
   )
 )
 echo.
-echo BUILD COMPLETE: release\MergeClient Setup 1.0.0.exe
+echo BUILD COMPLETE: %INSTALLER%
 echo Unpacked verification copy: release\win-unpacked
-explorer "%~dp0release"
 exit /b 0
 
 :fail

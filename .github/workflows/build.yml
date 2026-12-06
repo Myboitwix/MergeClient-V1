@@ -1,0 +1,84 @@
+name: Build and test MergeClient
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - run: chmod +x game-mod/gradlew game-mod/gradlew.bat
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/build-fabric-variants.js
+      - run: node scripts/build-fabric-26-variants.js
+      - run: npm run dist:linux
+      - name: Verify build outputs
+        run: |
+          test -f compatibility/build-results.json
+          test "$(find pvp-mod/variants -maxdepth 1 -name 'fabric-1.21.*.jar' | wc -l)" -eq 11
+          test "$(find pvp-mod/variants -maxdepth 1 -name 'fabric-26.*.jar' | wc -l)" -eq 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mergeclient-artifacts
+          path: |
+            pvp-mod/variants/*.jar
+            release/*.AppImage
+          if-no-files-found: error
+
+  windows-test-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Approve Electron install script for npm 11+
+        shell: pwsh
+        run: |
+          $npmMajor = [int]((npm --version).Split('.')[0])
+          if ($npmMajor -ge 11) {
+            npm install-scripts approve electron --allow-scripts-pin
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/build-fabric-variants.js --only 1.21.11
+      - run: npm run dist:win
+      - name: Verify Windows installer and PvP JAR
+        shell: pwsh
+        run: |
+          $installer = "release/MergeClient-Setup-$((Get-Content package.json | ConvertFrom-Json).version).exe"
+          foreach ($file in @($installer, "pvp-mod/variants/fabric-1.21.11.jar")) {
+            if (-not (Test-Path $file)) { throw "Required artifact is missing: $file" }
+            if ((Get-Item $file).Length -le 0) { throw "Required artifact is empty: $file" }
+          }
+          $packagedJar = "release/win-unpacked/resources/pvp-mod/variants/fabric-1.21.11.jar"
+          if (-not (Test-Path $packagedJar)) { throw "Packaged Windows launcher is missing the 1.21.11 PvP JAR." }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mergeclient-windows-test-build
+          path: |
+            release/MergeClient-Setup-1.1.10.exe
+            pvp-mod/variants/fabric-1.21.11.jar
+          if-no-files-found: error

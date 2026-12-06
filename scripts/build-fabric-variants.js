@@ -58,6 +58,7 @@ function runGradle(metadata, compatibilityJavaDir) {
     `-Pfabric_api_version=${metadata.fabricApiVersion}`,
     '-Pmod_version=1.0.0',
     ...(compatibilityJavaDir ? [`-Pcompat_java_dir=${compatibilityJavaDir}`] : []),
+    'clean',
     'build'
   ];
   const command = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
@@ -384,7 +385,7 @@ async function main() {
     failed: failures,
     requested: VERSIONS,
     fullBuild: FULL_BUILD,
-    packageable: manifest.availableBuilds.length === ALL_VERSIONS.length
+    packageable: ALL_VERSIONS.every(version => fs.existsSync(path.join(VARIANT_DIR, `fabric-${version}.jar`)))
   }, null, 2) + '\n');
 
   console.log(`\nBuilt ${successful.length}/${VERSIONS.length} requested 1.21.x PvP variants.`);

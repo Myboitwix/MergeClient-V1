@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "com.mergeclient.pvp.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CameraMixin",
+    "EntityLookMixin",
+    "GameRendererMixin",
+    "InGameHudMixin",
+    "LightmapMixin",
+    "MouseMixin",
+    "SimpleOptionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

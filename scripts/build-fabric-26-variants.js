@@ -60,6 +60,7 @@ function runGradle(metadata, javaDir) {
     `-Pfabric_api_version=${metadata.fabricApiVersion}`,
     '-Pmod_version=1.0.0',
     `-Pcompat_java_dir=${javaDir}`,
+    'clean',
     'build'
   ];
   const result = spawnSync(path.join('..', 'game-mod', wrapper), args, {
