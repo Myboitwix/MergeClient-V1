@@ -82,7 +82,7 @@ function patch2111Sources(version) {
   };
   const edit = (file, transform) => {
     const full = path.join(javaRoot, file);
-    const original = fs.readFileSync(full, 'utf8');
+    const original = fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n');
     const changed = transform(original);
     fs.writeFileSync(full, changed, 'utf8');
   };
@@ -95,7 +95,7 @@ function patch2111Sources(version) {
     let postFxSource = fs.readFileSync(
       path.join(ROOT, 'compatibility', '1.21.11', 'java', 'com', 'mergeclient', 'pvp', 'PostFx2111.java'),
       'utf8'
-    );
+    ).replace(/\r\n/g, '\n');
     if (gpuPoolApi) {
       postFxSource = copy(postFxSource, 'PostFx2111', postFxClass, 'PostFx216.java', 2);
       postFxSource = copy(postFxSource, 'import net.minecraft.client.util.memory.ObjectPool;',
@@ -200,7 +200,7 @@ function patch216Sources(version) {
   };
   const edit = (file, transform) => {
     const full = path.join(javaRoot, file);
-    const original = fs.readFileSync(full, 'utf8');
+    const original = fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n');
     fs.writeFileSync(full, transform(original), 'utf8');
   };
 
@@ -209,7 +209,7 @@ function patch216Sources(version) {
     let postFx = fs.readFileSync(
       path.join(ROOT, 'compatibility', '1.21.11', 'java', 'com', 'mergeclient', 'pvp', 'PostFx2111.java'),
       'utf8'
-    );
+    ).replace(/\r\n/g, '\n');
     postFx = replace(postFx, 'PostFx2111', 'PostFx216', file, 2);
     postFx = replace(postFx, 'import net.minecraft.client.util.memory.ObjectPool;',
       'import net.minecraft.client.util.ObjectAllocator;', file);
