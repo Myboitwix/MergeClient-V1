@@ -36,16 +36,6 @@ if not exist "package-lock.json" (
   echo ERROR: The project package-lock.json is missing. Restore the project lockfile before a clean build.
   goto :fail
 )
-for /f "delims=." %%n in ('npm --version') do set NPM_MAJOR=%%n
-if not defined NPM_MAJOR (
-  echo ERROR: Could not detect the npm version.
-  goto :fail
-)
-if %NPM_MAJOR% GEQ 11 (
-  echo Approving the pinned Electron runtime download required by npm 11 or newer...
-  call npm install-scripts approve electron --allow-scripts-pin
-  if errorlevel 1 goto :fail
-)
 echo Installing the locked launcher dependencies...
 call npm ci
 if errorlevel 1 (

@@ -7,8 +7,8 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis",
-    "dist:linux": "electron-builder --linux AppImage",
+    "dist:win": "electron-builder --win nsis --publish never",
+    "dist:linux": "electron-builder --linux AppImage --publish never",
     "test:compat": "node --test test/compatibility.test.js",
     "test:platform": "node --test test/platform-paths.test.js",
     "build:pvp-1.21": "node scripts/build-fabric-variants.js",

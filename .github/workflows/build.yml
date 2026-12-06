@@ -53,14 +53,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-      - name: Approve Electron install script for npm 11+
-        shell: pwsh
-        run: |
-          $npmMajor = [int]((npm --version).Split('.')[0])
-          if ($npmMajor -ge 11) {
-            npm install-scripts approve electron --allow-scripts-pin
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
       - run: npm ci
       - run: npm test
       - run: node scripts/build-fabric-variants.js --only 1.21.11
