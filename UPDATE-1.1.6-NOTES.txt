@@ -1,0 +1,10 @@
+MergeClient 1.1.6
+
+Changed
+- Moved Patch Notes to the left and centered the player / Play area.
+- Reduced the player card footprint without reducing the player preview size.
+- Updated the launcher version to 1.1.6.
+
+Improved
+- A top-right update button appears when a newer stable GitHub release is available.
+- Update installation is started by the button and verifies the downloaded installer with its SHA-256 checksum before running it.

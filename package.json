@@ -1,0 +1,77 @@
+{
+  "name": "mergeclient",
+  "version": "1.1.10",
+  "description": "MergeClient launcher with automatic version-family PvP mod selection",
+  "main": "src/main.js",
+  "author": "MergeClient",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis",
+    "dist:linux": "electron-builder --linux AppImage",
+    "test:compat": "node --test test/compatibility.test.js",
+    "test:platform": "node --test test/platform-paths.test.js",
+    "build:pvp-1.21": "node scripts/build-fabric-variants.js",
+    "test": "node --test",
+    "build:pvp-version": "node scripts/build-fabric-variants.js --only",
+    "build:pvp-26": "node scripts/build-fabric-26-variants.js",
+    "build:pvp-26-version": "node scripts/build-fabric-26-variants.js --only"
+  },
+  "dependencies": {
+    "minecraft-launcher-core": "^3.18.0",
+    "msmc": "^5.0.3"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.mergeclient.launcher",
+    "productName": "MergeClient",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "pvp-mod/**/*",
+      "compatibility/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "assets/icon.png",
+      "category": "Game"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "extraResources": [
+      {
+        "from": "pvp-mod/variants",
+        "to": "pvp-mod/variants"
+      }
+    ],
+    "artifactName": "MergeClient-Setup-${version}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Myboitwix",
+        "repo": "MergeClient-V1"
+      }
+    ]
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}

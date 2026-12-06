@@ -1,0 +1,15 @@
+MergeClient 1.1.5
+
+ADDED
+- New genuine shader screenshot on every launcher start (not AI-generated).
+- Live version catalogue grouped into 1.21.x and 26.x families.
+- Popular Modrinth mods and resource packs load automatically.
+- Offline profile-name editing in Profile.
+
+FIXED
+- Local version fallback and bundled patch-note fallback.
+- Responsive skin preview no longer stretches when resizing the launcher.
+
+CHANGED
+- Cleaner home layout and less visually busy background.
+- Friends and home profile summary removed; account management stays in Profile.

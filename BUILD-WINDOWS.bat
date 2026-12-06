@@ -1,0 +1,85 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+echo ======================================
+echo       MergeClient Windows Builder
+echo ======================================
+where node >nul 2>nul
+if errorlevel 1 (
+  echo ERROR: Node.js was not found. Install Node.js 20 or newer from https://nodejs.org/
+  goto :fail
+)
+where npm >nul 2>nul
+if errorlevel 1 (
+  echo ERROR: npm was not found. Install Node.js with its bundled npm.
+  goto :fail
+)
+for /f "delims=" %%n in ('node -p "process.versions.node.split('.')[0]"') do set NODE_MAJOR=%%n
+if not defined NODE_MAJOR (
+  echo ERROR: Could not detect the Node.js version.
+  goto :fail
+)
+if %NODE_MAJOR% LSS 20 (
+  echo ERROR: Node.js 20 or newer is required. Detected %NODE_MAJOR%.
+  goto :fail
+)
+
+echo Checking the eleven prebuilt, exact-version PvP artifacts...
+for %%V in (1.21.1 1.21.2 1.21.3 1.21.4 1.21.5 1.21.6 1.21.7 1.21.8 1.21.9 1.21.10 1.21.11) do (
+  if not exist "pvp-mod\variants\fabric-%%V.jar" (
+    echo ERROR: Missing pvp-mod\variants\fabric-%%V.jar. No JAR will be rebuilt or substituted.
+    goto :fail
+  )
+)
+
+if not exist "package-lock.json" (
+  echo ERROR: The project package-lock.json is missing. Restore the project lockfile before a clean build.
+  goto :fail
+)
+for /f "delims=." %%n in ('npm --version') do set NPM_MAJOR=%%n
+if not defined NPM_MAJOR (
+  echo ERROR: Could not detect the npm version.
+  goto :fail
+)
+if %NPM_MAJOR% GEQ 11 (
+  echo Approving the pinned Electron runtime download required by npm 11 or newer...
+  call npm install-scripts approve electron --allow-scripts-pin
+  if errorlevel 1 goto :fail
+)
+echo Installing the locked launcher dependencies...
+call npm ci
+if errorlevel 1 (
+  echo Dependency installation failed. Check your internet connection and try again.
+  goto :fail
+)
+
+echo Running launcher and artifact-discovery tests...
+call npm test
+if errorlevel 1 goto :fail
+
+echo Building the Windows installer...
+call npm run dist:win
+if errorlevel 1 (
+  echo Build failed. See the error above.
+  goto :fail
+)
+if not exist "release\MergeClient Setup 1.0.0.exe" (
+  echo ERROR: Electron Builder returned success but the expected NSIS installer is missing.
+  goto :fail
+)
+for %%V in (1.21.1 1.21.2 1.21.3 1.21.4 1.21.5 1.21.6 1.21.7 1.21.8 1.21.9 1.21.10 1.21.11) do (
+  if not exist "release\win-unpacked\resources\pvp-mod\variants\fabric-%%V.jar" (
+    echo ERROR: The packaged application is missing fabric-%%V.jar.
+    goto :fail
+  )
+)
+echo.
+echo BUILD COMPLETE: release\MergeClient Setup 1.0.0.exe
+echo Unpacked verification copy: release\win-unpacked
+explorer "%~dp0release"
+exit /b 0
+
+:fail
+echo.
+echo BUILD STOPPED. No incomplete output should be treated as an installer.
+exit /b 1

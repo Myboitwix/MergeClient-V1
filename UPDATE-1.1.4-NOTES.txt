@@ -1,0 +1,19 @@
+MergeClient 1.1.4
+
+ADDED
+- Microsoft sign-in using the MSMC Microsoft -> Xbox Live -> Minecraft authentication flow.
+- Encrypted storage for saved Microsoft refresh credentials using Electron safeStorage.
+- Patch Notes panel with bundled notes and newer published GitHub release notes.
+- Play-session history for multiplayer servers and singleplayer worlds, including elapsed time.
+
+FIXED
+- GitHub update checks now fall back to the public Releases page and feed when the REST API is rate-limited or denies a request.
+- Automatic update failures are identified as GitHub/API errors and no longer falsely blame the internet connection.
+- Launcher version labels now read the installed package version instead of showing a stale hard-coded version.
+
+CHANGED
+- Home screen layout: player/Play Now on the left, friends and play sessions in the middle, player profile and patch notes on the right.
+- Recent Activities now shows actual Minecraft play sessions only.
+
+REMOVED
+- Launcher launch, close, account-selection, friend-management, and mod-install events from Recent Activities.

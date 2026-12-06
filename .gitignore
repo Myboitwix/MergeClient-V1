@@ -1,0 +1,7 @@
+node_modules/
+release/
+.DS_Store
+.gradle/
+game-mod/.gradle/
+game-mod/build/
+game-mod-26/build/

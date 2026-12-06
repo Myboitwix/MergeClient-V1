@@ -1,0 +1,678 @@
+# MergeClient — Consolidated Patch Notes
+
+All historical patch-note files from this source archive are collected here. Original scattered copies were removed.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-0.4.1-PVP-REDESIGN.txt
+==============================================================================
+
+MergeClient 0.4.1 — PvP HUD + Waypoint + Launcher Look-At Update
+
+Changes:
+- Redesigned the Right Shift menu with a dark glass-style panel, blue accent edge, clearer section labels, and custom hoverable controls inspired by modern PvP client layouts (original styling; no copied client assets).
+- Added a live nearest-waypoint direction indicator at the top of the in-game HUD. It points ahead/left/right relative to player yaw and displays waypoint name and distance. It only tracks waypoints in the current dimension.
+- Renamed the waypoint HUD toggle to “Waypoint pointer”.
+- Added a separate player-head portrait overlay on the launcher and subtle eased cursor tracking, so the character appears to look toward the mouse rather than walking toward it.
+- Preserved the Fabric launch fix and BUILD-ALL.bat.
+
+Validation:
+- renderer.js passes `node --check`.
+- package.json parses successfully.
+- Java/Fabric mod compilation could not be run in this environment because Gradle is not installed. Build with Java 21 and Gradle 8.10+ on Windows using BUILD-ALL.bat.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-0.4.1.txt
+==============================================================================
+
+MergeClient 0.4.1 patch notes
+
+IMPORTANT COMPATIBILITY
+- The bundled MergeClient PvP Fabric mod targets Minecraft 1.21.4 only.
+- It requires Fabric Loader, Fabric API, and Java 21.
+- Other listed Minecraft versions remain available but launch without this PvP mod.
+- This patch does not claim one JAR can support every Minecraft version.
+
+RIGHT SHIFT / MOD LOADING
+- Adds a direct Right Shift key-state fallback with edge detection.
+- Pressing Right Shift opens the MergeClient menu; pressing it again closes the menu/HUD editor.
+- Launcher now locates an installed Fabric 1.21.4 profile instead of launching the vanilla 1.21.4 release.
+- Launcher stages the bundled mod into the selected game directory and checks for Fabric API.
+- Adds English keybind/category names.
+
+VERSION ART
+- Replaces CSS-only voxel artwork with official Minecraft/Mojang update artwork hosted on minecraft.net.
+- Images are lazy-loaded and use a dark gradient fallback if the network is unavailable.
+- No AI-generated pictures are used.
+
+OPTIMIZATION / STARTUP
+- Avoids accumulating duplicate launcher-core event listeners across repeated launches.
+- Removes an unnecessary custom Java-home argument; the selected javaPath is passed directly.
+- Version cards use event delegation and lazy image loading.
+- Reduces glass-panel blur to lower rendering cost.
+
+BUILD
+- Run BUILD-ALL.bat on Windows with Node.js 20+, Java 21, and Gradle 8.10+ available on PATH.
+- The build script now expects mergeclient-pvp-0.4.1.jar.
+- This archive is the patched source project, not a precompiled Windows installer or prebuilt Fabric JAR.
+
+Build hotfix: replaced the unavailable Window.isFocused() call with GLFW.glfwGetWindowAttrib(handle, GLFW_FOCUSED), which is supported by the bundled LWJGL GLFW API.
+
+
+Launch diagnostics patch: when minecraft-launcher-core returns null (rather than a ChildProcess), MergeClient now displays the library's actual debug reason instead of a generic Java-process error. This is diagnostic instrumentation; it does not claim to fix the underlying Java/version/library issue until the displayed cause is known.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-0.4.2.txt
+==============================================================================
+
+MergeClient 0.4.2 — Waypoint + Client UI Update
+
+Implemented in source:
+- Reworked the in-game Right Shift menu layout with a wider panel, clearer MODULES / HUD STUDIO / WAYPOINTS navigation, refreshed labels, and updated 0.4.2 branding.
+- Waypoint manager accepts a custom name and exact X/Y/Z coordinates, as well as saving the current position.
+- Each waypoint stores its own color; clicking the color chip cycles through blue, green, red, purple, yellow and white.
+- Waypoint colors persist in config, including backwards-compatible loading of existing 0.4.1 waypoint entries.
+- Added a configurable thin dotted vertical waypoint marker made from colored dust particles at the waypoint's exact X/Z location, with a 48-block maximum column height.
+- Waypoint HUD lists the name and live distance in meters; the direction pointer accent uses the nearest waypoint's color.
+- Added a Toggle Sprint helper setting.
+- Added hold-C Zoom (configurable on/off) using a temporary FOV reduction and restores the user's original FOV when released.
+- Added a brief red edge flash after a player attack when Hit Color is enabled.
+- Removed the duplicate floating head image and its cursor animation. The launcher now shows only the existing full-body player image.
+
+Not implemented in this update:
+- True independently rotating head on the launcher player: current player render is a flat full-body image, not a 3D skin model.
+- Motion Blur, Freelook, Zoom, and Hit Color: these require additional render/camera hooks and are not represented as fake toggles.
+- Searchable module catalog and fully separate category/settings pages.
+- Native beacon beam rendering: waypoint marker is a thin colored particle column, intentionally not a giant beam.
+
+Build/testing:
+- JavaScript syntax and package.json validation are checked.
+- This environment has no Gradle executable and the project has no Gradle wrapper, so the Fabric JAR could not be compiled here. Run BUILD-ALL.bat on Windows with Java 21 and Gradle installed; test in Minecraft 1.21.4 before replacing your working install.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-0.5.0.txt
+==============================================================================
+
+MergeClient 0.5.0
+
+RIGHT SHIFT
+- Rebuilt the in-game menu with a wider, more polished dark control-center layout.
+- Preserved existing built-in toggles and HUD editor entry point.
+
+WAYPOINTS
+- Added per-waypoint six-digit hex color entry.
+- Beam particles are smaller, denser, centered on the saved block, and limited to 192 blocks.
+- Kept waypoint name and live distance readout in the HUD.
+
+GAMEPLAY
+- C-key zoom now transitions smoothly instead of snapping.
+
+LAUNCHER PLAYER PREVIEW
+- Added a single 3D skin model; only its existing head rotates toward the mouse.
+- No extra head overlay or duplicate player model is created.
+- Static body image remains as a fallback if remote 3D assets fail.
+
+MOD DISCOVERY
+- Added quick Modrinth searches for Motion Blur, Freelook, Zoom, Keystrokes and Armor HUD.
+- Motion blur is not falsely advertised as a built-in renderer; compatible external mods can be found through Modrinth.
+
+BUILD
+- Fabric mod target remains Minecraft 1.21.4, Fabric Loader, Fabric API and Java 21.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-0.6.0.txt
+==============================================================================
+
+MergeClient 0.6.0
+
+RIGHT SHIFT MENU (Feather-style)
+- Dark card grid: each module has a name, icon, ENABLED/DISABLED bar and a settings icon.
+- Category chips (All, HUD, Combat, Visual, Movement, Waypoints) and instant search.
+- Per-module settings pages with toggles, sliders and color swatches.
+- Settings tab: accent color, HUD anchor, HUD scale.
+- Animated open, hover, toggle and tab transitions. No vanilla buttons.
+- Right Shift no longer closes the menu while you are typing in a text field.
+
+WAYPOINTS
+- In-world labels: colored icon with the first letter, the name, and distance (28.1m / 1.2km).
+- Thin colored beam rising from each waypoint, visible from far away. Height is configurable.
+- One create row: name + optional XYZ (empty XYZ = your position).
+- Per-waypoint color swatches + hex field, show/hide and remove.
+- Automatic "Latest Death" waypoint (can be turned off).
+- Top pointer appears only when the nearest waypoint is off-screen.
+
+ZOOM
+- Default key is Z (new key id, so an old saved C binding does not carry over).
+- Zoom now advances every rendered frame using real time and a true perspective FOV, so there are no 20 Hz / whole-degree steps.
+- Scroll wheel changes zoom level while Z is held. Level and smoothness are configurable. Hand is hidden while zoomed (optional).
+
+NOT INCLUDED
+- Motion Blur and Freelook are still not implemented.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-0.7.0.txt
+==============================================================================
+
+MergeClient 0.7.0
+
+RIGHT SHIFT MENU
+- Smooth anti-aliased Inter font (bundled, OFL license included), new icons, rounded neutral-dark cards.
+- Settings button sits beside the Enabled / Disabled bar.
+
+HUD
+- Removed the colored bar in front of HUD text. Text only by default; a dark background can be re-enabled in Settings.
+- Potion Effects is now an icon grid (level top right, time bottom left, red under 10 seconds). Vanilla effect icons are hidden while it is on.
+- HUD positions are saved per module. Old dragged positions are reset once.
+
+WAYPOINTS
+- One "Waypoints" switch, on by default. Marker = colored letter square, name, distance. Skull for Latest Death.
+- Light beam is optional (off by default) in the Waypoints settings.
+
+NEW
+- Full Bright (menu or B key). Does not change your saved brightness setting.
+- Freelook (hold Left Alt). Check server rules before using it online.
+- Motion Blur with a strength slider.
+- Saturation (world color) with an amount slider, and Saturation HUD (food saturation).
+
+TESTING STATUS
+- Not built or run against Minecraft. Run BUILD-ALL.bat and send the log if anything fails.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-0.8.0.txt
+==============================================================================
+
+MergeClient 0.8.0
+
+Requested HUD and menu update:
+- Right Shift menu palette changed from charcoal gray to near-pure black, including the panel, cards, fields, and hover surfaces.
+- Motion Blur strength slider now supports 1% through 85%; the renderer no longer clamps the setting to 10%.
+- Keystrokes are now rendered as separate outlined keycaps with live pressed-state highlighting instead of one pixelated text string.
+- Removed the standalone world-color Saturation module and the standalone Saturation HUD text line.
+- Saturation is now shown directly on the vanilla hunger bar as thin yellow outlines around the hunger icons represented by stored saturation.
+- The saturation indicator can be toggled from the HUD module list.
+
+Compatibility/build:
+- Launcher package version and Fabric mod version: 0.8.0.
+- PvP mod target remains Minecraft 1.21.4, Fabric, Java 21.
+- Run BUILD-ALL.bat on Windows to build the mod and create the all-in-one launcher installer in release/.
+- This source update has not yet been built or tested inside Minecraft. Verify the renderFood mixin and visuals in-game.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-0.9.0.txt
+==============================================================================
+
+MergeClient 0.9.0
+
+- Replaced the launcher brand icon with the supplied 32x32 MergeClient logo; generated multi-size Windows ICO resources with nearest-neighbour scaling to preserve the pixel-art edges.
+- Added a Windows notification-area tray icon. After Minecraft's Java process is confirmed alive, the launcher window hides instead of closing. Right-click the tray icon to Open MergeClient or Quit MergeClient; double-click restores the launcher.
+- Reduced default launcher window size from 1080x720 to 980x660 and minimum size from 860x600 to 760x520. Tightened navigation, cards, padding and footer spacing for a smaller footprint without removing existing sections.
+- Added 26.1, 26.2, 26.3 and Minecraft 1.21.1 through 1.21.11 entries to the version picker. They launch as vanilla unless a matching PvP build exists.
+- No PvP compatibility port was made in this patch. Bundled PvP mod remains Fabric 1.21.4 only. Separate version-specific builds are required for 1.21.x, 26.x, and 1.8.9.
+
+Build and in-game verification still required on Windows.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-1.0.0.txt
+==============================================================================
+
+MergeClient 1.0.0 — automatic version-matched PvP build pipeline
+
+- Replaced the unsafe broad 1.21.x metadata range with an exact Minecraft version in each compiled JAR.
+- The build script resolves matching Yarn, Fabric Loader and Fabric API metadata for each of 1.21.1 through 1.21.11 and builds eleven separate artifacts.
+- The launcher resolves the selected Minecraft patch to its exact JAR name; no user-side JAR swapping is needed.
+- The launcher installs/uses the Fabric profile and matching Fabric API for the selected supported patch. Previous Fabric API releases and MergeClient mod variants are moved out of the active mods folder, not deleted.
+- Mouse click counting no longer depends on the old Mouse.onMouseButton argument list, which changed in later 1.21 releases.
+- Java runtime discovery remains automatic and now correctly accounts for 1.17, 1.18–1.20.4, 1.20.5+, 1.21.x and 26.x runtime floors.
+
+Not yet ported:
+- 26.1, 26.2 and 26.3 need separate Mojang-mapped builds; 26.2 needs a renderer that does not depend on raw OpenGL, and 26.3 needs SDL input support.
+- 1.8.9 needs a separate Legacy Fabric/Forge implementation.
+
+Verification:
+- This container does not have Gradle installed and cannot resolve Fabric/Minecraft build dependencies, so it cannot produce or certify the Minecraft JARs or Windows installer.
+- The JavaScript syntax and local compatibility tests are checked separately.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-1.0.1-RENDER-COMPAT.txt
+==============================================================================
+
+MergeClient 1.0.1 — Rendering compatibility patch
+
+- Added a reflection bridge for the 1.21.1–1.21.11 GUI matrix-stack differences.
+- Replaced direct Framebuffer.fbo field access with guarded legacy lookup. New GPU-backed framebuffer implementations fail closed rather than breaking compilation or crashing the game; motion blur may be unavailable on those versions until ported to the supported render pipeline.
+- Routed status-effect sprite drawing through a compatibility bridge for RenderLayer versus RenderPipeline.
+- Added targeted variant builds: node scripts/build-fabric-variants.js --only 1.21.11
+- Removed the unconditional Gradle clean task, so a single-version retry no longer deletes previous build outputs.
+- Successful single-version builds are saved immediately and merged into the compatibility manifest without replacing other versions.
+
+Build status: source patch prepared; not compiled in this environment. Run the targeted 1.21.11 build once and share the first compiler errors if any remain.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-1.21.11-COMPATIBILITY.txt
+==============================================================================
+
+MergeClient 1.0.0 - Minecraft 1.21 compatibility patches
+
+The build script applies these source edits to temporary source copies for each
+target version. The shared source tree is never modified.
+
+Minecraft 1.21.6-1.21.8 compatibility:
+- Status-effect icons use the native effect texture lookup.
+- Motion blur uses a GPU-backed native post-effect pipeline and the version's
+  Pool/ObjectAllocator API instead of a legacy OpenGL framebuffer ID.
+
+Minecraft 1.21.9-1.21.11 compatibility:
+- Style font sources use StyleSpriteSource.Font.
+- Screen mouse callbacks use Click and the new signatures.
+- Key binding categories use KeyBinding.Category.
+- HUD editor border is drawn with fill rectangles.
+- Potion HUD tiles use vanilla's effect texture lookup and GUI texture pipeline,
+  preserving the original icons without StatusEffectSpriteManager.
+- Versions 1.21.9-1.21.10 use the Pool/ObjectAllocator API; 1.21.11 uses
+  ObjectPool. The 1.21.11 camera compatibility patch uses getCameraPos() at
+  both call sites.
+- Motion blur uses a GPU-backed native post-effect pipeline with persistent
+  frame history, rather than the removed legacy framebuffer identifier.
+
+All eleven variants are compile- and packaging-verified, but mixin activation,
+rendering and gameplay still need in-game runtime validation. Motion blur's
+configured strength controls the previous-frame blend; trail appearance can
+vary somewhat with frame rate.
+
+Build an exact variant with BUILD-PVP-ONE.bat <version> or
+./BUILD-PVP-ONE.sh <version>.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-FABRIC-CLASSPATH-FIX.txt
+==============================================================================
+
+MergeClient 0.4.1 - Fabric classpath fix
+
+Root cause from the user's Java stderr:
+  Could not find or load main class net.fabricmc.loader.impl.launch.knot.KnotClient
+
+The launch arguments showed the Fabric KnotClient main class but the Java -cp list contained only vanilla Minecraft libraries. The launcher was configured with version.number = 1.21.4 while separately overriding Fabric metadata. This mixed a vanilla version classpath with the Fabric entry point.
+
+Fix:
+- Launch minecraft-launcher-core using the actual installed Fabric profile ID (fabric-loader-...-1.21.4) as version.number.
+- Remove the partial metadata override that mixed Fabric mainClass with vanilla classpath.
+- Let minecraft-launcher-core read the Fabric profile JSON and its complete Fabric loader libraries from versions/<fabric-profile>.
+
+Validation:
+- src/main.js passes node --check.
+- This patch has not been executed on the user's Windows machine. Test by launching 1.21.4 from MergeClient; if a new error appears, send the new stderr/log.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-LAUNCH-FIX.txt
+==============================================================================
+
+MergeClient 0.4.1 - Fabric launch metadata compatibility fix
+
+Root cause addressed:
+Minecraft Fabric profile JSON files inherit from a vanilla Minecraft version. minecraft-launcher-core 3.x treats the selected JSON as a complete vanilla version manifest. When it cannot find a client JAR in the Fabric profile JSON's downloads.client field, it can throw the reported TypeError: Cannot read properties of undefined (reading 'client').
+
+Changes:
+- Resolve the Fabric profile JSON and the matching vanilla Minecraft JSON.
+- Fetch official vanilla version metadata if it is not already present.
+- Merge Fabric loader libraries/main class with vanilla client download and asset metadata.
+- Tell minecraft-launcher-core to launch the vanilla Minecraft version number while using the merged Fabric launch JSON and the vanilla client JAR path.
+- Keep the Fabric profile ID for diagnostics and profile reporting.
+- Preserve existing launcher UI, Fabric installer, and mod installation code.
+
+Checks performed in this environment:
+- Node syntax check: src/main.js
+- Node syntax check: src/renderer.js
+
+Not verified here:
+- Windows installer compilation.
+- End-to-end Minecraft launch on Windows.
+- In-game Right Shift / PvP menu behavior.
+
+==============================================================================
+MergeClient-1.0.0/PATCH-NOTES-LAUNCH-STABILITY.txt
+==============================================================================
+
+MergeClient 0.4.1 - Fabric launch stability patch
+
+Changes:
+- Verifies Java 21+ before attempting the Minecraft 1.21.4 Fabric launch. An incompatible runtime now produces a clear preflight error instead of a generic code 1.
+- Validates the vanilla Minecraft client JAR against Mojang's expected size and re-downloads it if missing or truncated.
+- Merges vanilla and Fabric game/JVM arguments and de-duplicates libraries rather than replacing vanilla arguments with a partial Fabric argument block.
+- Supplies MCLC with explicit Fabric version identity and game, asset, library, and working-directory overrides.
+- Writes persistent diagnostics to the MergeClient user-data folder at logs/launch-latest.log and includes useful diagnostic output in startup failures.
+
+Not claimed:
+- This patch has not been run against a Windows Minecraft installation in this environment.
+- The bundled PvP mod remains targeted at Minecraft 1.21.4; 26.3 compatibility is not verified.
+- Run BUILD-ALL.bat on Windows to compile the Fabric mod and Windows installer.
+
+==============================================================================
+PATCH-NOTES-0.4.1-PVP-REDESIGN.txt
+==============================================================================
+
+MergeClient 0.4.1 — PvP HUD + Waypoint + Launcher Look-At Update
+
+Changes:
+- Redesigned the Right Shift menu with a dark glass-style panel, blue accent edge, clearer section labels, and custom hoverable controls inspired by modern PvP client layouts (original styling; no copied client assets).
+- Added a live nearest-waypoint direction indicator at the top of the in-game HUD. It points ahead/left/right relative to player yaw and displays waypoint name and distance. It only tracks waypoints in the current dimension.
+- Renamed the waypoint HUD toggle to “Waypoint pointer”.
+- Added a separate player-head portrait overlay on the launcher and subtle eased cursor tracking, so the character appears to look toward the mouse rather than walking toward it.
+- Preserved the Fabric launch fix and BUILD-ALL.bat.
+
+Validation:
+- renderer.js passes `node --check`.
+- package.json parses successfully.
+- Java/Fabric mod compilation could not be run in this environment because Gradle is not installed. Build with Java 21 and Gradle 8.10+ on Windows using BUILD-ALL.bat.
+
+==============================================================================
+PATCH-NOTES-0.4.1.txt
+==============================================================================
+
+MergeClient 0.4.1 patch notes
+
+IMPORTANT COMPATIBILITY
+- The bundled MergeClient PvP Fabric mod targets Minecraft 1.21.4 only.
+- It requires Fabric Loader, Fabric API, and Java 21.
+- Other listed Minecraft versions remain available but launch without this PvP mod.
+- This patch does not claim one JAR can support every Minecraft version.
+
+RIGHT SHIFT / MOD LOADING
+- Adds a direct Right Shift key-state fallback with edge detection.
+- Pressing Right Shift opens the MergeClient menu; pressing it again closes the menu/HUD editor.
+- Launcher now locates an installed Fabric 1.21.4 profile instead of launching the vanilla 1.21.4 release.
+- Launcher stages the bundled mod into the selected game directory and checks for Fabric API.
+- Adds English keybind/category names.
+
+VERSION ART
+- Replaces CSS-only voxel artwork with official Minecraft/Mojang update artwork hosted on minecraft.net.
+- Images are lazy-loaded and use a dark gradient fallback if the network is unavailable.
+- No AI-generated pictures are used.
+
+OPTIMIZATION / STARTUP
+- Avoids accumulating duplicate launcher-core event listeners across repeated launches.
+- Removes an unnecessary custom Java-home argument; the selected javaPath is passed directly.
+- Version cards use event delegation and lazy image loading.
+- Reduces glass-panel blur to lower rendering cost.
+
+BUILD
+- Run BUILD-ALL.bat on Windows with Node.js 20+, Java 21, and Gradle 8.10+ available on PATH.
+- The build script now expects mergeclient-pvp-0.4.1.jar.
+- This archive is the patched source project, not a precompiled Windows installer or prebuilt Fabric JAR.
+
+Build hotfix: replaced the unavailable Window.isFocused() call with GLFW.glfwGetWindowAttrib(handle, GLFW_FOCUSED), which is supported by the bundled LWJGL GLFW API.
+
+
+Launch diagnostics patch: when minecraft-launcher-core returns null (rather than a ChildProcess), MergeClient now displays the library's actual debug reason instead of a generic Java-process error. This is diagnostic instrumentation; it does not claim to fix the underlying Java/version/library issue until the displayed cause is known.
+
+==============================================================================
+PATCH-NOTES-0.4.2.txt
+==============================================================================
+
+MergeClient 0.4.2 — Waypoint + Client UI Update
+
+Implemented in source:
+- Reworked the in-game Right Shift menu layout with a wider panel, clearer MODULES / HUD STUDIO / WAYPOINTS navigation, refreshed labels, and updated 0.4.2 branding.
+- Waypoint manager accepts a custom name and exact X/Y/Z coordinates, as well as saving the current position.
+- Each waypoint stores its own color; clicking the color chip cycles through blue, green, red, purple, yellow and white.
+- Waypoint colors persist in config, including backwards-compatible loading of existing 0.4.1 waypoint entries.
+- Added a configurable thin dotted vertical waypoint marker made from colored dust particles at the waypoint's exact X/Z location, with a 48-block maximum column height.
+- Waypoint HUD lists the name and live distance in meters; the direction pointer accent uses the nearest waypoint's color.
+- Added a Toggle Sprint helper setting.
+- Added hold-C Zoom (configurable on/off) using a temporary FOV reduction and restores the user's original FOV when released.
+- Added a brief red edge flash after a player attack when Hit Color is enabled.
+- Removed the duplicate floating head image and its cursor animation. The launcher now shows only the existing full-body player image.
+
+Not implemented in this update:
+- True independently rotating head on the launcher player: current player render is a flat full-body image, not a 3D skin model.
+- Motion Blur, Freelook, Zoom, and Hit Color: these require additional render/camera hooks and are not represented as fake toggles.
+- Searchable module catalog and fully separate category/settings pages.
+- Native beacon beam rendering: waypoint marker is a thin colored particle column, intentionally not a giant beam.
+
+Build/testing:
+- JavaScript syntax and package.json validation are checked.
+- This environment has no Gradle executable and the project has no Gradle wrapper, so the Fabric JAR could not be compiled here. Run BUILD-ALL.bat on Windows with Java 21 and Gradle installed; test in Minecraft 1.21.4 before replacing your working install.
+
+==============================================================================
+PATCH-NOTES-0.5.0.txt
+==============================================================================
+
+MergeClient 0.5.0
+
+RIGHT SHIFT
+- Rebuilt the in-game menu with a wider, more polished dark control-center layout.
+- Preserved existing built-in toggles and HUD editor entry point.
+
+WAYPOINTS
+- Added per-waypoint six-digit hex color entry.
+- Beam particles are smaller, denser, centered on the saved block, and limited to 192 blocks.
+- Kept waypoint name and live distance readout in the HUD.
+
+GAMEPLAY
+- C-key zoom now transitions smoothly instead of snapping.
+
+LAUNCHER PLAYER PREVIEW
+- Added a single 3D skin model; only its existing head rotates toward the mouse.
+- No extra head overlay or duplicate player model is created.
+- Static body image remains as a fallback if remote 3D assets fail.
+
+MOD DISCOVERY
+- Added quick Modrinth searches for Motion Blur, Freelook, Zoom, Keystrokes and Armor HUD.
+- Motion blur is not falsely advertised as a built-in renderer; compatible external mods can be found through Modrinth.
+
+BUILD
+- Fabric mod target remains Minecraft 1.21.4, Fabric Loader, Fabric API and Java 21.
+
+==============================================================================
+PATCH-NOTES-0.6.0.txt
+==============================================================================
+
+MergeClient 0.6.0
+
+RIGHT SHIFT MENU (Feather-style)
+- Dark card grid: each module has a name, icon, ENABLED/DISABLED bar and a settings icon.
+- Category chips (All, HUD, Combat, Visual, Movement, Waypoints) and instant search.
+- Per-module settings pages with toggles, sliders and color swatches.
+- Settings tab: accent color, HUD anchor, HUD scale.
+- Animated open, hover, toggle and tab transitions. No vanilla buttons.
+- Right Shift no longer closes the menu while you are typing in a text field.
+
+WAYPOINTS
+- In-world labels: colored icon with the first letter, the name, and distance (28.1m / 1.2km).
+- Thin colored beam rising from each waypoint, visible from far away. Height is configurable.
+- One create row: name + optional XYZ (empty XYZ = your position).
+- Per-waypoint color swatches + hex field, show/hide and remove.
+- Automatic "Latest Death" waypoint (can be turned off).
+- Top pointer appears only when the nearest waypoint is off-screen.
+
+ZOOM
+- Default key is Z (new key id, so an old saved C binding does not carry over).
+- Zoom now advances every rendered frame using real time and a true perspective FOV, so there are no 20 Hz / whole-degree steps.
+- Scroll wheel changes zoom level while Z is held. Level and smoothness are configurable. Hand is hidden while zoomed (optional).
+
+NOT INCLUDED
+- Motion Blur and Freelook are still not implemented.
+
+==============================================================================
+PATCH-NOTES-0.7.0.txt
+==============================================================================
+
+MergeClient 0.7.0
+
+RIGHT SHIFT MENU
+- Smooth anti-aliased Inter font (bundled, OFL license included), new icons, rounded neutral-dark cards.
+- Settings button sits beside the Enabled / Disabled bar.
+
+HUD
+- Removed the colored bar in front of HUD text. Text only by default; a dark background can be re-enabled in Settings.
+- Potion Effects is now an icon grid (level top right, time bottom left, red under 10 seconds). Vanilla effect icons are hidden while it is on.
+- HUD positions are saved per module. Old dragged positions are reset once.
+
+WAYPOINTS
+- One "Waypoints" switch, on by default. Marker = colored letter square, name, distance. Skull for Latest Death.
+- Light beam is optional (off by default) in the Waypoints settings.
+
+NEW
+- Full Bright (menu or B key). Does not change your saved brightness setting.
+- Freelook (hold Left Alt). Check server rules before using it online.
+- Motion Blur with a strength slider.
+- Saturation (world color) with an amount slider, and Saturation HUD (food saturation).
+
+TESTING STATUS
+- Not built or run against Minecraft. Run BUILD-ALL.bat and send the log if anything fails.
+
+==============================================================================
+PATCH-NOTES-0.8.0.txt
+==============================================================================
+
+MergeClient 0.8.0
+
+Requested HUD and menu update:
+- Right Shift menu palette changed from charcoal gray to near-pure black, including the panel, cards, fields, and hover surfaces.
+- Motion Blur strength slider now supports 1% through 85%; the renderer no longer clamps the setting to 10%.
+- Keystrokes are now rendered as separate outlined keycaps with live pressed-state highlighting instead of one pixelated text string.
+- Removed the standalone world-color Saturation module and the standalone Saturation HUD text line.
+- Saturation is now shown directly on the vanilla hunger bar as thin yellow outlines around the hunger icons represented by stored saturation.
+- The saturation indicator can be toggled from the HUD module list.
+
+Compatibility/build:
+- Launcher package version and Fabric mod version: 0.8.0.
+- PvP mod target remains Minecraft 1.21.4, Fabric, Java 21.
+- Run BUILD-ALL.bat on Windows to build the mod and create the all-in-one launcher installer in release/.
+- This source update has not yet been built or tested inside Minecraft. Verify the renderFood mixin and visuals in-game.
+
+==============================================================================
+PATCH-NOTES-0.9.0.txt
+==============================================================================
+
+MergeClient 0.9.0
+
+- Replaced the launcher brand icon with the supplied 32x32 MergeClient logo; generated multi-size Windows ICO resources with nearest-neighbour scaling to preserve the pixel-art edges.
+- Added a Windows notification-area tray icon. After Minecraft's Java process is confirmed alive, the launcher window hides instead of closing. Right-click the tray icon to Open MergeClient or Quit MergeClient; double-click restores the launcher.
+- Reduced default launcher window size from 1080x720 to 980x660 and minimum size from 860x600 to 760x520. Tightened navigation, cards, padding and footer spacing for a smaller footprint without removing existing sections.
+- Added 26.1, 26.2, 26.3 and Minecraft 1.21.1 through 1.21.11 entries to the version picker. They launch as vanilla unless a matching PvP build exists.
+- No PvP compatibility port was made in this patch. Bundled PvP mod remains Fabric 1.21.4 only. Separate version-specific builds are required for 1.21.x, 26.x, and 1.8.9.
+
+Build and in-game verification still required on Windows.
+
+==============================================================================
+PATCH-NOTES-1.0.0.txt
+==============================================================================
+
+MergeClient 1.0.0 — automatic version-matched PvP build pipeline
+
+- Replaced the unsafe broad 1.21.x metadata range with an exact Minecraft version in each compiled JAR.
+- The build script resolves matching Yarn, Fabric Loader and Fabric API metadata for each of 1.21.1 through 1.21.11 and builds eleven separate artifacts.
+- The launcher resolves the selected Minecraft patch to its exact JAR name; no user-side JAR swapping is needed.
+- The launcher installs/uses the Fabric profile and matching Fabric API for the selected supported patch. Previous Fabric API releases and MergeClient mod variants are moved out of the active mods folder, not deleted.
+- Mouse click counting no longer depends on the old Mouse.onMouseButton argument list, which changed in later 1.21 releases.
+- Java runtime discovery remains automatic and now correctly accounts for 1.17, 1.18–1.20.4, 1.20.5+, 1.21.x and 26.x runtime floors.
+
+Not yet ported:
+- 26.1, 26.2 and 26.3 need separate Mojang-mapped builds; 26.2 needs a renderer that does not depend on raw OpenGL, and 26.3 needs SDL input support.
+- 1.8.9 needs a separate Legacy Fabric/Forge implementation.
+
+Verification:
+- This container does not have Gradle installed and cannot resolve Fabric/Minecraft build dependencies, so it cannot produce or certify the Minecraft JARs or Windows installer.
+- The JavaScript syntax and local compatibility tests are checked separately.
+
+==============================================================================
+PATCH-NOTES-1.0.1-RENDER-COMPAT.txt
+==============================================================================
+
+MergeClient 1.0.1 — Rendering compatibility patch
+
+- Added a reflection bridge for the 1.21.1–1.21.11 GUI matrix-stack differences.
+- Replaced direct Framebuffer.fbo field access with guarded legacy lookup. New GPU-backed framebuffer implementations fail closed rather than breaking compilation or crashing the game; motion blur may be unavailable on those versions until ported to the supported render pipeline.
+- Routed status-effect sprite drawing through a compatibility bridge for RenderLayer versus RenderPipeline.
+- Added targeted variant builds: node scripts/build-fabric-variants.js --only 1.21.11
+- Removed the unconditional Gradle clean task, so a single-version retry no longer deletes previous build outputs.
+- Successful single-version builds are saved immediately and merged into the compatibility manifest without replacing other versions.
+
+Build status: source patch prepared; not compiled in this environment. Run the targeted 1.21.11 build once and share the first compiler errors if any remain.
+
+==============================================================================
+PATCH-NOTES-1.21.11-COMPATIBILITY.txt
+==============================================================================
+
+MergeClient 1.0.0 - Minecraft 1.21.11 compatibility patch
+
+The build script applies these source edits only while compiling 1.21.11, then restores
+the shared source tree. Other 1.21.x variants keep their original API surface.
+
+Compiler-report fixes:
+- Style font sources use StyleSpriteSource.Font.
+- Screen mouse callbacks use Click and the new signatures.
+- Key binding categories use KeyBinding.Category.
+- HUD editor border is drawn with fill rectangles.
+- Camera position uses getCameraPos().
+- Potion HUD tiles use the effect color and initial instead of the removed
+  StatusEffectSpriteManager API.
+
+Motion blur remains a legacy OpenGL implementation. On GPU-backed framebuffer versions,
+it disables itself rather than crashing; this patch does not implement native GPU
+post-processing.
+
+Build only 1.21.11 with BUILD-PVP-ONE.bat 1.21.11.
+
+==============================================================================
+PATCH-NOTES-FABRIC-CLASSPATH-FIX.txt
+==============================================================================
+
+MergeClient 0.4.1 - Fabric classpath fix
+
+Root cause from the user's Java stderr:
+  Could not find or load main class net.fabricmc.loader.impl.launch.knot.KnotClient
+
+The launch arguments showed the Fabric KnotClient main class but the Java -cp list contained only vanilla Minecraft libraries. The launcher was configured with version.number = 1.21.4 while separately overriding Fabric metadata. This mixed a vanilla version classpath with the Fabric entry point.
+
+Fix:
+- Launch minecraft-launcher-core using the actual installed Fabric profile ID (fabric-loader-...-1.21.4) as version.number.
+- Remove the partial metadata override that mixed Fabric mainClass with vanilla classpath.
+- Let minecraft-launcher-core read the Fabric profile JSON and its complete Fabric loader libraries from versions/<fabric-profile>.
+
+Validation:
+- src/main.js passes node --check.
+- This patch has not been executed on the user's Windows machine. Test by launching 1.21.4 from MergeClient; if a new error appears, send the new stderr/log.
+
+==============================================================================
+PATCH-NOTES-LAUNCH-FIX.txt
+==============================================================================
+
+MergeClient 0.4.1 - Fabric launch metadata compatibility fix
+
+Root cause addressed:
+Minecraft Fabric profile JSON files inherit from a vanilla Minecraft version. minecraft-launcher-core 3.x treats the selected JSON as a complete vanilla version manifest. When it cannot find a client JAR in the Fabric profile JSON's downloads.client field, it can throw the reported TypeError: Cannot read properties of undefined (reading 'client').
+
+Changes:
+- Resolve the Fabric profile JSON and the matching vanilla Minecraft JSON.
+- Fetch official vanilla version metadata if it is not already present.
+- Merge Fabric loader libraries/main class with vanilla client download and asset metadata.
+- Tell minecraft-launcher-core to launch the vanilla Minecraft version number while using the merged Fabric launch JSON and the vanilla client JAR path.
+- Keep the Fabric profile ID for diagnostics and profile reporting.
+- Preserve existing launcher UI, Fabric installer, and mod installation code.
+
+Checks performed in this environment:
+- Node syntax check: src/main.js
+- Node syntax check: src/renderer.js
+
+Not verified here:
+- Windows installer compilation.
+- End-to-end Minecraft launch on Windows.
+- In-game Right Shift / PvP menu behavior.
+
+==============================================================================
+PATCH-NOTES-LAUNCH-STABILITY.txt
+==============================================================================
+
+MergeClient 0.4.1 - Fabric launch stability patch
+
+Changes:
+- Verifies Java 21+ before attempting the Minecraft 1.21.4 Fabric launch. An incompatible runtime now produces a clear preflight error instead of a generic code 1.
+- Validates the vanilla Minecraft client JAR against Mojang's expected size and re-downloads it if missing or truncated.
+- Merges vanilla and Fabric game/JVM arguments and de-duplicates libraries rather than replacing vanilla arguments with a partial Fabric argument block.
+- Supplies MCLC with explicit Fabric version identity and game, asset, library, and working-directory overrides.
+- Writes persistent diagnostics to the MergeClient user-data folder at logs/launch-latest.log and includes useful diagnostic output in startup failures.
+
+Not claimed:
+- This patch has not been run against a Windows Minecraft installation in this environment.
+- The bundled PvP mod remains targeted at Minecraft 1.21.4; 26.3 compatibility is not verified.
+- Run BUILD-ALL.bat on Windows to compile the Fabric mod and Windows installer.
