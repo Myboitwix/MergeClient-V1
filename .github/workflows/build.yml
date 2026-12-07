@@ -43,6 +43,9 @@ jobs:
 
   windows-test-build:
     runs-on: windows-latest
+    env:
+      CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,6 +70,17 @@ jobs:
           $signature = [System.IO.File]::ReadAllBytes($installer)[0..1]
           if ($signature[0] -ne 0x4D -or $signature[1] -ne 0x5A) {
             throw "Windows installer does not have a valid PE executable signature: $installer"
+          }
+
+          if ($env:CSC_LINK) {
+            foreach ($signedFile in @($installer, "release/win-unpacked/MergeClient.exe")) {
+              $authenticode = Get-AuthenticodeSignature $signedFile
+              if ($authenticode.Status -ne "Valid") {
+                throw "Expected a valid Authenticode signature for $signedFile; status: $($authenticode.Status)"
+              }
+            }
+          } else {
+            Write-Warning "No WINDOWS_CSC_LINK secret is configured. Windows executables are unsigned and may be blocked by SmartScreen or browser download reputation checks."
           }
 
           $versions = @(

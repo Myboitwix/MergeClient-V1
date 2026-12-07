@@ -22,15 +22,16 @@ public final class MergeMenuScreen extends Screen {
     private enum Tab { MODS, WAYPOINTS, SETTINGS }
 
     // ------------------------------------------------------------ setting model
-    private static final int T_TOGGLE = 0, T_SLIDER = 1, T_COLOR = 2;
-    private record Setting(int type, String label, String key, int min, int max, int def, int div, String suffix, String zeroLabel) {}
+    private static final int T_TOGGLE = 0, T_SLIDER = 1, T_COLOR = 2, T_SELECT = 3;
+    private record Setting(int type, String label, String key, int min, int max, int def, int div, String suffix, String zeroLabel, List<String> options) {}
     private record Mod(String name, String key, boolean def, String cat, int icon, String desc, List<Setting> settings) {}
     private record Hit(int x, int y, int w, int h, BiConsumer<Double, Double> click, BiConsumer<Double, Double> drag) {}
 
-    private static Setting toggle(String label, String key, boolean def) { return new Setting(T_TOGGLE, label, key, 0, 1, def ? 1 : 0, 1, "", null); }
-    private static Setting slider(String label, String key, int min, int max, int def, int div, String suffix) { return new Setting(T_SLIDER, label, key, min, max, def, div, suffix, null); }
-    private static Setting slider(String label, String key, int min, int max, int def, int div, String suffix, String zero) { return new Setting(T_SLIDER, label, key, min, max, def, div, suffix, zero); }
-    private static Setting color(String label, String key, int def) { return new Setting(T_COLOR, label, key, 0, 0, def, 1, "", null); }
+    private static Setting toggle(String label, String key, boolean def) { return new Setting(T_TOGGLE, label, key, 0, 1, def ? 1 : 0, 1, "", null, List.of()); }
+    private static Setting slider(String label, String key, int min, int max, int def, int div, String suffix) { return new Setting(T_SLIDER, label, key, min, max, def, div, suffix, null, List.of()); }
+    private static Setting slider(String label, String key, int min, int max, int def, int div, String suffix, String zero) { return new Setting(T_SLIDER, label, key, min, max, def, div, suffix, zero, List.of()); }
+    private static Setting color(String label, String key, int def) { return new Setting(T_COLOR, label, key, 0, 0, def, 1, "", null, List.of()); }
+    private static Setting select(String label, String key, String... options) { return new Setting(T_SELECT, label, key, 0, 0, 0, 1, "", null, List.of(options)); }
 
     private static final String[] CATS = {"ALL", "HUD", "COMBAT", "VISUAL", "MOVEMENT", "WAYPOINTS"};
 
@@ -39,8 +40,10 @@ public final class MergeMenuScreen extends Screen {
             new Mod("Ping", "hud.ping", true, "HUD", 1, "Shows your server latency.", List.of()),
             new Mod("Coordinates", "hud.coords", true, "HUD", 2, "Shows your block position.", List.of()),
             new Mod("Direction", "hud.direction", true, "HUD", 3, "Shows the way you are facing.", List.of()),
-            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Shows which movement keys are pressed.", List.of()),
-            new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Average durability of your worn armor.", List.of()),
+            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Animated movement keys and optional mouse CPS.", List.of(
+                    toggle("Show mouse CPS", "hud.keystrokes.cps", true))),
+            new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
+                    select("Layout", "hud.armor.layout", "horizontal", "vertical"))),
             new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
             new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows saturation as small gold meters inside hunger icons.", List.of()),
             new Mod("Clock Display", "hud.clock", false, "HUD", 12, "Shows the current local time.", List.of()),
@@ -73,15 +76,20 @@ public final class MergeMenuScreen extends Screen {
     );
 
     private static final List<Setting> GENERAL = List.of(
-            color("Accent color", "ui.accent", MergeClientPvP.PALETTE[0]),
+            color("Accent color", "ui.accent", MergeClientPvP.DEFAULT_ACCENT),
             toggle("Anchor HUD to the right", "hud.right", false),
             toggle("Dark background behind HUD text", "hud.background", false),
             slider("HUD scale", "hud.scale", 1, 3, 1, 1, "x"));
 
+    private static final int[] UI_PALETTE = {
+            0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
+            0xFFAD75F0, 0xFFE0B7FF, 0xFF6741A5, 0xFFF2F3F5
+    };
+
     // ------------------------------------------------------------ palette
-    private static final int PANEL = 0xFF000000, HEADER = 0xFF000000, CARD = 0xFF050505, CARD_HOVER = 0xFF0A0A0A,
-            LINE = 0xFF202020, TXT = 0xFFF2F3F5, DIM = 0xFF9A9DA6, DARK = 0xFF000000, ON_BG = 0xFFFFD84A, ON_TXT = 0xFF111111,
-            OFF_BG = 0xFF33353C, OFF_TXT = 0xFFB4B7BF, DANGER = 0xFFFF5F6D, FIELD = 0xFF050505;
+    private static final int PANEL = 0xFF000000, HEADER = 0xFF000000, CARD = 0xFF050505, CARD_HOVER = 0xFF0A080D,
+            LINE = 0xFF202020, TXT = 0xFFF2F3F5, DIM = 0xFF9A9DA6, DARK = 0xFF000000, ON_BG = 0xFFB36BFF, ON_TXT = 0xFF111111,
+            OFF_BG = 0xFF29252E, OFF_TXT = 0xFFB4B7BF, DANGER = 0xFFFF5F6D, FIELD = 0xFF050505;
 
     // ------------------------------------------------------------ state
     private Tab tab = Tab.MODS;
@@ -100,7 +108,7 @@ public final class MergeMenuScreen extends Screen {
     private final List<Hit> hits = new ArrayList<>();
     private Hit activeDrag = null;
     private String hoverDesc = null;
-    private int accent = 0xFF3D9BFF;
+    private int accent = MergeClientPvP.DEFAULT_ACCENT;
     private boolean renderingDisabled;
     private static boolean renderFailureReported;
 
@@ -129,22 +137,34 @@ public final class MergeMenuScreen extends Screen {
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         cx0 = px + 12; cx1 = px + pw - 12; cw = cx1 - cx0;
-        cy0 = py + 40; cy1 = py + ph - 26;
+        cy0 = py + (compactHeader() ? 60 : 40); cy1 = py + ph - 26;
         clearChildren();
         search = wpName = wpX = wpY = wpZ = wpHex = null;
         hits.clear();
         activeDrag = null;
 
         if (tab == Tab.MODS && openMod == null) {
-            search = field(px + pw - 36 - 106, py + 9, 106, 16, "Search mods...", 40);
+            search = field(searchX(), py + (compactHeader() ? 30 : 9), searchWidth(), 16,
+                    compactHeader() ? "Search..." : "Search mods...", 40);
             search.setText(searchText);
             search.setChangedListener(s -> { searchText = s; scroll = 0; });
         } else if (tab == Tab.WAYPOINTS) {
             var mc = MinecraftClient.getInstance();
-            wpName = field(cx0 + 6, cy0 + 5, 104, 16, "Waypoint name", 24);
-            wpX = coordField(cx0 + 118, cy0 + 5, 52, "X", mc == null || mc.player == null ? null : mc.player.getBlockX());
-            wpY = coordField(cx0 + 176, cy0 + 5, 52, "Y", mc == null || mc.player == null ? null : mc.player.getBlockY());
-            wpZ = coordField(cx0 + 234, cy0 + 5, 52, "Z", mc == null || mc.player == null ? null : mc.player.getBlockZ());
+            if (cw < 470) {
+                int nameW = Math.max(80, cw - 92);
+                int coordW = Math.max(48, (cw - 24) / 3);
+                wpName = field(cx0 + 6, cy0 + 5, nameW, 16, "Waypoint name", 24);
+                wpX = coordField(cx0 + 6, cy0 + 26, coordW, "X", mc == null || mc.player == null ? null : mc.player.getBlockX());
+                wpY = coordField(cx0 + 12 + coordW, cy0 + 26, coordW, "Y", mc == null || mc.player == null ? null : mc.player.getBlockY());
+                wpZ = coordField(cx0 + 18 + coordW * 2, cy0 + 26,
+                        Math.max(48, cw - 24 - (coordW + 6) * 2), "Z",
+                        mc == null || mc.player == null ? null : mc.player.getBlockZ());
+            } else {
+                wpName = field(cx0 + 6, cy0 + 5, 104, 16, "Waypoint name", 24);
+                wpX = coordField(cx0 + 118, cy0 + 5, 52, "X", mc == null || mc.player == null ? null : mc.player.getBlockX());
+                wpY = coordField(cx0 + 176, cy0 + 5, 52, "Y", mc == null || mc.player == null ? null : mc.player.getBlockY());
+                wpZ = coordField(cx0 + 234, cy0 + 5, 52, "Z", mc == null || mc.player == null ? null : mc.player.getBlockZ());
+            }
             wpHex = field(cx0 + 96, cy1 - 18, 62, 16, "#RRGGBB", 7);
             wpHex.setTextPredicate(v -> v.isEmpty() || v.matches("#?[0-9a-fA-F]{0,6}"));
             if (selectedWp >= 0 && selectedWp < MergeClientPvP.WAYPOINTS.size())
@@ -169,6 +189,11 @@ public final class MergeMenuScreen extends Screen {
     }
 
     private void rebuild() { init(); }
+
+    private boolean compactHeader() { return pw < 500; }
+    private int searchWidth() { return compactHeader() ? 64 : 106; }
+    private int searchX() { return px + pw - (compactHeader() ? 12 : 36) - searchWidth(); }
+    private int headerHeight() { return compactHeader() ? 54 : 34; }
 
     private void setTab(Tab t) {
         tab = t; openMod = null; scroll = 0; scrollAnim = 0; selectedWp = -1;
@@ -202,6 +227,18 @@ public final class MergeMenuScreen extends Screen {
     private void text(DrawContext c, String s, float x, float y, int col, boolean bold) { Gfx.text(c, s, x, y, col, bold); }
 
     private void ctext(DrawContext c, String s, int cx, int y, int col, boolean bold) { Gfx.centered(c, s, cx, y, col, bold); }
+
+    private static String ellipsize(String value, int width) {
+        if (width <= 0) return "";
+        if (Gfx.width(value, false) <= width) return value;
+        int end = value.length();
+        while (end > 0) {
+            end = value.offsetByCodePoints(0, value.codePointCount(0, end) - 1);
+            String shortened = value.substring(0, end) + "...";
+            if (Gfx.width(shortened, false) <= width) return shortened;
+        }
+        return "";
+    }
 
     private float an(String id, float target, float speed) {
         float v = anim.getOrDefault(id, target);
@@ -287,8 +324,8 @@ public final class MergeMenuScreen extends Screen {
             // panel
             Gfx.round(c, px - 1, py - 1, pw + 2, ph + 2, 8, alpha(0x3A3C44, (int) (255 * e)));
             Gfx.round(c, px, py, pw, ph, 7, PANEL);
-            Gfx.round(c, px + 1, py + 1, pw - 2, 33, 6, HEADER);
-            c.fill(px + 1, py + 34, px + pw - 1, py + 35, LINE);
+            Gfx.round(c, px + 1, py + 1, pw - 2, headerHeight() - 1, 6, HEADER);
+            c.fill(px + 1, py + headerHeight(), px + pw - 1, py + headerHeight() + 1, LINE);
 
             drawHeader(c, mx, my);
             if (tab == Tab.MODS) drawMods(c, mx, my);
@@ -331,26 +368,29 @@ public final class MergeMenuScreen extends Screen {
     }
 
     private void drawHeader(DrawContext c, int mx, int my) {
+        boolean compact = compactHeader();
         // logo
         rr(c, px + 12, py + 9, 16, 16, accent);
         ctext(c, "M", px + 20, py + 13, DARK, true);
-        text(c, "MERGECLIENT", px + 34, py + 13, TXT, true);
+        text(c, compact ? "MERGE" : "MERGECLIENT", px + 34, py + 13, TXT, true);
 
         // tabs
-        String[] names = {"MODS", "WAYPOINTS", "SETTINGS"};
+        String[] names = compact ? new String[]{"MODS", "WPS", "SETTINGS"}
+                : new String[]{"MODS", "WAYPOINTS", "SETTINGS"};
         Tab[] tabs = {Tab.MODS, Tab.WAYPOINTS, Tab.SETTINGS};
-        int x = px + 126;
+        int x = compact ? px + 12 : px + 126;
+        int tabY = compact ? py + 30 : py + 9;
         for (int i = 0; i < names.length; i++) {
             int w = Gfx.width(names[i], true) + 18;
             boolean sel = tab == tabs[i];
-            boolean hover = in(mx, my, x, py + 9, w, 17);
+            boolean hover = in(mx, my, x, tabY, w, 17);
             float s = an("tab" + i, sel ? 1f : 0f, 16f);
             float h = an("tabh" + i, hover ? 1f : 0f, 18f);
-            if (s > 0.01f || h > 0.01f) rr(c, x, py + 9, w, 17, mix(HEADER, alpha(accent, 255), Math.max(s * 0.28f, h * 0.10f)));
-            ctext(c, names[i], x + w / 2, py + 13, mix(DIM, TXT, Math.max(s, h)), true);
-            c.fill(x + 4, py + 33, x + w - 4, py + 35, alpha(accent, (int) (255 * s)));
+            if (s > 0.01f || h > 0.01f) rr(c, x, tabY, w, 17, mix(HEADER, alpha(accent, 255), Math.max(s * 0.28f, h * 0.10f)));
+            ctext(c, names[i], x + w / 2, tabY + 4, mix(DIM, TXT, Math.max(s, h)), true);
+            if (!compact) c.fill(x + 4, py + 33, x + w - 4, py + 35, alpha(accent, (int) (255 * s)));
             final Tab target = tabs[i];
-            hit(x, py + 9, w, 20, (a, b) -> { if (tab != target) setTab(target); });
+            hit(x, tabY, w, 20, (a, b) -> { if (tab != target) setTab(target); });
             x += w + 4;
         }
 
@@ -362,7 +402,7 @@ public final class MergeMenuScreen extends Screen {
         hit(px + pw - 28, py + 9, 16, 16, (a, b) -> close());
 
         // search background (field is created in init)
-        if (search != null) fieldBg(c, search, px + pw - 36 - 106, py + 9, 106, 16);
+        if (search != null) fieldBg(c, search, searchX(), py + (compact ? 30 : 9), searchWidth(), 16);
     }
 
     private void drawFooter(DrawContext c, int mx, int my) {
@@ -507,11 +547,13 @@ public final class MergeMenuScreen extends Screen {
             boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
             float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
             rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
-            text(c, s.label(), x0 + 9, y + 8, TXT, false);
+            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 126 : 145);
+            text(c, ellipsize(s.label(), labelSpace), x0 + 9, y + 8, TXT, false);
             int right = x1 - 10;
             if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
-            else if (s.type() == T_SLIDER) drawSliderRow(c, s, y, right, top, bottom);
-            else drawColorRow(c, s, y, right, mx, my, top, bottom);
+            else if (s.type() == T_SLIDER) drawSliderRow(c, s, x0, y, right, top, bottom);
+            else if (s.type() == T_COLOR) drawColorRow(c, s, y, right, mx, my, top, bottom);
+            else drawSelectRow(c, s, y, right, top, bottom);
         }
         c.disableScissor();
         scrollbar(c, x1 + 5, top, bottom, contentH);
@@ -537,12 +579,13 @@ public final class MergeMenuScreen extends Screen {
         return v + s.suffix();
     }
 
-    private void drawSliderRow(DrawContext c, Setting s, int y, int right, int top, int bottom) {
+    private void drawSliderRow(DrawContext c, Setting s, int x0, int y, int right, int top, int bottom) {
         int v = sliderValue(s);
         int valueW = 48;
         String vt = sliderText(s, v);
         text(c, vt, right - tw(vt), y + 8, accent, false);
-        int trackW = 110, tx = right - valueW - 8 - trackW, ty = y + 10;
+        int trackW = Math.min(110, Math.max(48, right - x0 - 124));
+        int tx = right - valueW - 8 - trackW, ty = y + 10;
         float frac = (v - s.min()) / (float) Math.max(1, s.max() - s.min());
         float shown = an("sl" + s.key(), frac, 22f);
         c.fill(tx, ty, tx + trackW, ty + 4, 0xFF3A3C44);
@@ -558,7 +601,7 @@ public final class MergeMenuScreen extends Screen {
 
     private void drawColorRow(DrawContext c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
-        int[] pal = MergeClientPvP.PALETTE;
+        int[] pal = "ui.accent".equals(s.key()) ? UI_PALETTE : MergeClientPvP.PALETTE;
         int size = 11, gap = 3;
         int start = right - (pal.length * (size + gap) - gap);
         for (int i = 0; i < pal.length; i++) {
@@ -573,26 +616,53 @@ public final class MergeMenuScreen extends Screen {
         }
     }
 
+    private void drawSelectRow(DrawContext c, Setting s, int y, int right, int top, int bottom) {
+        String current = MergeClientPvP.OPTIONS.getProperty(s.key(), s.options().get(0));
+        int index = s.options().indexOf(current);
+        if (index < 0) index = 0;
+        int bx = right - 112, by = y + 5, bw = 112, bh = 14;
+        rrBorder(c, bx, by, bw, bh, mix(LINE, accent, 0.6f), FIELD);
+        ctext(c, s.options().get(index).toUpperCase(Locale.ROOT) + "  v", bx + bw / 2, by + 3, TXT, false);
+        hitClip(bx, by, bw, bh, top, bottom, (a, b) -> {
+            int currentIndex = s.options().indexOf(MergeClientPvP.OPTIONS.getProperty(s.key(), s.options().get(0)));
+            MergeClientPvP.OPTIONS.setProperty(s.key(), s.options().get((currentIndex + 1 + s.options().size()) % s.options().size()));
+            MergeClientPvP.saveConfig();
+        });
+    }
+
     // ------------------------------------------------------------ WAYPOINTS tab
     private void drawWaypoints(DrawContext c, int mx, int my) {
         var mc = MinecraftClient.getInstance();
 
-        // creation strip
-        rrBorder(c, cx0, cy0, cw, 26, LINE, CARD);
-        fieldBg(c, wpName, cx0 + 6, cy0 + 5, 104, 16);
-        fieldBg(c, wpX, cx0 + 118, cy0 + 5, 52, 16);
-        fieldBg(c, wpY, cx0 + 176, cy0 + 5, 52, 16);
-        fieldBg(c, wpZ, cx0 + 234, cy0 + 5, 52, 16);
+        // Creation controls wrap into two rows on narrow screens.
+        boolean compactEntry = cw < 470;
+        int entryH = compactEntry ? 46 : 26;
+        rrBorder(c, cx0, cy0, cw, entryH, LINE, CARD);
         int addW = 70, addX = cx1 - 6 - addW;
-        boolean addHover = in(mx, my, addX, cy0 + 5, addW, 16);
+        int addY = cy0 + 5;
+        if (compactEntry) {
+            int nameW = Math.max(80, cw - 92);
+            int coordW = Math.max(48, (cw - 24) / 3);
+            fieldBg(c, wpName, cx0 + 6, cy0 + 5, nameW, 16);
+            fieldBg(c, wpX, cx0 + 6, cy0 + 26, coordW, 16);
+            fieldBg(c, wpY, cx0 + 12 + coordW, cy0 + 26, coordW, 16);
+            fieldBg(c, wpZ, cx0 + 18 + coordW * 2, cy0 + 26,
+                    Math.max(48, cw - 24 - (coordW + 6) * 2), 16);
+        } else {
+            fieldBg(c, wpName, cx0 + 6, cy0 + 5, 104, 16);
+            fieldBg(c, wpX, cx0 + 118, cy0 + 5, 52, 16);
+            fieldBg(c, wpY, cx0 + 176, cy0 + 5, 52, 16);
+            fieldBg(c, wpZ, cx0 + 234, cy0 + 5, 52, 16);
+        }
+        boolean addHover = in(mx, my, addX, addY, addW, 16);
         float ah = an("wpadd", addHover ? 1f : 0f, 18f);
-        rr(c, addX, cy0 + 5, addW, 16, mix(accent, 0xFFFFFFFF, ah * 0.18f));
-        ctext(c, "+ ADD", addX + addW / 2, cy0 + 9, DARK, false);
-        hit(addX, cy0 + 5, addW, 16, (a, b) -> addWaypointFromFields(mc));
-        if (cw > 560) text(c, "Empty XYZ = your position", cx0 + 294, cy0 + 9, DIM, false);
+        rr(c, addX, addY, addW, 16, mix(accent, 0xFFFFFFFF, ah * 0.18f));
+        ctext(c, "+ ADD", addX + addW / 2, addY + 4, DARK, false);
+        hit(addX, addY, addW, 16, (a, b) -> addWaypointFromFields(mc));
+        if (!compactEntry && cw > 560) text(c, "Empty XYZ = your position", cx0 + 294, cy0 + 9, DIM, false);
 
         // list
-        int top = cy0 + 32, bottom = cy1 - 24;
+        int top = cy0 + entryH + 6, bottom = cy1 - 24;
         List<MergeClientPvP.Waypoint> wps = MergeClientPvP.WAYPOINTS;
         int rowH = 28, gap = 4;
         int contentH = wps.size() * (rowH + gap) - gap;
@@ -610,7 +680,8 @@ public final class MergeMenuScreen extends Screen {
         scrollbar(c, cx1 + 5, top, bottom, contentH);
         if (wps.isEmpty()) {
             ctext(c, "No waypoints yet.", (cx0 + cx1) / 2, top + 36, TXT, false);
-            ctext(c, "Name one above and press + ADD to save your position, or type XYZ.", (cx0 + cx1) / 2, top + 50, DIM, false);
+            ctext(c, ellipsize("Name one above and press + ADD to save your position, or type XYZ.", cw - 20),
+                    (cx0 + cx1) / 2, top + 50, DIM, false);
         }
 
         // beam color strip for the selected waypoint
@@ -625,9 +696,9 @@ public final class MergeMenuScreen extends Screen {
         rrBorder(c, ax, sy, aw, 16, has ? mix(LINE, accent, h) : LINE, has ? mix(CARD, CARD_HOVER, h) : 0xFF18191D);
         ctext(c, "APPLY", ax + aw / 2, sy + 4, has ? TXT : 0xFF5A5D66, false);
         hit(ax, sy, aw, 16, (a, b) -> applyHex(mc));
-        if (has) {
+        if (has && cw > 430) {
             var wp = wps.get(selectedWp);
-            text(c, wp.name(), ax + aw + 12, sy + 4, wp.color(), false);
+            text(c, ellipsize(wp.name(), cx1 - (ax + aw + 12)), ax + aw + 12, sy + 4, wp.color(), false);
         } else if (!wps.isEmpty()) {
             text(c, "Select a waypoint to change its color.", ax + aw + 12, sy + 4, DIM, false);
         }
@@ -652,8 +723,11 @@ public final class MergeMenuScreen extends Screen {
         if (mc.player == null || mc.world == null) dist = "";
         else if (!wp.dimension().equals(mc.world.getRegistryKey().getValue().toString())) dist = "other dimension";
         else dist = String.format(Locale.ROOT, "%.1fm", wp.distanceTo(mc.player));
-        text(c, wp.name(), x + 29, y + 6, wp.visible() ? TXT : DIM, false);
-        text(c, (int) Math.floor(wp.x()) + ", " + (int) Math.floor(wp.y()) + ", " + (int) Math.floor(wp.z()) + "   " + dist, x + 29, y + 16, DIM, false);
+        int detailWidth = Math.max(0, cw - (cw > 400 ? 170 : 82));
+        text(c, ellipsize(wp.name(), detailWidth), x + 29, y + 6, wp.visible() ? TXT : DIM, false);
+        String coordinates = (int) Math.floor(wp.x()) + ", " + (int) Math.floor(wp.y()) + ", "
+                + (int) Math.floor(wp.z()) + "   " + dist;
+        text(c, ellipsize(coordinates, detailWidth), x + 29, y + 16, DIM, false);
 
         // right side: trash, eye, swatches
         int tx = x + w - 20;

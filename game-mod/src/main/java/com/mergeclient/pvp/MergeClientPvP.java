@@ -25,7 +25,8 @@ import java.util.Properties;
 
 public final class MergeClientPvP implements ClientModInitializer {
     public static final String MOD_ID = "mergeclient_pvp";
-    public static final String VERSION = "0.7.0";
+    public static final String VERSION = "1.1.13";
+    public static final int DEFAULT_ACCENT = 0xFFB36BFF;
 
     /** Color palette shared by the menu, waypoints and the accent picker. */
     public static final int[] PALETTE = {
@@ -175,7 +176,7 @@ public final class MergeClientPvP implements ClientModInitializer {
     /** Updates a value without touching the disk (used while dragging sliders). Call saveConfig() afterwards. */
     public static void setNumberQuiet(String key, int value) { OPTIONS.setProperty(key, Integer.toString(value)); }
     public static void toggleQuiet(String key, boolean value) { OPTIONS.setProperty(key, Boolean.toString(value)); }
-    public static int accent() { return 0xFF000000 | number("ui.accent", PALETTE[0]); }
+    public static int accent() { return 0xFF000000 | number("ui.accent", DEFAULT_ACCENT); }
 
     // ------------------------------------------------------------------ clicks / combo
     public static void recordClick(int button) {

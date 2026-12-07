@@ -1,4 +1,4 @@
-# MergeClient 1.1.12
+# MergeClient 1.1.13
 
 MergeClient launcher based on the supplied 0.9.0 source. Existing launcher pages and user settings are retained.
 
@@ -54,7 +54,7 @@ Expected results:
 - `node --version` prints `v20.x` or newer.
 - With npm 11, approving the pinned Electron install script allows Electron's postinstall to fetch the runtime that the launcher package needs.
 - `npm test` exits 0.
-- Electron Builder creates `release\MergeClient-Setup-1.1.12.exe` and `release\win-unpacked\`.
+- Electron Builder creates `release\MergeClient-Setup-1.1.13.exe` and `release\win-unpacked\`.
 - `release\win-unpacked\resources\pvp-mod\variants\` contains all fourteen exact-version JARs.
 
 `BUILD-WINDOWS.bat` performs the same clean install, preflight, tests, NSIS packaging, and output checks. It fails instead of building if an exact JAR or the project npm lockfile is missing. Do not run `BUILD-ALL.bat` for an installer-only rebuild: that script recompiles the mod matrix.
@@ -72,7 +72,32 @@ Expected: `Test-Path` is `True` and the total JAR count is `14` (eleven 1.21.x a
 
 Start the installed launcher with `Start-Process "$install\MergeClient.exe"`. Select each supported Minecraft version in the Versions page: the PvP page should report a matching build for all fourteen packaged versions. In a disposable game directory, click **Install PvP mod** for each version, then compare the installed JAR hash with the bundled file as shown in [RUNTIME-TEST-CHECKLIST.md](./docs/RUNTIME-TEST-CHECKLIST.md).
 
-The NSIS build must run on Windows (or a configured Wine host). This Linux host lacks Wine: Electron Builder produced `release/win-unpacked` with all fourteen JARs, but could not create `MergeClient-Setup-1.1.12.exe`. No installer has been installed or runtime-tested.
+The NSIS build must run on Windows (or a configured Wine host). This Linux host lacks Wine: Electron Builder produced `release/win-unpacked` with all fourteen JARs, but could not create `MergeClient-Setup-1.1.13.exe`. No installer has been installed or runtime-tested.
+
+#### Windows download warnings and code signing
+
+The Windows NSIS installer and `MergeClient.exe` must be Authenticode-signed
+with a certificate issued to the actual publisher to establish publisher
+identity. The current build does not have such a certificate: unsigned,
+newly-distributed self-extracting installers can be flagged as unrecognized
+or dangerous by browser reputation services and Windows SmartScreen. Signing
+does not guarantee an immediate clean reputation or prevent every
+false-positive detection; do not strip, wrap, or modify the executable to
+evade scanning.
+
+For CI signing, add these repository Actions secrets, obtained from the
+organization's trusted code-signing certificate provider:
+
+- `WINDOWS_CSC_LINK`: certificate file path or base64-encoded PFX.
+- `WINDOWS_CSC_KEY_PASSWORD`: PFX password.
+
+The Windows workflow passes these to Electron Builder and verifies
+Authenticode signatures on both the installer and packaged launcher when the
+certificate secret is present. Without the secrets, builds remain unsigned
+and CI prints a warning. Never commit a certificate or password. If Google
+Safe Browsing still blocks a correctly signed release, submit the exact
+release URL and file hash through Google's false-positive reporting process;
+do not ask users to disable browser or antivirus protections.
 
 ### Build the mod variants (separate operation)
 

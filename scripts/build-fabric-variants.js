@@ -22,7 +22,7 @@ if (!VERSIONS.length || VERSIONS.some(v => !ALL_VERSIONS.includes(v))) {
 const FULL_BUILD = VERSIONS.length === ALL_VERSIONS.length;
 
 async function getJson(url) {
-  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.0.0 (multi-version build)' } });
+  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.1.13 (multi-version build)' } });
   if (!response.ok) throw new Error(`Metadata request failed (${response.status}): ${url}`);
   return response.json();
 }
@@ -56,7 +56,7 @@ function runGradle(metadata, compatibilityJavaDir) {
     `-Pyarn_version=${metadata.yarnVersion}`,
     `-Pfabric_loader_version=${metadata.loaderVersion}`,
     `-Pfabric_api_version=${metadata.fabricApiVersion}`,
-    '-Pmod_version=1.0.0',
+    '-Pmod_version=1.1.13',
     ...(compatibilityJavaDir ? [`-Pcompat_java_dir=${compatibilityJavaDir}`] : []),
     'clean',
     'build'
@@ -298,7 +298,7 @@ function verifyBuiltJar(jarPath, metadata) {
     if (!fs.existsSync(descriptorPath)) throw new Error('Built JAR is missing fabric.mod.json');
     const descriptor = JSON.parse(fs.readFileSync(descriptorPath, 'utf8'));
     if (descriptor.id !== 'mergeclient_pvp') throw new Error(`Unexpected mod id in JAR: ${descriptor.id}`);
-    if (descriptor.version !== '1.0.0') throw new Error(`Unexpected mod version in JAR: ${descriptor.version}`);
+    if (descriptor.version !== '1.1.13') throw new Error(`Unexpected mod version in JAR: ${descriptor.version}`);
     if (descriptor.depends?.minecraft !== metadata.minecraftVersion) {
       throw new Error(`JAR Minecraft dependency is ${descriptor.depends?.minecraft}; expected ${metadata.minecraftVersion}`);
     }
@@ -384,7 +384,7 @@ async function main() {
         compatibilitySources = patch216Sources(version);
       }
       runGradle(metadata, compatibilitySources?.javaDir);
-      const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.0.0.jar`);
+      const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.1.13.jar`);
       if (!fs.existsSync(builtJar) || fs.statSync(builtJar).size < 1024) {
         throw new Error(`Expected build output is missing or unexpectedly small: ${builtJar}`);
       }

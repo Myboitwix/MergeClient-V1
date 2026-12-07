@@ -21,7 +21,7 @@ if (!selected.length || selected.some(version => !VERSIONS.includes(version))) {
 }
 
 async function getJson(url) {
-  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.0.0 (26.x build)' } });
+  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.1.13 (26.x build)' } });
   if (!response.ok) throw new Error(`Metadata request failed (${response.status}): ${url}`);
   return response.json();
 }
@@ -58,7 +58,7 @@ function runGradle(metadata, javaDir) {
     `-Pminecraft_version=${metadata.minecraftVersion}`,
     `-Pfabric_loader_version=${metadata.loaderVersion}`,
     `-Pfabric_api_version=${metadata.fabricApiVersion}`,
-    '-Pmod_version=1.0.0',
+    '-Pmod_version=1.1.13',
     `-Pcompat_java_dir=${javaDir}`,
     'clean',
     'build'
@@ -81,7 +81,7 @@ function verifyBuiltJar(jarPath, metadata) {
   if (descriptor.error) throw descriptor.error;
   if (descriptor.status !== 0) throw new Error('Built JAR is missing fabric.mod.json.');
   const mod = JSON.parse(descriptor.stdout);
-  if (mod.id !== 'mergeclient_pvp' || mod.version !== '1.0.0'
+  if (mod.id !== 'mergeclient_pvp' || mod.version !== '1.1.13'
       || mod.depends?.minecraft !== metadata.minecraftVersion
       || mod.depends?.fabricloader !== `>=${metadata.loaderVersion}`
       || mod.depends?.java !== '>=25' || !mod.depends?.['fabric-api']) {
@@ -149,7 +149,7 @@ async function buildVersion(version) {
   console.log(`Loader ${metadata.loaderVersion} · Fabric API ${metadata.fabricApiVersion} · Java 25 · official Minecraft names`);
   runGradle(metadata, javaDir);
 
-  const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.0.0.jar`);
+  const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.1.13.jar`);
   if (!fs.existsSync(builtJar) || fs.statSync(builtJar).size < 1024) {
     throw new Error(`Expected build output is missing or unexpectedly small: ${builtJar}`);
   }

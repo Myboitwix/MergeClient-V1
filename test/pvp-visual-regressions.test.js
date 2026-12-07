@@ -30,6 +30,25 @@ test('armor HUD reads each equipped slot and renders the real item stack', () =>
   }
 });
 
+test('armor layout and keystrokes controls are configurable on every port', () => {
+  for (const port of PORTS) {
+    const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
+    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
+    assert.match(hud, /if \(!pieces\.isEmpty\(\)\) \{/);
+    assert.match(hud, /"hud\.armor\.layout", "horizontal"/);
+    assert.match(hud, /int w = vertical \? 56 : 176, h = vertical \? pieces\.size\(\) \* 20 : 18/);
+    assert.doesNotMatch(hud, /\b[CLB] --\b/);
+    assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 24, 1, 20/);
+    assert.match(hud, /drawKey\(mc, draw, "left", [^,]+, 1, 23, 20/);
+    assert.match(hud, /drawKey\(mc, draw, "back", [^,]+, 24, 23, 20/);
+    assert.match(hud, /drawKey\(mc, draw, "right", [^,]+, 47, 23, 20/);
+    assert.match(hud, /drawSpaceKey\(mc, draw/);
+    assert.match(hud, /"hud\.keystrokes\.cps", true/);
+    assert.match(menu, /select\("Layout", "hud\.armor\.layout", "horizontal", "vertical"\)/);
+    assert.match(menu, /toggle\("Show mouse CPS", "hud\.keystrokes\.cps", true\)/);
+  }
+});
+
 test('saturation HUD overlays scale with saturation inside native hunger-icon bounds', () => {
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
