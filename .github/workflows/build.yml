@@ -57,20 +57,33 @@ jobs:
       - run: npm test
       - run: node scripts/build-fabric-variants.js --only 1.21.11
       - run: npm run dist:win
-      - name: Verify Windows installer and PvP JAR
+      - name: Verify Windows installer and PvP variants
         shell: pwsh
         run: |
           $installer = "release/MergeClient-Setup-$((Get-Content package.json | ConvertFrom-Json).version).exe"
-          foreach ($file in @($installer, "pvp-mod/variants/fabric-1.21.11.jar")) {
-            if (-not (Test-Path $file)) { throw "Required artifact is missing: $file" }
-            if ((Get-Item $file).Length -le 0) { throw "Required artifact is empty: $file" }
+          if (-not (Test-Path $installer)) { throw "Windows NSIS installer is missing: $installer" }
+          if ((Get-Item $installer).Length -le 0) { throw "Windows NSIS installer is empty: $installer" }
+
+          $signature = [System.IO.File]::ReadAllBytes($installer)[0..1]
+          if ($signature[0] -ne 0x4D -or $signature[1] -ne 0x5A) {
+            throw "Windows installer does not have a valid PE executable signature: $installer"
           }
-          $packagedJar = "release/win-unpacked/resources/pvp-mod/variants/fabric-1.21.11.jar"
-          if (-not (Test-Path $packagedJar)) { throw "Packaged Windows launcher is missing the 1.21.11 PvP JAR." }
+
+          $versions = @(
+            "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6",
+            "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11",
+            "26.1", "26.2", "26.3"
+          )
+          foreach ($version in $versions) {
+            $sourceJar = "pvp-mod/variants/fabric-$version.jar"
+            $packagedJar = "release/win-unpacked/resources/pvp-mod/variants/fabric-$version.jar"
+            foreach ($file in @($sourceJar, $packagedJar)) {
+              if (-not (Test-Path $file)) { throw "Required PvP variant is missing: $file" }
+              if ((Get-Item $file).Length -le 0) { throw "Required PvP variant is empty: $file" }
+            }
+          }
       - uses: actions/upload-artifact@v4
         with:
-          name: mergeclient-windows-test-build
-          path: |
-            release/MergeClient-Setup-1.1.10.exe
-            pvp-mod/variants/fabric-1.21.11.jar
+          name: mergeclient-windows-installer
+          path: release/MergeClient-Setup-*.exe
           if-no-files-found: error
