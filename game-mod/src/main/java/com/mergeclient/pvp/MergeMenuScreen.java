@@ -42,10 +42,12 @@ public final class MergeMenuScreen extends Screen {
             new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Shows which movement keys are pressed.", List.of()),
             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Average durability of your worn armor.", List.of()),
             new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
-            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Outlines hunger icons in yellow to show your stored saturation.", List.of()),
+            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows saturation as small gold meters inside hunger icons.", List.of()),
+            new Mod("Clock Display", "hud.clock", false, "HUD", 12, "Shows the current local time.", List.of()),
             new Mod("CPS Counter", "hud.cps", true, "COMBAT", 7, "Left and right clicks per second.", List.of()),
             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
             new Mod("Reach Display", "hud.reach", false, "COMBAT", 9, "Distance to the entity you are aiming at.", List.of()),
+            new Mod("Target Information", "hud.target_info", false, "COMBAT", 9, "Shows the aimed-at entity and its health when available.", List.of()),
             new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Screen-edge flash when you land a hit.",
                     List.of(color("Flash color", "visual.hit_color_value", 0xFFFF4F72))),
             new Mod("Crosshair", "hud.custom_crosshair", false, "VISUAL", 11, "Fully custom crosshair.",
@@ -78,7 +80,7 @@ public final class MergeMenuScreen extends Screen {
 
     // ------------------------------------------------------------ palette
     private static final int PANEL = 0xFF000000, HEADER = 0xFF000000, CARD = 0xFF050505, CARD_HOVER = 0xFF0A0A0A,
-            LINE = 0xFF202020, TXT = 0xFFF2F3F5, DIM = 0xFF9A9DA6, DARK = 0xFF000000, ON_BG = 0xFF23804F, ON_TXT = 0xFFEFFFF5,
+            LINE = 0xFF202020, TXT = 0xFFF2F3F5, DIM = 0xFF9A9DA6, DARK = 0xFF000000, ON_BG = 0xFFFFD84A, ON_TXT = 0xFF111111,
             OFF_BG = 0xFF33353C, OFF_TXT = 0xFFB4B7BF, DANGER = 0xFFFF5F6D, FIELD = 0xFF050505;
 
     // ------------------------------------------------------------ state
@@ -92,6 +94,8 @@ public final class MergeMenuScreen extends Screen {
     private float dt = 0.016f;
     private long lastNanos = System.nanoTime();
     private final long openedAt = System.currentTimeMillis();
+    private long closingAt;
+    private boolean closing;
     private final Map<String, Float> anim = new HashMap<>();
     private final List<Hit> hits = new ArrayList<>();
     private Hit activeDrag = null;
@@ -106,6 +110,13 @@ public final class MergeMenuScreen extends Screen {
 
     public MergeMenuScreen() { super(Text.literal("MergeClient")); }
 
+    @Override public void close() {
+        if (!closing) {
+            closing = true;
+            closingAt = System.currentTimeMillis();
+        }
+    }
+
     public boolean isTyping() {
         for (TextFieldWidget f : new TextFieldWidget[]{search, wpName, wpX, wpY, wpZ, wpHex}) if (f != null && f.isFocused()) return true;
         return false;
@@ -113,8 +124,8 @@ public final class MergeMenuScreen extends Screen {
 
     // ------------------------------------------------------------ layout / widgets
     @Override protected void init() {
-        pw = Math.min(width - 16, 660);
-        ph = Math.min(height - 12, 372);
+        pw = Math.max(0, Math.min(width - 16, 660));
+        ph = Math.max(0, Math.min(height - 12, 372));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         cx0 = px + 12; cx1 = px + pw - 12; cw = cx1 - cx0;
@@ -237,6 +248,8 @@ public final class MergeMenuScreen extends Screen {
         if (renderingDisabled) return;
         try {
             renderMenu(c, mx, my, delta);
+            if (closing && System.currentTimeMillis() - closingAt >= 180)
+                MinecraftClient.getInstance().setScreen(null);
         } catch (Throwable error) {
             renderingDisabled = true;
             if (!renderFailureReported) {
@@ -256,8 +269,10 @@ public final class MergeMenuScreen extends Screen {
         hits.clear();
         hoverDesc = null;
 
-        float p = Math.min(1f, (System.currentTimeMillis() - openedAt) / 230f);
-        float e = 1f - (1f - p) * (1f - p) * (1f - p);
+        long animationStart = closing ? closingAt : openedAt;
+        float p = Math.min(1f, (System.currentTimeMillis() - animationStart) / 180f);
+        float eased = 1f - (1f - p) * (1f - p) * (1f - p);
+        float e = closing ? 1f - eased : eased;
 
         // backdrop: soft vignette gradient, no vanilla blur so it never covers the panel
         c.fillGradient(0, 0, width, height, alpha(0x000000, (int) (130 * e)), alpha(0x000000, (int) (175 * e)));
@@ -380,25 +395,30 @@ public final class MergeMenuScreen extends Screen {
     private void drawMods(DrawContext c, int mx, int my) {
         if (openMod != null) { drawModSettings(c, mx, my); return; }
 
-        // category chips
-        int x = cx0;
+        // Wrap category chips rather than letting navigation overlap the panel edge on narrow windows.
+        int x = cx0, chipY = cy0, chipRows = 1;
         for (String name : CATS) {
-            int w = tw(name) + 14;
+            int w = Math.min(tw(name) + 14, cw);
+            if (x > cx0 && x + w > cx1) {
+                x = cx0;
+                chipY += 18;
+                chipRows++;
+            }
             boolean sel = name.equals(cat);
-            boolean hover = in(mx, my, x, cy0, w, 14);
+            boolean hover = in(mx, my, x, chipY, w, 14);
             float s = an("cat" + name, sel ? 1f : 0f, 16f);
             float h = an("cath" + name, hover ? 1f : 0f, 18f);
-            rr(c, x, cy0, w, 14, mix(mix(CARD, CARD_HOVER, h), accent, s));
-            ctext(c, name, x + w / 2, cy0 + 3, mix(mix(DIM, TXT, h), DARK, s), false);
+            rr(c, x, chipY, w, 14, mix(mix(CARD, CARD_HOVER, h), accent, s));
+            ctext(c, name, x + w / 2, chipY + 3, mix(mix(DIM, TXT, h), DARK, s), false);
             final String target = name;
-            hit(x, cy0, w, 14, (a, b) -> { cat = target; scroll = 0; scrollAnim = 0; });
+            hit(x, chipY, w, 14, (a, b) -> { cat = target; scroll = 0; scrollAnim = 0; });
             x += w + 4;
         }
 
-        int top = cy0 + 20, bottom = cy1;
+        int top = cy0 + chipRows * 18 + 2, bottom = cy1;
         List<Mod> list = filtered();
         int gap = 8;
-        int cols = Math.max(2, (cw + gap) / (100 + gap));
+        int cols = Math.max(1, (cw + gap) / (100 + gap));
         int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
         int rows = (list.size() + cols - 1) / cols;
         int contentH = rows * (cardH + gap) - gap;
@@ -705,6 +725,7 @@ public final class MergeMenuScreen extends Screen {
     // ------------------------------------------------------------ input
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (closing) return true;
         if (super.mouseClicked(mx, my, button)) return true;
         setFocused(null);
         if (button == 0) {

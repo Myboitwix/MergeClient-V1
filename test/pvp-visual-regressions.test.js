@@ -1,0 +1,76 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const PORTS = [
+  {
+    source: 'game-mod/src/main/java/com/mergeclient/pvp',
+    armorSlots: /p\.getEquippedStack\(slot\)/,
+    itemDraw: /draw\.drawItem\(piece\.stack\(\),/
+  },
+  ...['26.1', '26.2', '26.3'].map(version => ({
+    source: `compatibility/${version}/java/com/mergeclient/pvp`,
+    armorSlots: /p\.getItemBySlot\(slot\)/,
+    itemDraw: /draw\.item\(piece\.stack\(\),/
+  }))
+];
+
+test('armor HUD reads each equipped slot and renders the real item stack', () => {
+  for (const port of PORTS) {
+    const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
+    assert.match(hud, /EquipmentSlot\.HEAD[\s\S]*EquipmentSlot\.CHEST[\s\S]*EquipmentSlot\.LEGS[\s\S]*EquipmentSlot\.FEET/);
+    assert.match(hud, port.armorSlots);
+    assert.match(hud, port.itemDraw);
+    assert.match(hud, /stack\.getDamage\(\)|stack\.getDamageValue\(\)/);
+    assert.match(hud, /stack\.getMaxDamage\(\)/);
+  }
+});
+
+test('saturation HUD overlays scale with saturation inside native hunger-icon bounds', () => {
+  for (const port of PORTS) {
+    const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
+    assert.match(mixin, /getSaturationLevel\(\)/);
+    assert.match(mixin, /meterWidth = \(int\) Math\.ceil\(iconSaturation \* 2\.0f\)/);
+    assert.match(mixin, /left \+ 2,\s*top \+ 6,\s*left \+ 2 \+ meterWidth,\s*top \+ 8/);
+    assert.doesNotMatch(mixin, /left \+ 9|top \+ 9/);
+  }
+});
+
+test('menu retains all sections and has responsive categories, scrolling, and close animation', () => {
+  for (const port of PORTS) {
+    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
+    assert.match(menu, /MODS,\s*WAYPOINTS,\s*SETTINGS/);
+    assert.match(menu, /chipRows/);
+    assert.match(menu, /mouseScrolled|scroll = Math\.max/);
+    assert.match(menu, /scrollAnim/);
+    assert.match(menu, /closingAt/);
+    assert.match(menu, /closing \? 1f - eased : eased/);
+  }
+});
+
+test('HUD editor clamps, avoids overlap where space permits, resets, and persists positions', () => {
+  for (const port of PORTS) {
+    const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
+    assert.match(editor, /nonOverlappingPosition/);
+    assert.match(editor, /Math\.max\(0, Math\.min\(maxX/);
+    assert.match(editor, /resetPositions/);
+    assert.match(editor, /hud\.pos\./);
+    assert.match(editor, /MergeClientPvP\.saveConfig\(\)/);
+  }
+});
+
+test('every rebuilt JAR packages the combo guard used by its matching sources', () => {
+  const { execFileSync } = require('node:child_process');
+  for (const version of [
+    ...Array.from({ length: 11 }, (_, i) => `1.21.${i + 1}`),
+    '26.1', '26.2', '26.3'
+  ]) {
+    const jar = path.join(ROOT, 'pvp-mod/variants', `fabric-${version}.jar`);
+    const entries = execFileSync('jar', ['--list', '--file', jar], { encoding: 'utf8' });
+    assert.match(entries, /com\/mergeclient\/pvp\/ComboTracker\.class/, `${version} is missing the combo guard`);
+  }
+});

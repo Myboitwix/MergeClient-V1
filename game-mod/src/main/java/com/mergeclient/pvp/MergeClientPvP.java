@@ -29,8 +29,8 @@ public final class MergeClientPvP implements ClientModInitializer {
 
     /** Color palette shared by the menu, waypoints and the accent picker. */
     public static final int[] PALETTE = {
-            0xFF3D9BFF, 0xFF2DD4E6, 0xFF3DDC84, 0xFFFFD45C,
-            0xFFFF9F43, 0xFFFF5F6D, 0xFFFF6BC1, 0xFFB77BFF
+            0xFFFFD84A, 0xFFFFB52E, 0xFFFFE08A, 0xFFFF9F43,
+            0xFFFF6B3D, 0xFFFF5F6D, 0xFFFFC857, 0xFFF2F3F5
     };
 
     public static KeyBinding openMenu;
@@ -49,6 +49,7 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static Path configFile;
     private static int combo;
     private static int lastHitAge = -1000;
+    private static final ComboTracker COMBO_TRACKER = new ComboTracker();
     private static boolean rightShiftDown;
     private static boolean wasAlive = true;
     private static boolean leftWasDown;
@@ -84,7 +85,12 @@ public final class MergeClientPvP implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             boolean leftDown = client.options != null && client.options.attackKey.isPressed();
             boolean rightDown = client.options != null && client.options.useKey.isPressed();
-            if (leftDown && !leftWasDown) recordClick(0);
+            if (leftDown && !leftWasDown) {
+                recordClick(0);
+                if (client.player != null && COMBO_TRACKER.lastHitTick() != client.player.age) {
+                    resetCombo();
+                }
+            }
             if (rightDown && !rightWasDown) recordClick(1);
             leftWasDown = leftDown;
             rightWasDown = rightDown;
@@ -102,7 +108,7 @@ public final class MergeClientPvP implements ClientModInitializer {
                 client.setScreen(new MergeMenuScreen());
             } else if (toggle && client.currentScreen instanceof MergeMenuScreen menu) {
                 // Right Shift is also a typing key; never close the menu while the user is typing in a field.
-                if (!menu.isTyping()) client.setScreen(null);
+                if (!menu.isTyping()) menu.close();
             } else if (toggle && client.currentScreen instanceof HudEditorScreen) {
                 client.setScreen(null);
             }
@@ -116,7 +122,15 @@ public final class MergeClientPvP implements ClientModInitializer {
 
             pruneClicks(LEFT_CLICKS);
             pruneClicks(RIGHT_CLICKS);
-            if (client.player != null && client.player.age - lastHitAge > 40) combo = 0;
+            if (client.player != null) {
+                COMBO_TRACKER.expire(client.player.age);
+                combo = COMBO_TRACKER.count();
+                if (client.options.attackKey.isPressed()
+                        && !(client.crosshairTarget instanceof net.minecraft.util.hit.EntityHitResult hit
+                        && hit.getEntity() instanceof PlayerEntity)) {
+                    resetCombo();
+                }
+            }
 
             // Persist a scroll-adjusted zoom level once the zoom key is released (no disk writes while scrolling).
             boolean held = zoomHeld();
@@ -134,8 +148,11 @@ public final class MergeClientPvP implements ClientModInitializer {
             }
         });
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
-            if (player instanceof PlayerEntity) {
-                if (player.age - lastHitAge <= 40) combo++; else combo = 1;
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (player == client.player && world.isClient() && hand == net.minecraft.util.Hand.MAIN_HAND
+                    && target instanceof PlayerEntity
+                    && COMBO_TRACKER.register(target, player.age)) {
+                combo = COMBO_TRACKER.count();
                 lastHitAge = player.age;
             }
             return ActionResult.PASS;
@@ -169,6 +186,11 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static void pruneClicks(Deque<Long> q) { long cutoff = System.currentTimeMillis() - 1000; while (!q.isEmpty() && q.peekFirst() < cutoff) q.removeFirst(); }
     public static int combo() { return combo; }
     public static int lastHitAge() { return lastHitAge; }
+    private static void resetCombo() {
+        COMBO_TRACKER.reset();
+        combo = 0;
+        lastHitAge = -1000;
+    }
 
     // ------------------------------------------------------------------ zoom
     private static boolean zoomHeld() {

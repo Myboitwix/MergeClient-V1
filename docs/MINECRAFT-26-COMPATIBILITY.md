@@ -1,6 +1,6 @@
 # Minecraft 26.x compatibility report
 
-Status checked: 2026-12-04
+Status checked: 2026-12-07
 
 ## Build matrix
 
@@ -19,7 +19,7 @@ Generated launcher artifacts:
 - `pvp-mod/variants/fabric-26.2.jar`
 - `pvp-mod/variants/fabric-26.3.jar`
 
-For each target, Gradle `build` compiled 20 Java 25 classes. The staging
+For each target, Gradle `build` compiled 22 Java 25 classes. The staging
 validator checked the exact Minecraft, Loader (minimum 0.20.1), and Java
 metadata, required classes, mixin configuration and classes, exact-version
 initializer marker, custom fonts/language resources, and rejected the old
@@ -38,8 +38,7 @@ archive/build checks, not proof that the client loaded the mod successfully.
   release.
 - [x] Exact launcher artifact selection/install and missing-artifact behavior
   checked automatically; no cross-version fallback.
-- [x] All eleven existing 1.21.x JAR archives and exact Minecraft metadata
-  checked; none rebuilt or replaced.
+- [x] All eleven 1.21.x JARs and exact Minecraft metadata rebuilt and checked.
 - [x] Title screen customized while retaining vanilla navigation.
 - [ ] Port and visually validate GPU-framegraph motion blur.
 - [ ] Implement and visually validate an in-game custom player-avatar renderer.
@@ -59,8 +58,12 @@ under `compatibility/26-common/java`.
 - **PvP menu and HUD editor:** menu tabs, settings, waypoint manager, and
   draggable HUD positions.
 - **HUD:** FPS, ping, coordinates, direction, keystrokes, armor, potion
-  effects, saturation outline, CPS, combo, reach, custom crosshair, and hit
-  color.
+  effects, actual equipped armor icons and durability values, saturation
+  meters, CPS, duplicate-safe combo, reach, custom crosshair, hit color, clock,
+  and target information.
+- **Menu/editor:** responsive category wrapping, scrollable module cards,
+  animated open/close transitions, draggable screen-bounded HUD positions,
+  overlap avoidance, and a reset-position action.
 - **Waypoints:** persisted markers, dimension filtering, distance labels,
   optional beam, and latest-death marker.
 - **Camera/input:** zoom with smoothing and scroll adjustment, freelook,
@@ -102,17 +105,22 @@ launch.
 
 Commands run:
 
-- `node scripts/build-fabric-26-variants.js` — **PASS**, 3/3 independent
-  Minecraft builds; all staged archives validated.
-- `npm test` — **PASS**, 19 tests, 0 failures. Includes exact target routing,
-  missing-artifact/no-cross-version behavior, launcher artifact installation,
-  unmanaged-mod preservation, 26.x JAR metadata/resources/classes, and exact
-  metadata for all eleven existing 1.21.x archives.
-- `cd game-mod && ./gradlew --no-daemon build` — **PASS**, unchanged 1.21.4
-  source compiled/remapped with Loom 1.18.4. This writes only under
-  `game-mod/build`; no 1.21.x variant JAR was replaced. Gradle test tasks
-  report `NO-SOURCE`; automated tests are the Node suite above.
-- `git diff --check` — **PASS**.
+- `node scripts/build-fabric-26-variants.js --only 26.1` and
+  `--only 26.2,26.3` — **PASS**, 3/3 independent builds; all staged archives
+  validated.
+- `node scripts/build-fabric-variants.js` — **PASS**, 11/11 exact 1.21.x
+  builds; all staged archives validated.
+- `node --test test/combo-tracker.test.js test/pvp-visual-regressions.test.js`
+  — **PASS**, 7 tests. Includes compiled Java combo logic, HUD and menu source
+  regressions, and checks for the combo guard in all 14 rebuilt JARs.
+- `npm test` — **PASS**, 64 tests, 0 failures.
+- `npm run dist:win` — Windows packaging could not finish: Wine is not
+  installed on this Linux host. `release/win-unpacked` was created and its
+  resources directory contains all fourteen exact-version JARs; the requested
+  NSIS installer was not produced.
+- Runtime environment check — graphical Minecraft play was not available;
+  no in-game UI/rendering behavior is certified.
+- The Windows installer has not been built or installed on this Linux host.
 - `javap` checks against the cached Minecraft 26.1, 26.2, and 26.3 JARs —
   verified the named targets used by the mouse, camera/FOV, entity-turn,
   renderer, HUD, lightmap, and title-screen mixins exist with the expected
@@ -125,9 +133,9 @@ Commands run:
 - Java/Mixin compatibility check — the resolved Fabric Mixin 0.8.7 exposes
   `JAVA_25`, matching the compiled class version and descriptor.
 
-All eleven existing JARs, `fabric-1.21.1.jar` through
-`fabric-1.21.11.jar`, remain present. Their exact Minecraft metadata and ZIP
-archives pass the regression tests. No 1.21 JAR was rebuilt or replaced.
+All fourteen exact-version artifacts are present: eleven 1.21.x and three
+26.x. Every artifact was rebuilt and validated against its matching game
+version and contains the combo guard class.
 
 ## Windows runtime test instructions
 
@@ -141,7 +149,7 @@ archives pass the regression tests. No 1.21 JAR was rebuilt or replaced.
    checks/build:
 
    ```bat
-   cd C:\path\to\MergeClient-V1\MergeClient-1.0.0
+   cd C:\path\to\MergeClient-V1
    npm ci
    npm test
    npm run build:pvp-26

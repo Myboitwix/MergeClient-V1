@@ -4,6 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.Camera;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -16,6 +17,8 @@ import net.minecraft.util.math.Vec3d;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 public final class PvPHud {
     private PvPHud() {}
@@ -33,8 +36,9 @@ public final class PvPHud {
     }
 
     /** One movable HUD element. Width and height are measured before the HUD scale is applied. */
-    record Element(String id, int x, int y, int w, int h, String line, List<Effect> effects) {}
+    record Element(String id, int x, int y, int w, int h, String line, List<Effect> effects, List<ArmorPiece> armor) {}
     private record Effect(RegistryEntry<StatusEffect> type, int amplifier, int ticks, boolean infinite) {}
+    private record ArmorPiece(net.minecraft.item.ItemStack stack, int durability) {}
 
     private static final int TILE = 26, TILE_GAP = 2, COLUMNS = 4;
 
@@ -84,23 +88,49 @@ public final class PvPHud {
         if (MergeClientPvP.enabled("hud.keystrokes", true)) {
             int w = 204, h = 22;
             int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - w * hudScale() - 4 : 4;
-            x = MergeClientPvP.number("hud.pos.keys.x", x);
-            int y = MergeClientPvP.number("hud.pos.keys.y", (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + 4 * 12 * hudScale());
-            out.add(new Element("keys", x, y, w, h, null, null));
+            x = fitX(mc, MergeClientPvP.number("hud.pos.keys.x", x), w);
+            int y = MergeClientPvP.number("hud.pos.keys.y", (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + 4 * 22 * hudScale());
+            y = fitY(mc, y, h);
+            out.add(new Element("keys", x, y, w, h, null, null, null));
         }
         if (MergeClientPvP.enabled("hud.cps", true)) line(mc, out, "cps", "CPS  L " + MergeClientPvP.cps(0) + "  R " + MergeClientPvP.cps(1));
+        if (MergeClientPvP.enabled("hud.clock", false))
+            line(mc, out, "clock", "TIME  " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
         if (MergeClientPvP.enabled("hud.armor", true)) {
-            int total = 0, pieces = 0;
-            for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            List<ArmorPiece> pieces = new ArrayList<>(4);
+            String[] labels = {"H", "C", "L", "B"};
+            EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+            for (int i = 0; i < slots.length; i++) {
+                EquipmentSlot slot = slots[i];
                 var stack = p.getEquippedStack(slot);
-                if (!stack.isEmpty() && stack.isDamageable()) { total += Math.max(0, 100 - (int) (100.0 * stack.getDamage() / stack.getMaxDamage())); pieces++; }
+                int durability = !stack.isEmpty() && stack.isDamageable()
+                        ? Math.max(0, 100 - (int) (100.0 * stack.getDamage() / stack.getMaxDamage()))
+                        : -1;
+                pieces.add(new ArmorPiece(stack, durability));
             }
-            line(mc, out, "armor", "ARMOR  " + (pieces == 0 ? "-" : (total / pieces) + "%"));
+            int w = 176, slot = out.size();
+            int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - w * hudScale() - 4 : 4;
+            x = fitX(mc, MergeClientPvP.number("hud.pos.armor.x", x), w);
+            int y = MergeClientPvP.number("hud.pos.armor.y",
+                    (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + slot * 22 * hudScale());
+            y = fitY(mc, y, 18);
+            out.add(new Element("armor", x, y, w, 18, null, null, pieces));
         }
         if (MergeClientPvP.enabled("hud.combo", true) && (sample || MergeClientPvP.combo() > 0)) line(mc, out, "combo", "COMBO  " + MergeClientPvP.combo());
         if (MergeClientPvP.enabled("hud.reach", false)) {
             if (mc.crosshairTarget instanceof EntityHitResult hit) line(mc, out, "reach", String.format("TARGET DIST  %.2f m", p.distanceTo(hit.getEntity())));
             else if (sample) line(mc, out, "reach", "TARGET DIST  3.00 m");
+        }
+        if (MergeClientPvP.enabled("hud.target_info", false)) {
+            if (mc.crosshairTarget instanceof EntityHitResult hit) {
+                var target = hit.getEntity();
+                String info = "TARGET  " + target.getName().getString();
+                if (target instanceof LivingEntity living)
+                    info += String.format("  %.1f / %.1f HP", living.getHealth(), living.getMaxHealth());
+                line(mc, out, "target_info", info);
+            } else if (sample) {
+                line(mc, out, "target_info", "TARGET  (aim at an entity)");
+            }
         }
         if (MergeClientPvP.enabled("hud.potions", true)) {
             List<Effect> effects = new ArrayList<>();
@@ -114,9 +144,10 @@ public final class PvPHud {
             if (!effects.isEmpty()) {
                 int cols = Math.min(COLUMNS, effects.size()), rows = (effects.size() + COLUMNS - 1) / COLUMNS;
                 int w = cols * (TILE + TILE_GAP) - TILE_GAP, h = rows * (TILE + TILE_GAP) - TILE_GAP;
-                int x = MergeClientPvP.number("hud.pos.potions.x", mc.getWindow().getScaledWidth() - w * hudScale() - 4);
+                int x = fitX(mc, MergeClientPvP.number("hud.pos.potions.x", mc.getWindow().getScaledWidth() - w * hudScale() - 4), w);
                 int y = MergeClientPvP.number("hud.pos.potions.y", 4);
-                out.add(new Element("potions", x, y, w, h, null, effects));
+                y = fitY(mc, y, h);
+                out.add(new Element("potions", x, y, w, h, null, effects, null));
             }
         }
         return out;
@@ -125,12 +156,20 @@ public final class PvPHud {
     /** Adds a text element. Positions are stored per module, so enabling one mod never moves another. */
     private static void line(MinecraftClient mc, List<Element> out, String id, String text) {
         int w = mc.textRenderer.getWidth(text) + 6, h = 12;
-        int slot = 0;
-        for (Element e : out) if (e.line() != null) slot++;
+        int slot = out.size();
         int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - w * hudScale() - 4 : 4;
-        x = MergeClientPvP.number("hud.pos." + id + ".x", x);
-        int y = MergeClientPvP.number("hud.pos." + id + ".y", (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + slot * 12 * hudScale());
-        out.add(new Element(id, x, y, w, h, text, null));
+        x = fitX(mc, MergeClientPvP.number("hud.pos." + id + ".x", x), w);
+        int y = MergeClientPvP.number("hud.pos." + id + ".y", (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + slot * 22 * hudScale());
+        y = fitY(mc, y, h);
+        out.add(new Element(id, x, y, w, h, text, null, null));
+    }
+
+    private static int fitX(MinecraftClient mc, int x, int w) {
+        return Math.max(0, Math.min(Math.max(0, mc.getWindow().getScaledWidth() - w * hudScale()), x));
+    }
+
+    private static int fitY(MinecraftClient mc, int y, int h) {
+        return Math.max(0, Math.min(Math.max(0, mc.getWindow().getScaledHeight() - h * hudScale()), y));
     }
 
     static void drawElement(MinecraftClient mc, DrawContext draw, Element e) {
@@ -144,6 +183,25 @@ public final class PvPHud {
                 draw.drawText(mc.textRenderer, Text.literal(e.line()), 3, 2, WHITE, true);
             } else if ("keys".equals(e.id())) {
                 drawKeystrokes(mc, draw);
+            } else if ("armor".equals(e.id())) {
+                for (int i = 0; i < e.armor().size(); i++) {
+                    ArmorPiece piece = e.armor().get(i);
+                    int x = i * 44;
+                    if (piece.stack().isEmpty()) {
+                        draw.fill(x, 2, x + 16, 18, 0xFF171717);
+                        RenderCompat.drawBorder(draw, x, 2, 16, 16, 0xFF555555);
+                        String[] labels = {"H", "C", "L", "B"};
+                        String label = labels[i];
+                        draw.drawText(mc.textRenderer, label,
+                                x + (16 - mc.textRenderer.getWidth(label)) / 2, 6, 0xFF9A9DA6, true);
+                    } else {
+                        draw.drawItem(piece.stack(), x, 1);
+                    }
+                    String value = piece.durability() < 0 ? "--" : piece.durability() + "%";
+                    int color = piece.durability() >= 0 && piece.durability() <= 20 ? 0xFFFF6262
+                            : piece.durability() >= 0 && piece.durability() <= 50 ? 0xFFFFD45C : WHITE;
+                    draw.drawText(mc.textRenderer, value, x + 18, 5, color, true);
+                }
             } else {
                 for (int i = 0; i < e.effects().size(); i++)
                     drawEffect(mc, draw, e.effects().get(i), (i % COLUMNS) * (TILE + TILE_GAP), (i / COLUMNS) * (TILE + TILE_GAP));

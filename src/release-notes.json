@@ -1,14 +1,21 @@
 {
-  "version": "1.1.10",
-  "title": "MergeClient 1.1.10",
+  "version": "1.1.12",
+  "title": "MergeClient 1.1.12",
   "sections": [
     {
       "title": "Fixed",
       "items": [
-        "Fixed the 1.21.4 potion HUD render-layer factory so status-effect icons use DrawContext\u2019s required Identifier-to-RenderLayer function.",
-        "Made a MergeClient HUD rendering failure disable only the custom HUD for the current session instead of crashing the game render loop.",
-        "Captured the current launch\u2019s Minecraft crash report and latest.log tail in MergeClient launch-latest.log when Java exits.",
-        "Kept the 1.1.9 vanilla/Fabric launch metadata repair."
+        "Rebuilt the Right Shift PvP menu with responsive category wrapping, scrollable module cards, and animated open/close transitions.",
+        "Replaced the armor durability-only label with equipped armor item textures and per-piece durability values.",
+        "Reworked saturation rendering into compact gold meters drawn inside the vanilla hunger bar.",
+        "Fixed combo tracking to ignore duplicate same-tick callbacks, non-local attacks, and non-player targets, and reset on misses or timeout."
+      ]
+    },
+    {
+      "title": "Added",
+      "items": [
+        "Added working Clock Display and Target Information HUD modules.",
+        "Added a HUD editor reset-position control, screen-bound positioning, and overlap avoidance."
       ]
     }
   ]
