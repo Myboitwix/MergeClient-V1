@@ -132,8 +132,8 @@ public final class MergeMenuScreen extends Screen {
 
     // ------------------------------------------------------------ layout / widgets
     @Override protected void init() {
-        pw = Math.max(0, Math.min(width - 16, 660));
-        ph = Math.max(0, Math.min(height - 12, 372));
+        pw = Math.max(0, Math.min(width - 16, 600));
+        ph = Math.max(0, Math.min(height - 12, 344));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         cx0 = px + 12; cx1 = px + pw - 12; cw = cx1 - cx0;
@@ -183,7 +183,7 @@ public final class MergeMenuScreen extends Screen {
     }
 
     private TextFieldWidget coordField(int x, int y, int w, String hint, Integer current) {
-        TextFieldWidget f = field(x, y, w, 16, current == null ? hint : String.valueOf(current), 9);
+        TextFieldWidget f = field(x, y, w, 16, current == null ? hint : String.valueOf(current), 20);
         f.setTextPredicate(v -> v.isEmpty() || v.matches("-?\\d*(\\.\\d*)?"));
         return f;
     }
@@ -459,7 +459,7 @@ public final class MergeMenuScreen extends Screen {
         List<Mod> list = filtered();
         int gap = 8;
         int cols = Math.max(1, (cw + gap) / (100 + gap));
-        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 64;
         int rows = (list.size() + cols - 1) / cols;
         int contentH = rows * (cardH + gap) - gap;
         maxScroll = Math.max(0, contentH - (bottom - top));
@@ -664,7 +664,7 @@ public final class MergeMenuScreen extends Screen {
         // list
         int top = cy0 + entryH + 6, bottom = cy1 - 24;
         List<MergeClientPvP.Waypoint> wps = MergeClientPvP.WAYPOINTS;
-        int rowH = 28, gap = 4;
+        int rowH = 26, gap = 4;
         int contentH = wps.size() * (rowH + gap) - gap;
         maxScroll = Math.max(0, contentH - (bottom - top));
         clampScroll();
@@ -696,11 +696,21 @@ public final class MergeMenuScreen extends Screen {
         rrBorder(c, ax, sy, aw, 16, has ? mix(LINE, accent, h) : LINE, has ? mix(CARD, CARD_HOVER, h) : 0xFF18191D);
         ctext(c, "APPLY", ax + aw / 2, sy + 4, has ? TXT : 0xFF5A5D66, false);
         hit(ax, sy, aw, 16, (a, b) -> applyHex(mc));
+        int saveX = ax + aw + 6, saveW = 48;
+        if (has) {
+            boolean saveHover = in(mx, my, saveX, sy, saveW, 16);
+            float saveAnim = an("wpsave", saveHover ? 1f : 0f, 18f);
+            rrBorder(c, saveX, sy, saveW, 16, mix(LINE, accent, saveAnim),
+                    mix(CARD, CARD_HOVER, saveAnim));
+            ctext(c, "SAVE", saveX + saveW / 2, sy + 4, TXT, false);
+            hit(saveX, sy, saveW, 16, (a, b) -> saveWaypointFromFields(mc));
+        }
         if (has && cw > 430) {
             var wp = wps.get(selectedWp);
-            text(c, ellipsize(wp.name(), cx1 - (ax + aw + 12)), ax + aw + 12, sy + 4, wp.color(), false);
+            text(c, ellipsize(wp.name(), cx1 - (saveX + saveW + 12)), saveX + saveW + 12, sy + 4, wp.color(), false);
         } else if (!wps.isEmpty()) {
-            text(c, "Select a waypoint to change its color.", ax + aw + 12, sy + 4, DIM, false);
+            text(c, ellipsize("Select a waypoint to edit it.", cx1 - (saveX + saveW + 12)),
+                    saveX + saveW + 12, sy + 4, DIM, false);
         }
     }
 
@@ -737,8 +747,15 @@ public final class MergeMenuScreen extends Screen {
         ctext(c, "×", tx + 7, y + 10, mix(DIM, TXT, t), false);
         hitClip(tx, y + 7, 14, 14, top, bottom, (a, b) -> {
             MergeClientPvP.removeWaypoint(index);
-            if (selectedWp == index) selectedWp = -1; else if (selectedWp > index) selectedWp--;
+            if (selectedWp == index) {
+                selectedWp = -1;
+                if (wpName != null) wpName.setText("");
+                if (wpX != null) wpX.setText("");
+                if (wpY != null) wpY.setText("");
+                if (wpZ != null) wpZ.setText("");
+            } else if (selectedWp > index) selectedWp--;
             rebuild();
+            if (selectedWp >= 0) selectWaypoint(selectedWp);
         });
 
         int ex = tx - 18;
@@ -758,8 +775,10 @@ public final class MergeMenuScreen extends Screen {
                 rr(c, sx, sy, size, size, MergeClientPvP.PALETTE[i]);
                 final int chosen = MergeClientPvP.PALETTE[i];
                 hitClip(sx - 2, sy - 2, size + 4, size + 4, top, bottom, (a, b) -> {
-                    MergeClientPvP.setWaypointColor(index, chosen);
-                    selectWaypoint(index);
+                            MergeClientPvP.setWaypointColor(index, chosen);
+                            if (selectedWp != index) selectWaypoint(index);
+                            if (wpHex != null)
+                                wpHex.setText(String.format("#%06X", chosen & 0xFFFFFF));
                 });
             }
         }
@@ -767,8 +786,30 @@ public final class MergeMenuScreen extends Screen {
 
     private void selectWaypoint(int index) {
         selectedWp = index;
-        if (wpHex != null && index >= 0 && index < MergeClientPvP.WAYPOINTS.size())
-            wpHex.setText(String.format("#%06X", MergeClientPvP.WAYPOINTS.get(index).color() & 0xFFFFFF));
+        if (index >= 0 && index < MergeClientPvP.WAYPOINTS.size()) {
+            MergeClientPvP.Waypoint waypoint = MergeClientPvP.WAYPOINTS.get(index);
+            if (wpName != null) wpName.setText(waypoint.name());
+            if (wpX != null) wpX.setText(Double.toString(waypoint.x()));
+            if (wpY != null) wpY.setText(Double.toString(waypoint.y()));
+            if (wpZ != null) wpZ.setText(Double.toString(waypoint.z()));
+            if (wpHex != null) wpHex.setText(String.format("#%06X", waypoint.color() & 0xFFFFFF));
+        }
+    }
+
+    private void saveWaypointFromFields(MinecraftClient mc) {
+        if (selectedWp < 0 || selectedWp >= MergeClientPvP.WAYPOINTS.size()) return;
+        MergeClientPvP.Waypoint waypoint = MergeClientPvP.WAYPOINTS.get(selectedWp);
+        try {
+            String name = wpName.getText().isBlank() ? waypoint.name() : wpName.getText().trim();
+            double x = wpX.getText().isBlank() ? waypoint.x() : Double.parseDouble(wpX.getText());
+            double y = wpY.getText().isBlank() ? waypoint.y() : Double.parseDouble(wpY.getText());
+            double z = wpZ.getText().isBlank() ? waypoint.z() : Double.parseDouble(wpZ.getText());
+            MergeClientPvP.updateWaypoint(selectedWp, name, x, y, z);
+            selectWaypoint(selectedWp);
+        } catch (NumberFormatException ex) {
+            if (mc.player != null)
+                mc.player.sendMessage(Text.literal("Enter valid X, Y and Z numbers."), true);
+        }
     }
 
     private void applyHex(MinecraftClient mc) {

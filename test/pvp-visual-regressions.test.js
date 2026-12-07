@@ -76,9 +76,27 @@ test('HUD editor clamps, avoids overlap where space permits, resets, and persist
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
     assert.match(editor, /nonOverlappingPosition/);
     assert.match(editor, /Math\.max\(0, Math\.min\(maxX/);
+    assert.match(editor, /candidateXs/);
+    assert.match(editor, /candidateYs/);
+    assert.match(editor, /overlapArea/);
     assert.match(editor, /resetPositions/);
     assert.match(editor, /hud\.pos\./);
     assert.match(editor, /MergeClientPvP\.saveConfig\(\)/);
+  }
+});
+
+test('PvP menus use compact proportions and let selected waypoints edit names and coordinates', () => {
+  for (const port of PORTS) {
+    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
+    const client = fs.readFileSync(path.join(ROOT, port.source, 'MergeClientPvP.java'), 'utf8');
+    assert.match(menu, /Math\.min\(width - 16, 600\)/);
+    assert.match(menu, /Math\.min\(height - 12, 344\)/);
+    assert.match(menu, /cardH = 64/);
+    assert.match(menu, /hit\(saveX, sy, saveW, 16, \(a, b\) -> saveWaypointFromFields\(mc\)\)/);
+    assert.match(menu, /wpX\.set(?:Text|Value)\(Double\.toString\(waypoint\.x\(\)\)\)/);
+    assert.match(menu, /wpY\.set(?:Text|Value)\(Double\.toString\(waypoint\.y\(\)\)\)/);
+    assert.match(menu, /wpZ\.set(?:Text|Value)\(Double\.toString\(waypoint\.z\(\)\)\)/);
+    assert.match(client, /updateWaypoint\(int index, String name, double x, double y, double z\)/);
   }
 });
 

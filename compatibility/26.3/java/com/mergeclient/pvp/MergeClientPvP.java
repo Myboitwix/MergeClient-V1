@@ -294,6 +294,14 @@ public final class MergeClientPvP implements ClientModInitializer {
         saveConfig();
     }
 
+    public static void updateWaypoint(int index, String name, double x, double y, double z) {
+        if (index < 0 || index >= WAYPOINTS.size()) return;
+        Waypoint waypoint = WAYPOINTS.get(index);
+        WAYPOINTS.set(index, new Waypoint(name, x, y, z, waypoint.dimension(), waypoint.color(),
+                waypoint.visible(), waypoint.death()));
+        saveConfig();
+    }
+
     public static void removeWaypoint(int index) {
         if (index >= 0 && index < WAYPOINTS.size()) { WAYPOINTS.remove(index); saveConfig(); }
     }

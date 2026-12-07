@@ -5,6 +5,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Drag the enabled HUD elements where you want them. */
@@ -41,21 +42,28 @@ public final class HudEditorScreen extends Screen {
         List<PvPHud.Element> others = elements().stream().filter(e -> !e.id().equals(selected.id())).toList();
         if (fits(x, y, w, h, others, scale)) return new int[]{x, y};
 
-        int bestX = x, bestY = y;
-        long bestDistance = Long.MAX_VALUE;
+        List<Integer> candidateXs = new ArrayList<>();
+        List<Integer> candidateYs = new ArrayList<>();
+        addCandidate(candidateXs, 0, maxX);
+        addCandidate(candidateXs, maxX, maxX);
+        addCandidate(candidateYs, 0, maxY);
+        addCandidate(candidateYs, maxY, maxY);
         for (PvPHud.Element other : others) {
             int otherW = other.w() * scale, otherH = other.h() * scale;
-            int[][] candidates = {
-                    {other.x() - w, y}, {other.x() + otherW, y},
-                    {x, other.y() - h}, {x, other.y() + otherH},
-                    {other.x() - w, other.y() - h}, {other.x() + otherW, other.y() + otherH}
-            };
-            for (int[] candidate : candidates) {
-                int candidateX = Math.max(0, Math.min(maxX, candidate[0]));
-                int candidateY = Math.max(0, Math.min(maxY, candidate[1]));
-                if (!fits(candidateX, candidateY, w, h, others, scale)) continue;
+            addCandidate(candidateXs, other.x() - w, maxX);
+            addCandidate(candidateXs, other.x() + otherW, maxX);
+            addCandidate(candidateYs, other.y() - h, maxY);
+            addCandidate(candidateYs, other.y() + otherH, maxY);
+        }
+
+        int bestX = x, bestY = y;
+        long bestOverlap = Long.MAX_VALUE, bestDistance = Long.MAX_VALUE;
+        for (int candidateX : candidateXs) {
+            for (int candidateY : candidateYs) {
+                long overlap = overlapArea(candidateX, candidateY, w, h, others, scale);
                 long distance = Math.abs((long) candidateX - x) + Math.abs((long) candidateY - y);
-                if (distance < bestDistance) {
+                if (overlap < bestOverlap || (overlap == bestOverlap && distance < bestDistance)) {
+                    bestOverlap = overlap;
                     bestDistance = distance;
                     bestX = candidateX;
                     bestY = candidateY;
@@ -63,6 +71,23 @@ public final class HudEditorScreen extends Screen {
             }
         }
         return new int[]{bestX, bestY};
+    }
+
+    private static void addCandidate(List<Integer> candidates, int value, int maximum) {
+        int bounded = Math.max(0, Math.min(maximum, value));
+        if (!candidates.contains(bounded)) candidates.add(bounded);
+    }
+
+    private static long overlapArea(int x, int y, int w, int h, List<PvPHud.Element> others, int scale) {
+        long overlap = 0;
+        for (PvPHud.Element other : others) {
+            int left = Math.max(x, other.x());
+            int top = Math.max(y, other.y());
+            int right = Math.min(x + w, other.x() + other.w() * scale);
+            int bottom = Math.min(y + h, other.y() + other.h() * scale);
+            if (right > left && bottom > top) overlap += (long) (right - left) * (bottom - top);
+        }
+        return overlap;
     }
 
     private static boolean fits(int x, int y, int w, int h, List<PvPHud.Element> others, int scale) {
