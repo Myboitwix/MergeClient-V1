@@ -38,9 +38,12 @@ final class Gfx {
         float k = scale();
         var m = c.getMatrices();
         RenderCompat.push(m);
-        RenderCompat.translate(m, Math.round(x * k) / k, Math.round(y * k) / k, 0f);
-        c.drawText(MinecraftClient.getInstance().textRenderer, t, 0, 0, color, false);
-        RenderCompat.pop(m);
+        try {
+            RenderCompat.translate(m, Math.round(x * k) / k, Math.round(y * k) / k, 0f);
+            c.drawText(MinecraftClient.getInstance().textRenderer, t, 0, 0, color, false);
+        } finally {
+            RenderCompat.pop(m);
+        }
     }
 
     /** 20x20 icon centered on cx. Index follows the order of the icon sheet. */
@@ -60,23 +63,26 @@ final class Gfx {
         int r = Math.min(radius * k, Math.min(pw, ph) / 2);
         var m = c.getMatrices();
         RenderCompat.push(m);
-        RenderCompat.translate(m, (float) x, (float) y, 0f);
-        RenderCompat.scale(m, 1f / k, 1f, 1f);
-        c.fill(0, r, pw, ph - r, color);
-        int a = color >>> 24, rgb = color & 0xFFFFFF;
-        for (int i = 0; i < r; i++) {
-            double dy = r - i - 0.5;
-            double inset = r - Math.sqrt(Math.max(0, (double) r * r - dy * dy));
-            int full = (int) Math.ceil(inset);
-            int edge = (int) Math.round(a * (full - inset));
-            for (int row : new int[]{i, ph - 1 - i}) {
-                c.fill(full, row, pw - full, row + 1, color);
-                if (full > 0 && edge > 3) {
-                    c.fill(full - 1, row, full, row + 1, (edge << 24) | rgb);
-                    c.fill(pw - full, row, pw - full + 1, row + 1, (edge << 24) | rgb);
+        try {
+            RenderCompat.translate(m, (float) x, (float) y, 0f);
+            RenderCompat.scale(m, 1f / k, 1f, 1f);
+            c.fill(0, r, pw, ph - r, color);
+            int a = color >>> 24, rgb = color & 0xFFFFFF;
+            for (int i = 0; i < r; i++) {
+                double dy = r - i - 0.5;
+                double inset = r - Math.sqrt(Math.max(0, (double) r * r - dy * dy));
+                int full = (int) Math.ceil(inset);
+                int edge = (int) Math.round(a * (full - inset));
+                for (int row : new int[]{i, ph - 1 - i}) {
+                    c.fill(full, row, pw - full, row + 1, color);
+                    if (full > 0 && edge > 3) {
+                        c.fill(full - 1, row, full, row + 1, (edge << 24) | rgb);
+                        c.fill(pw - full, row, pw - full + 1, row + 1, (edge << 24) | rgb);
+                    }
                 }
             }
+        } finally {
+            RenderCompat.pop(m);
         }
-        RenderCompat.pop(m);
     }
 }

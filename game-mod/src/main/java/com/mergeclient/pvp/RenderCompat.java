@@ -1,65 +1,60 @@
 package com.mergeclient.pvp;
 
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.util.math.MatrixStack;
+import org.joml.Matrix3x2fStack;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.util.function.Function;
 
-/** Small reflection bridge for rendering APIs that changed between Minecraft 1.21 patch releases. */
+/** Direct adapters for the 3D and 2D GUI matrix APIs used across Minecraft 1.21.x. */
 final class RenderCompat {
     private RenderCompat() {}
 
-    static void push(Object matrices) { invokeNoArgs(matrices, "push", "pushMatrix"); }
-    static void pop(Object matrices) { invokeNoArgs(matrices, "pop", "popMatrix"); }
+    // Keep these as mapped invocations; reflected Yarn names do not survive Fabric's runtime remapping.
+    static void push(Object matrices) {
+        if (matrices instanceof MatrixStack stack) {
+            stack.push();
+        } else if (matrices instanceof Matrix3x2fStack stack) {
+            stack.pushMatrix();
+        } else {
+            throw unsupportedMatrixStack(matrices);
+        }
+    }
+
+    static void pop(Object matrices) {
+        if (matrices instanceof MatrixStack stack) {
+            stack.pop();
+        } else if (matrices instanceof Matrix3x2fStack stack) {
+            stack.popMatrix();
+        } else {
+            throw unsupportedMatrixStack(matrices);
+        }
+    }
 
     static void translate(Object matrices, float x, float y, float z) {
-        Method two = method(matrices.getClass(), "translate", 2);
-        if (two != null) invoke(two, matrices, x, y);
-        else invokeRequired(matrices, "translate", x, y, z);
+        if (matrices instanceof MatrixStack stack) {
+            stack.translate(x, y, z);
+        } else if (matrices instanceof Matrix3x2fStack stack) {
+            stack.translate(x, y);
+        } else {
+            throw unsupportedMatrixStack(matrices);
+        }
     }
 
     static void scale(Object matrices, float x, float y, float z) {
-        Method two = method(matrices.getClass(), "scale", 2);
-        if (two != null) invoke(two, matrices, x, y);
-        else invokeRequired(matrices, "scale", x, y, z);
+        if (matrices instanceof MatrixStack stack) {
+            stack.scale(x, y, z);
+        } else if (matrices instanceof Matrix3x2fStack stack) {
+            stack.scale(x, y);
+        } else {
+            throw unsupportedMatrixStack(matrices);
+        }
     }
 
     static void drawSprite(DrawContext context, Sprite sprite, int x, int y, int width, int height) {
-        for (Method candidate : context.getClass().getMethods()) {
-            if (!candidate.getName().equals("drawSpriteStretched") || candidate.getParameterCount() != 6) continue;
-            Class<?> pipelineType = candidate.getParameterTypes()[0];
-            Object pipeline;
-            try {
-                if (pipelineType.getName().endsWith("RenderPipeline")) {
-                    Class<?> pipelines = Class.forName("net.minecraft.client.gl.RenderPipelines");
-                    Field gui = pipelines.getField("GUI_TEXTURED");
-                    pipeline = gui.get(null);
-                } else if (Function.class.isAssignableFrom(pipelineType)) {
-                    // Minecraft 1.21.4 expects Function<Identifier, RenderLayer>, not a
-                    // RenderLayer instance. getGuiTextured(Identifier) is the factory
-                    // used by DrawContext for the sprite's atlas texture.
-                    Class<?> identifier = Class.forName("net.minecraft.util.Identifier");
-                    Class<?> layers = Class.forName("net.minecraft.client.render.RenderLayer");
-                    Method guiTextured = layers.getMethod("getGuiTextured", identifier);
-                    pipeline = (Function<Object, Object>) texture -> {
-                        try {
-                            return guiTextured.invoke(null, texture);
-                        } catch (ReflectiveOperationException e) {
-                            throw new IllegalStateException("Could not create the GUI texture render layer", e);
-                        }
-                    };
-                } else {
-                    throw new IllegalStateException("Unsupported DrawContext sprite pipeline type: " + pipelineType.getName());
-                }
-                candidate.invoke(context, pipeline, sprite, x, y, width, height);
-                return;
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("Could not select the GUI texture pipeline for this Minecraft version", e);
-            }
-        }
-        throw new IllegalStateException("DrawContext.drawSpriteStretched is unavailable");
+        context.drawSpriteStretched(RenderLayer::getGuiTextured, sprite, x, y, width, height);
     }
 
     /** Draws a one-pixel outline without relying on DrawContext.drawBorder. */
@@ -81,26 +76,8 @@ final class RenderCompat {
         }
     }
 
-    private static void invokeNoArgs(Object target, String first, String second) {
-        Method m = method(target.getClass(), first, 0);
-        if (m == null) m = method(target.getClass(), second, 0);
-        if (m == null) throw new IllegalStateException("No compatible matrix method: " + first + "/" + second);
-        invoke(m, target);
-    }
-
-    private static void invokeRequired(Object target, String name, Object... args) {
-        Method m = method(target.getClass(), name, args.length);
-        if (m == null) throw new IllegalStateException("No compatible matrix method: " + name);
-        invoke(m, target, args);
-    }
-
-    private static Method method(Class<?> type, String name, int count) {
-        for (Method m : type.getMethods()) if (m.getName().equals(name) && m.getParameterCount() == count) return m;
-        return null;
-    }
-
-    private static void invoke(Method method, Object target, Object... args) {
-        try { method.invoke(target, args); }
-        catch (ReflectiveOperationException e) { throw new IllegalStateException("Rendering compatibility call failed: " + method.getName(), e); }
+    private static IllegalArgumentException unsupportedMatrixStack(Object matrices) {
+        return new IllegalArgumentException("Unsupported Minecraft GUI matrix stack: "
+                + (matrices == null ? "null" : matrices.getClass().getName()));
     }
 }

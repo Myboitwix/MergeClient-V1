@@ -67,6 +67,28 @@ function runGradle(metadata, compatibilityJavaDir) {
   if (result.status !== 0) throw new Error(`Gradle failed for Minecraft ${metadata.minecraftVersion} (exit ${result.status}).`);
 }
 
+function patch211Sources(version) {
+  const sourceRoot = path.join(MOD_DIR, 'src', 'main', 'java');
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), `mergeclient-${version}-java-`));
+  const javaRoot = path.join(tempRoot, 'java');
+  fs.cpSync(sourceRoot, javaRoot, { recursive: true });
+
+  const file = 'com/mergeclient/pvp/RenderCompat.java';
+  const full = path.join(javaRoot, file);
+  const source = fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n');
+  const search = '        context.drawSpriteStretched(RenderLayer::getGuiTextured, sprite, x, y, width, height);';
+  const replacement = '        context.drawSprite(x, y, 0, width, height, sprite);';
+  if (source.split(search).length - 1 !== 1) {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+    throw new Error(`${version} compatibility patch expected one sprite draw call in RenderCompat.java`);
+  }
+  fs.writeFileSync(full, source.replace(search, replacement), 'utf8');
+
+  return {
+    javaDir: javaRoot,
+    cleanup: () => fs.rmSync(tempRoot, { recursive: true, force: true })
+  };
+}
 
 function patch2111Sources(version) {
   const sourceRoot = path.join(MOD_DIR, 'src', 'main', 'java', 'com', 'mergeclient', 'pvp');
@@ -112,6 +134,14 @@ function patch2111Sources(version) {
         'Style.EMPTY.withFont(Identifier.of(MergeClientPvP.MOD_ID, family + "_" + scale()))',
         'Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of(MergeClientPvP.MOD_ID, family + "_" + scale())))',
         'Gfx.java'));
+
+    edit('RenderCompat.java', source =>
+      copy(
+        copy(source, 'import net.minecraft.client.render.RenderLayer;',
+          'import net.minecraft.client.gl.RenderPipelines;', 'RenderCompat.java'),
+        'context.drawSpriteStretched(RenderLayer::getGuiTextured, sprite, x, y, width, height);',
+        'context.drawSpriteStretched(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);',
+        'RenderCompat.java'));
 
     edit('MergeClientPvP.java', source =>
       copy(
@@ -227,6 +257,14 @@ function patch216Sources(version) {
         'PvPHud.java');
     });
 
+    edit('RenderCompat.java', source =>
+      replace(
+        replace(source, 'import net.minecraft.client.render.RenderLayer;',
+          'import net.minecraft.client.gl.RenderPipelines;', 'RenderCompat.java'),
+        'context.drawSpriteStretched(RenderLayer::getGuiTextured, sprite, x, y, width, height);',
+        'context.drawSpriteStretched(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);',
+        'RenderCompat.java'));
+
     edit(path.join('mixin', 'GameRendererMixin.java'), source => {
       const mixinFile = 'mixin/GameRendererMixin.java';
       source = replace(source, 'import com.mergeclient.pvp.PostFx;',
@@ -335,7 +373,10 @@ async function main() {
     try {
       const metadata = await resolveBuildMetadata(version);
       console.log(`Yarn ${metadata.yarnVersion} · Loader ${metadata.loaderVersion} · Fabric API ${metadata.fabricApiVersion}`);
-      if (['1.21.9', '1.21.10', '1.21.11'].includes(version)) {
+      if (version === '1.21.1') {
+        console.log('Applying isolated Minecraft 1.21.1 sprite API compatibility layer...');
+        compatibilitySources = patch211Sources(version);
+      } else if (['1.21.9', '1.21.10', '1.21.11'].includes(version)) {
         console.log(`Applying isolated Minecraft ${version} source compatibility layer...`);
         compatibilitySources = patch2111Sources(version);
       } else if (['1.21.6', '1.21.7', '1.21.8'].includes(version)) {

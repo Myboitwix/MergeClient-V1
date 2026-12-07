@@ -22,6 +22,16 @@ import java.util.List;
 public final class PvPHud {
     private PvPHud() {}
     private static final int WHITE = 0xFFF3F7FF;
+    private static boolean disabledForSession;
+    private static boolean failureReported;
+
+    public static void disableForSession(Throwable error) {
+        disabledForSession = true;
+        if (failureReported) return;
+        failureReported = true;
+        System.err.println("[MergeClient PvP] HUD disabled for this session after a rendering error; vanilla gameplay will continue.");
+        error.printStackTrace(System.err);
+    }
 
     /** One movable HUD element. Width and height are measured before the HUD scale is applied. */
     record Element(String id, int x, int y, int w, int h, String line, List<Effect> effects) {}
@@ -32,7 +42,7 @@ public final class PvPHud {
     static int hudScale() { return Math.max(1, Math.min(3, MergeClientPvP.number("hud.scale", 1))); }
 
     public static void render(Minecraft mc, GuiGraphicsExtractor draw) {
-        if (mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
+        if (disabledForSession || mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
         if (mc.gui.screen() instanceof HudEditorScreen) return;
         Player p = mc.player;
         for (Element e : layout(mc, false)) drawElement(mc, draw, e);

@@ -28,6 +28,15 @@ function readJarEntry(jarPath, entry, tempRoot) {
   return fs.readFileSync(path.join(extractDir, entry));
 }
 
+function assertIconResources(entries, version) {
+  for (let scale = 1; scale <= 6; scale++) {
+    assert.ok(entries.has(`assets/mergeclient_pvp/font/icons_${scale}.json`),
+      `${version} is missing icons_${scale}.json`);
+  }
+  assert.ok(entries.has('assets/mergeclient_pvp/textures/font/icons_1.png'),
+    `${version} is missing the shared icon atlas`);
+}
+
 test('packaged and development launchers resolve artifacts from their respective roots', () => {
   assert.equal(getArtifactRoot(true, 'C:\\MergeClient\\resources', 'C:\\source'), 'C:\\MergeClient\\resources');
   assert.equal(getArtifactRoot(false, 'C:\\MergeClient\\resources', 'C:\\source'), 'C:\\source');
@@ -74,6 +83,7 @@ test('26.x JAR metadata, mixins, Java bytecode, and required resources match eac
     const jarPath = path.join(PROJECT_ROOT, 'pvp-mod', 'variants', `fabric-${version}.jar`);
     const entries = new Set(execFileSync('jar', ['--list', '--file', jarPath], { encoding: 'utf8' })
       .split(/\r?\n/).filter(Boolean));
+    assertIconResources(entries, version);
     assert.ok(entries.has('fabric.mod.json'), `${version} is missing fabric.mod.json`);
     assert.ok(entries.has('mergeclient-pvp.mixins.json'), `${version} is missing mixin metadata`);
 
@@ -117,8 +127,10 @@ test('every existing 1.21.x variant remains a valid exact-version JAR', t => {
   for (let patch = 1; patch <= 11; patch++) {
     const version = `1.21.${patch}`;
     const jarPath = path.join(PROJECT_ROOT, 'pvp-mod', 'variants', `fabric-${version}.jar`);
-    const entries = execFileSync('jar', ['--list', '--file', jarPath], { encoding: 'utf8' });
-    assert.match(entries, /fabric\.mod\.json/);
+    const entries = new Set(execFileSync('jar', ['--list', '--file', jarPath], { encoding: 'utf8' })
+      .split(/\r?\n/).filter(Boolean));
+    assert.ok(entries.has('fabric.mod.json'));
+    assertIconResources(entries, version);
     const metadata = JSON.parse(readJarEntry(jarPath, 'fabric.mod.json', tempRoot).toString('utf8'));
     assert.equal(metadata.depends.minecraft, version);
   }

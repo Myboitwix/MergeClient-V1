@@ -97,6 +97,8 @@ public final class MergeMenuScreen extends Screen {
     private Hit activeDrag = null;
     private String hoverDesc = null;
     private int accent = 0xFF3D9BFF;
+    private boolean renderingDisabled;
+    private static boolean renderFailureReported;
 
     private TextFieldWidget search, wpName, wpX, wpY, wpZ, wpHex;
     // geometry (computed in init)
@@ -232,6 +234,21 @@ public final class MergeMenuScreen extends Screen {
     // ------------------------------------------------------------ render
     @Override
     public void render(DrawContext c, int mx, int my, float delta) {
+        if (renderingDisabled) return;
+        try {
+            renderMenu(c, mx, my, delta);
+        } catch (Throwable error) {
+            renderingDisabled = true;
+            if (!renderFailureReported) {
+                renderFailureReported = true;
+                System.err.println("[MergeClient PvP] Custom menu rendering disabled after an error; vanilla gameplay will continue.");
+                error.printStackTrace(System.err);
+            }
+            MinecraftClient.getInstance().setScreen(null);
+        }
+    }
+
+    private void renderMenu(DrawContext c, int mx, int my, float delta) {
         long now = System.nanoTime();
         dt = Math.min(0.05f, (now - lastNanos) / 1.0e9f);
         lastNanos = now;
@@ -246,27 +263,32 @@ public final class MergeMenuScreen extends Screen {
         c.fillGradient(0, 0, width, height, alpha(0x000000, (int) (130 * e)), alpha(0x000000, (int) (175 * e)));
 
         var m = c.getMatrices();
-        RenderCompat.push(m);
-        RenderCompat.translate(m, 0f, (1f - e) * 16f, 0f);
+        boolean pushed = false;
+        try {
+            RenderCompat.push(m);
+            pushed = true;
+            RenderCompat.translate(m, 0f, (1f - e) * 16f, 0f);
 
-        // panel
-        Gfx.round(c, px - 1, py - 1, pw + 2, ph + 2, 8, alpha(0x3A3C44, (int) (255 * e)));
-        Gfx.round(c, px, py, pw, ph, 7, PANEL);
-        Gfx.round(c, px + 1, py + 1, pw - 2, 33, 6, HEADER);
-        c.fill(px + 1, py + 34, px + pw - 1, py + 35, LINE);
+            // panel
+            Gfx.round(c, px - 1, py - 1, pw + 2, ph + 2, 8, alpha(0x3A3C44, (int) (255 * e)));
+            Gfx.round(c, px, py, pw, ph, 7, PANEL);
+            Gfx.round(c, px + 1, py + 1, pw - 2, 33, 6, HEADER);
+            c.fill(px + 1, py + 34, px + pw - 1, py + 35, LINE);
 
-        drawHeader(c, mx, my);
-        if (tab == Tab.MODS) drawMods(c, mx, my);
-        else if (tab == Tab.WAYPOINTS) drawWaypoints(c, mx, my);
-        else drawSettingsTab(c, mx, my);
-        drawFooter(c, mx, my);
+            drawHeader(c, mx, my);
+            if (tab == Tab.MODS) drawMods(c, mx, my);
+            else if (tab == Tab.WAYPOINTS) drawWaypoints(c, mx, my);
+            else drawSettingsTab(c, mx, my);
+            drawFooter(c, mx, my);
 
-        // text fields (drawn by hand so the vanilla background blur is never applied over the panel)
-        for (TextFieldWidget f : new TextFieldWidget[]{search, wpName, wpX, wpY, wpZ, wpHex}) {
-            if (f == null) continue;
-            drawField(c, f);
+            // text fields (drawn by hand so the vanilla background blur is never applied over the panel)
+            for (TextFieldWidget f : new TextFieldWidget[]{search, wpName, wpX, wpY, wpZ, wpHex}) {
+                if (f == null) continue;
+                drawField(c, f);
+            }
+        } finally {
+            if (pushed) RenderCompat.pop(m);
         }
-        RenderCompat.pop(m);
     }
 
     /** Draws a text field with the smooth font. The vanilla widget still handles all keyboard input. */

@@ -138,7 +138,13 @@ public final class MergeClientPvP implements ClientModInitializer {
             return InteractionResult.PASS;
         });
         HudElementRegistry.addLast(Identifier.parse(MOD_ID + ":pvp_hud"),
-                (draw, tickDelta) -> PvPHud.render(Minecraft.getInstance(), draw));
+                (draw, tickDelta) -> {
+                    try {
+                        PvPHud.render(Minecraft.getInstance(), draw);
+                    } catch (Throwable error) {
+                        PvPHud.disableForSession(error);
+                    }
+                });
     }
 
     // ------------------------------------------------------------------ options

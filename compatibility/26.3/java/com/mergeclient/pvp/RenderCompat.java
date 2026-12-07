@@ -5,26 +5,18 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import org.joml.Matrix3x2fStack;
 
-/** Small reflection bridge for rendering APIs that changed between Minecraft 1.21 patch releases. */
+/** Direct adapter for the JOML GUI matrix stack used by Minecraft 26.x. */
 final class RenderCompat {
     private RenderCompat() {}
 
-    static void push(Object matrices) { invokeNoArgs(matrices, "push", "pushMatrix"); }
-    static void pop(Object matrices) { invokeNoArgs(matrices, "pop", "popMatrix"); }
+    static void push(Matrix3x2fStack matrices) { matrices.pushMatrix(); }
+    static void pop(Matrix3x2fStack matrices) { matrices.popMatrix(); }
 
-    static void translate(Object matrices, float x, float y, float z) {
-        Method two = method(matrices.getClass(), "translate", 2);
-        if (two != null) invoke(two, matrices, x, y);
-        else invokeRequired(matrices, "translate", x, y, z);
-    }
+    static void translate(Matrix3x2fStack matrices, float x, float y, float z) { matrices.translate(x, y); }
 
-    static void scale(Object matrices, float x, float y, float z) {
-        Method two = method(matrices.getClass(), "scale", 2);
-        if (two != null) invoke(two, matrices, x, y);
-        else invokeRequired(matrices, "scale", x, y, z);
-    }
+    static void scale(Matrix3x2fStack matrices, float x, float y, float z) { matrices.scale(x, y); }
 
     static void drawSprite(GuiGraphicsExtractor context, TextureAtlasSprite sprite, int x, int y, int width, int height) {
         context.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);
@@ -49,26 +41,4 @@ final class RenderCompat {
         }
     }
 
-    private static void invokeNoArgs(Object target, String first, String second) {
-        Method m = method(target.getClass(), first, 0);
-        if (m == null) m = method(target.getClass(), second, 0);
-        if (m == null) throw new IllegalStateException("No compatible matrix method: " + first + "/" + second);
-        invoke(m, target);
-    }
-
-    private static void invokeRequired(Object target, String name, Object... args) {
-        Method m = method(target.getClass(), name, args.length);
-        if (m == null) throw new IllegalStateException("No compatible matrix method: " + name);
-        invoke(m, target, args);
-    }
-
-    private static Method method(Class<?> type, String name, int count) {
-        for (Method m : type.getMethods()) if (m.getName().equals(name) && m.getParameterCount() == count) return m;
-        return null;
-    }
-
-    private static void invoke(Method method, Object target, Object... args) {
-        try { method.invoke(target, args); }
-        catch (ReflectiveOperationException e) { throw new IllegalStateException("Rendering compatibility call failed: " + method.getName(), e); }
-    }
 }
