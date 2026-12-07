@@ -45,7 +45,12 @@ test('armor layout and keystrokes controls are configurable on every port', () =
     assert.match(hud, /drawSpaceKey\(mc, draw/);
     assert.match(hud, /"hud\.keystrokes\.cps", true/);
     assert.match(menu, /select\("Layout", "hud\.armor\.layout", "horizontal", "vertical"\)/);
-    assert.match(menu, /toggle\("Show mouse CPS", "hud\.keystrokes\.cps", true\)/);
+    assert.match(menu, /toggle\("Show mouse buttons", "hud\.keystrokes\.mouse", true\)/);
+    assert.match(menu, /toggle\("Show click counters", "hud\.keystrokes\.cps", true\)/);
+    assert.match(menu, /"hud\.keystrokes\.pressed_color"/);
+    assert.match(menu, /"hud\.keystrokes\.text_color"/);
+    assert.match(menu, /"hud\.keystrokes\.opacity"/);
+    assert.match(menu, /"hud\.keystrokes\.style"/);
   }
 });
 
@@ -89,14 +94,28 @@ test('PvP menus use compact proportions and let selected waypoints edit names an
   for (const port of PORTS) {
     const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
     const client = fs.readFileSync(path.join(ROOT, port.source, 'MergeClientPvP.java'), 'utf8');
-    assert.match(menu, /Math\.min\(width - 16, 600\)/);
-    assert.match(menu, /Math\.min\(height - 12, 344\)/);
-    assert.match(menu, /cardH = 64/);
+    assert.match(menu, /Math\.min\(width - 28, 720\)/);
+    assert.match(menu, /Math\.min\(height - 24, 420\)/);
+    assert.match(menu, /cardH = 68/);
+    assert.match(menu, /CUSTOMIZE HUD/);
     assert.match(menu, /hit\(saveX, sy, saveW, 16, \(a, b\) -> saveWaypointFromFields\(mc\)\)/);
     assert.match(menu, /wpX\.set(?:Text|Value)\(Double\.toString\(waypoint\.x\(\)\)\)/);
     assert.match(menu, /wpY\.set(?:Text|Value)\(Double\.toString\(waypoint\.y\(\)\)\)/);
     assert.match(menu, /wpZ\.set(?:Text|Value)\(Double\.toString\(waypoint\.z\(\)\)\)/);
     assert.match(client, /updateWaypoint\(int index, String name, double x, double y, double z\)/);
+  }
+});
+
+test('HUD studio exposes live element toggles, scale controls, selection, and explicit save/reset actions', () => {
+  for (const port of PORTS) {
+    const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
+    assert.match(editor, /HUD_OPTIONS/);
+    assert.match(editor, /hud\.target_info/);
+    assert.match(editor, /hud\.scale/);
+    assert.match(editor, /saveButton/);
+    assert.match(editor, /resetPositions/);
+    assert.match(editor, /selected = e\.id\(\)/);
+    assert.match(editor, /drawInspector/);
   }
 });
 

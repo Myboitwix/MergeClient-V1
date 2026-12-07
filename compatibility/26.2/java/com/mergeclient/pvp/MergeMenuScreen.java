@@ -21,7 +21,7 @@ import java.util.function.BiConsumer;
  * and a general settings page. Everything is custom drawn so it animates smoothly.
  */
 public final class MergeMenuScreen extends Screen {
-    private enum Tab { MODS, WAYPOINTS, SETTINGS }
+    private enum Tab { MODS, WAYPOINTS, SETTINGS, HUD }
 
     // ------------------------------------------------------------ setting model
     private static final int T_TOGGLE = 0, T_SLIDER = 1, T_COLOR = 2, T_SELECT = 3;
@@ -43,7 +43,12 @@ public final class MergeMenuScreen extends Screen {
             new Mod("Coordinates", "hud.coords", true, "HUD", 2, "Shows your block position.", List.of()),
             new Mod("Direction", "hud.direction", true, "HUD", 3, "Shows the way you are facing.", List.of()),
             new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Animated movement keys and optional mouse CPS.", List.of(
-                    toggle("Show mouse CPS", "hud.keystrokes.cps", true))),
+                    toggle("Show mouse buttons", "hud.keystrokes.mouse", true),
+                    toggle("Show click counters", "hud.keystrokes.cps", true),
+                    color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
+                    color("Key label color", "hud.keystrokes.text_color", 0xFFD5D0DB),
+                    slider("Background opacity", "hud.keystrokes.opacity", 15, 100, 92, 1, "%"),
+                    select("Key style", "hud.keystrokes.style", "flat", "keycap"))),
             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
                     select("Layout", "hud.armor.layout", "horizontal", "vertical"))),
             new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
@@ -87,9 +92,9 @@ public final class MergeMenuScreen extends Screen {
     };
 
     // ------------------------------------------------------------ palette
-    private static final int PANEL = 0xFF000000, HEADER = 0xFF000000, CARD = 0xFF050505, CARD_HOVER = 0xFF0A080D,
-            LINE = 0xFF202020, TXT = 0xFFF2F3F5, DIM = 0xFF9A9DA6, DARK = 0xFF000000, ON_BG = 0xFFB36BFF, ON_TXT = 0xFF111111,
-            OFF_BG = 0xFF29252E, OFF_TXT = 0xFFB4B7BF, DANGER = 0xFFFF5F6D, FIELD = 0xFF050505;
+    private static final int PANEL = 0xFF111116, HEADER = 0xFF15151B, CARD = 0xFF19191F, CARD_HOVER = 0xFF22232B,
+            LINE = 0xFF30313A, TXT = 0xFFF2F3F7, DIM = 0xFFA3A5B0, DARK = 0xFF111116, ON_BG = 0xFFB36BFF, ON_TXT = 0xFF111116,
+            OFF_BG = 0xFF30313A, OFF_TXT = 0xFFB9BAC3, DANGER = 0xFFFF5F6D, FIELD = 0xFF101015;
 
     // ------------------------------------------------------------ state
     private Tab tab = Tab.MODS;
@@ -146,8 +151,8 @@ public final class MergeMenuScreen extends Screen {
 
     // ------------------------------------------------------------ layout / widgets
     @Override protected void init() {
-        pw = Math.max(0, Math.min(width - 16, 600));
-        ph = Math.max(0, Math.min(height - 12, 344));
+        pw = Math.max(0, Math.min(width - 28, 720));
+        ph = Math.max(0, Math.min(height - 24, 420));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         cx0 = px + 12; cx1 = px + pw - 12; cw = cx1 - cx0;
@@ -387,9 +392,9 @@ public final class MergeMenuScreen extends Screen {
         text(c, compact ? "MERGE" : "MERGECLIENT", px + 34, py + 13, TXT, true);
 
         // tabs
-        String[] names = compact ? new String[]{"MODS", "WPS", "SETTINGS"}
-                : new String[]{"MODS", "WAYPOINTS", "SETTINGS"};
-        Tab[] tabs = {Tab.MODS, Tab.WAYPOINTS, Tab.SETTINGS};
+        String[] names = compact ? new String[]{"MODS", "WPS", "SETTINGS", "HUD"}
+                : new String[]{"MODS", "WAYPOINTS", "SETTINGS", "CUSTOMIZE HUD"};
+        Tab[] tabs = {Tab.MODS, Tab.WAYPOINTS, Tab.SETTINGS, Tab.HUD};
         int x = compact ? px + 12 : px + 126;
         int tabY = compact ? py + 30 : py + 9;
         for (int i = 0; i < names.length; i++) {
@@ -402,7 +407,10 @@ public final class MergeMenuScreen extends Screen {
             ctext(c, names[i], x + w / 2, tabY + 4, mix(DIM, TXT, Math.max(s, h)), true);
             if (!compact) c.fill(x + 4, py + 33, x + w - 4, py + 35, alpha(accent, (int) (255 * s)));
             final Tab target = tabs[i];
-            hit(x, tabY, w, 20, (a, b) -> { if (tab != target) setTab(target); });
+            hit(x, tabY, w, 20, (a, b) -> {
+                if (target == Tab.HUD) Minecraft.getInstance().gui.setScreen(new HudEditorScreen());
+                else if (tab != target) setTab(target);
+            });
             x += w + 4;
         }
 
@@ -470,8 +478,8 @@ public final class MergeMenuScreen extends Screen {
         int top = cy0 + chipRows * 18 + 2, bottom = cy1;
         List<Mod> list = filtered();
         int gap = 8;
-        int cols = Math.max(1, (cw + gap) / (100 + gap));
-        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 64;
+        int cols = Math.min(3, Math.max(1, (cw + gap) / (180 + gap)));
+        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
         int rows = (list.size() + cols - 1) / cols;
         int contentH = rows * (cardH + gap) - gap;
         maxScroll = Math.max(0, contentH - (bottom - top));
@@ -499,22 +507,27 @@ public final class MergeMenuScreen extends Screen {
         float ov = an("on" + mod.key(), on ? 1f : 0f, 14f);
         if (hover) hoverDesc = mod.desc();
 
-        rrBorder(c, x, y, w, h, mix(LINE, alpha(accent, 255), hv * 0.9f), mix(CARD, CARD_HOVER, hv));
-        ctext(c, mod.name(), x + w / 2, y + 7, TXT, true);
-        Gfx.icon(c, mod.icon(), x + w / 2, y + 21, mix(0xFF787B85, 0xFFFFFFFF, ov));
+        rrBorder(c, x, y, w, h, mix(LINE, alpha(accent, 255), hv * 0.75f), mix(CARD, CARD_HOVER, hv));
+        Gfx.round(c, x + 9, y + 10, 28, 28, 6, mix(0xFF252630, alpha(accent, 70), ov));
+        Gfx.icon(c, mod.icon(), x + 23, y + 14, mix(0xFF9B9DA8, TXT, ov));
+        int textX = x + 45;
+        text(c, ellipsize(mod.name(), Math.max(32, w - 94)), textX, y + 11, TXT, true);
+        text(c, ellipsize(mod.desc(), Math.max(32, w - 58)), textX, y + 27, DIM, false);
 
-        // enabled / disabled bar, with the settings button beside it
         boolean configurable = !mod.settings().isEmpty();
-        int by = y + h - 20, bx = x + 6 + (configurable ? 18 : 0), bw = w - 12 - (configurable ? 18 : 0);
-        rr(c, bx, by, bw, 14, mix(OFF_BG, ON_BG, ov));
-        ctext(c, on ? "Enabled" : "Disabled", bx + bw / 2, by + 3, mix(OFF_TXT, ON_TXT, ov), true);
+        int by = y + h - 20;
+        int sx = x + w - 39, sy = by + 2;
+        rr(c, sx, sy, 30, 12, mix(OFF_BG, ON_BG, ov));
+        rr(c, sx + 2 + Math.round(ov * 16), sy + 2, 8, 8, 0xFFFFFFFF);
+        text(c, on ? "ON" : "OFF", x + 10, by + 4, mix(OFF_TXT, ON_TXT, ov), true);
         hitClip(x, y, w, h, top, bottom, (a, b) -> { MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def())); });
 
         if (configurable) {
-            boolean gh = hover && in(mx, my, x + 6, by, 15, 14);
-            rr(c, x + 6, by, 15, 14, gh ? 0xFF4A4D56 : OFF_BG);
-            Gfx.gear(c, x + 8, by + 2, gh ? 0xFFFFFFFF : OFF_TXT);
-            hitClip(x + 6, by, 15, 14, top, bottom, (a, b) -> { openMod = mod; scroll = 0; scrollAnim = 0; rebuild(); });
+            int gx = sx - 20;
+            boolean gh = hover && in(mx, my, gx, by, 16, 16);
+            rr(c, gx, by, 16, 16, gh ? mix(OFF_BG, accent, 0.35f) : OFF_BG);
+            Gfx.gear(c, gx + 1, by + 2, gh ? 0xFFFFFFFF : OFF_TXT);
+            hitClip(gx, by, 16, 16, top, bottom, (a, b) -> { openMod = mod; scroll = 0; scrollAnim = 0; rebuild(); });
             if (gh) hoverDesc = "Open " + mod.name() + " settings";
         }
     }
@@ -613,7 +626,10 @@ public final class MergeMenuScreen extends Screen {
 
     private void drawColorRow(GuiGraphicsExtractor c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
-        int[] pal = "ui.accent".equals(s.key()) ? UI_PALETTE : MergeClientPvP.PALETTE;
+        int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())
+                ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+                ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
+                : MergeClientPvP.PALETTE;
         int size = 11, gap = 3;
         int start = right - (pal.length * (size + gap) - gap);
         for (int i = 0; i < pal.length; i++) {

@@ -94,8 +94,8 @@ public final class PvPHud {
         if (MergeClientPvP.enabled("hud.coords", true)) line(mc, out, "coords", String.format("XYZ  %d / %d / %d", p.getBlockX(), p.getBlockY(), p.getBlockZ()));
         if (MergeClientPvP.enabled("hud.direction", true)) line(mc, out, "direction", "FACING  " + p.getDirection().getName().toUpperCase());
         if (MergeClientPvP.enabled("hud.keystrokes", true)) {
-            boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
-            int w = showCps ? 124 : 68, h = 67;
+            boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+            int w = showMouse ? 124 : 68, h = 67;
             int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4 : 4;
             x = fitX(mc, MergeClientPvP.number("hud.pos.keys.x", x), w);
             int y = MergeClientPvP.number("hud.pos.keys.y", defaultStackY(out));
@@ -224,7 +224,7 @@ public final class PvPHud {
 
     /** Compact, animated movement keys with optional click counters. */
     private static void drawKeystrokes(Minecraft mc, GuiGraphicsExtractor draw) {
-        int accent = MergeClientPvP.accent();
+        int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
         var options = mc.options;
         long now = System.nanoTime();
         float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
@@ -234,12 +234,11 @@ public final class PvPHud {
         drawKey(mc, draw, "back", options.keyDown, 24, 23, 20, accent, delta);
         drawKey(mc, draw, "right", options.keyRight, 47, 23, 20, accent, delta);
         drawSpaceKey(mc, draw, options.keyJump, accent, delta);
-        if (MergeClientPvP.enabled("hud.keystrokes.cps", true)) {
-            draw.fill(72, 4, 73, 63, 0xFF29232F);
-            Gfx.text(draw, "LMB", 79, 19, 0xFFAAA2B5, false);
-            Gfx.text(draw, Integer.toString(MergeClientPvP.cps(0)), 104, 19, WHITE, true);
-            Gfx.text(draw, "RMB", 79, 39, 0xFFAAA2B5, false);
-            Gfx.text(draw, Integer.toString(MergeClientPvP.cps(1)), 104, 39, WHITE, true);
+        if (MergeClientPvP.enabled("hud.keystrokes.mouse", true)) {
+            draw.fill(72, 4, 73, 63, 0xFF302D38);
+            boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
+            drawMouseButton(draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, showCps);
+            drawMouseButton(draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, showCps);
         }
     }
 
@@ -248,22 +247,48 @@ public final class PvPHud {
                                 net.minecraft.client.KeyMapping binding,
                                 int x, int y, int size, int accent, float delta) {
         float press = keyProgress(id, binding.isDown(), delta);
+        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
         Gfx.round(draw, x, y, size, size, 3, blend(0xFF302A38, accent, press));
-        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 2, blend(0xFF09080B, 0xFF251A32, press));
+        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 2,
+                withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
+        if ("keycap".equals(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat")))
+            draw.fill(x + 3, y + size - 3, x + size - 3, y + size - 2, 0xFF4A4352);
         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
         if (label.codePointCount(0, label.length()) > 3)
             label = label.substring(0, label.offsetByCodePoints(0, 3));
-        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(0xFFD5D0DB, 0xFFFFFFFF, press), true);
+        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
+        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
     }
 
     private static void drawSpaceKey(Minecraft mc, GuiGraphicsExtractor draw,
                                      net.minecraft.client.KeyMapping binding, int accent, float delta) {
         float press = keyProgress("jump", binding.isDown(), delta);
+        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
         Gfx.round(draw, 1, 45, 66, 20, 3, blend(0xFF302A38, accent, press));
-        Gfx.round(draw, 2, 46, 64, 18, 2, blend(0xFF09080B, 0xFF251A32, press));
+        Gfx.round(draw, 2, 46, 64, 18, 2,
+                withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
         if (label.length() > 8) label = label.substring(0, 8);
-        Gfx.centered(draw, label, 34, 51, blend(0xFFD5D0DB, 0xFFFFFFFF, press), true);
+        Gfx.centered(draw, label, 34, 51,
+                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), 0xFFFFFFFF, press), true);
+    }
+
+    private static void drawMouseButton(GuiGraphicsExtractor draw, String id, String label, int button,
+                                        boolean pressed, int accent, float delta, boolean showCps) {
+        float progress = keyProgress(id, pressed, delta);
+        int x = 78, y = button == 0 ? 13 : 39;
+        Gfx.round(draw, x, y, 42, 17, 3, blend(0xFF302A38, accent, progress));
+        int fill = withOpacity(blend(0xFF09080B, 0xFF251A32, progress),
+                Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92))));
+        Gfx.round(draw, x + 1, y + 1, 40, 15, 2, fill);
+        Gfx.text(draw, label, x + 4, y + 5, 0xFFAAA2B5, false);
+        if (showCps)
+            Gfx.text(draw, Integer.toString(MergeClientPvP.cps(button)), x + 27, y + 5,
+                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), true);
+    }
+
+    private static int withOpacity(int color, int opacity) {
+        return (Math.max(15, Math.min(100, opacity)) * (color >>> 24) / 100 << 24) | (color & 0xFFFFFF);
     }
 
     private static float keyProgress(String id, boolean pressed, float delta) {
