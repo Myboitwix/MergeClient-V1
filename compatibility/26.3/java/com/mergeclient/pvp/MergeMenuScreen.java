@@ -52,7 +52,7 @@ public final class MergeMenuScreen extends Screen {
             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
                     select("Layout", "hud.armor.layout", "horizontal", "vertical"))),
             new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
-            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows saturation as small gold meters inside hunger icons.", List.of()),
+            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows remaining saturation as a golden fill inside vanilla hunger icons.", List.of()),
             new Mod("Clock Display", "hud.clock", false, "HUD", 12, "Shows the current local time.", List.of()),
             new Mod("CPS Counter", "hud.cps", true, "COMBAT", 7, "Left and right clicks per second.", List.of()),
             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
@@ -557,7 +557,7 @@ public final class MergeMenuScreen extends Screen {
         List<Mod> list = filtered();
         int gap = 8;
         int cols = Math.min(3, Math.max(1, (cw + gap) / (180 + gap)));
-        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 60;
         int rows = (list.size() + cols - 1) / cols;
         int contentH = rows * (cardH + gap) - gap;
         maxScroll = Math.max(0, contentH - (bottom - top));

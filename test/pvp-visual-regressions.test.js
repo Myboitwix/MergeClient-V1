@@ -96,7 +96,7 @@ test('PvP menus use compact proportions and let selected waypoints edit names an
     const client = fs.readFileSync(path.join(ROOT, port.source, 'MergeClientPvP.java'), 'utf8');
     assert.match(menu, /Math\.min\(width - 28, 720\)/);
     assert.match(menu, /Math\.min\(height - 24, 420\)/);
-    assert.match(menu, /cardH = 68/);
+    assert.match(menu, /cardH = 60/);
     assert.match(menu, /CUSTOMIZE HUD/);
     assert.match(menu, /hit\(saveX, sy, saveW, 16, \(a, b\) -> saveWaypointFromFields\(mc\)\)/);
     assert.match(menu, /wpX\.set(?:Text|Value)\(Double\.toString\(waypoint\.x\(\)\)\)/);
@@ -116,6 +116,38 @@ test('HUD studio exposes live element toggles, scale controls, selection, and ex
     assert.match(editor, /resetPositions/);
     assert.match(editor, /selected = e\.id\(\)/);
     assert.match(editor, /drawInspector/);
+  }
+});
+
+test('rounded UI geometry uses equal physical-pixel normalization on every source port', () => {
+  for (const port of PORTS) {
+    const gfx = fs.readFileSync(path.join(ROOT, port.source, 'Gfx.java'), 'utf8');
+    assert.match(gfx, /RenderCompat\.scale\(m,\s*1f \/ k,\s*1f \/ k,\s*1f\)/);
+    assert.doesNotMatch(gfx, /RenderCompat\.scale\(m,\s*1f \/ k,\s*1f,\s*1f\)/);
+  }
+});
+
+test('compact HUD inspector keeps its click targets aligned with the rendered controls', () => {
+  for (const port of PORTS) {
+    const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
+    assert.match(editor, /int x = 8, w = 166, header = 26, row = 12/);
+    assert.match(editor, /height - panelHeight - 4/);
+    assert.match(editor, /int panelX = 8, panelY = Math\.max\(30, Math\.min\(38, height - \(26 \+ HUD_OPTIONS\.size\(\) \* 12 \+ 40\) - 4\)\)/);
+    assert.match(editor, /mx < x \+ 14 && my >= y && my < y \+ 13/);
+    assert.match(editor, /my >= scaleY \+ 1 && my < scaleY \+ 14/);
+  }
+});
+
+test('the af13 keystrokes layout retains aligned keys and readable live mouse CPS', () => {
+  for (const port of PORTS) {
+    const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
+    assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 26, 3, 20/);
+    assert.match(hud, /drawKey\(mc, draw, "left", [^,]+, 3, 25, 20/);
+    assert.match(hud, /drawKey\(mc, draw, "back", [^,]+, 26, 25, 20/);
+    assert.match(hud, /drawKey\(mc, draw, "right", [^,]+, 49, 25, 20/);
+    assert.match(hud, /drawSpaceKey\(draw/);
+    assert.match(hud, /String cps = MergeClientPvP\.cps\(button\) \+ " CPS"/);
+    assert.match(hud, /Gfx\.text\(draw, cps, x \+ 31, y \+ 8/);
   }
 });
 

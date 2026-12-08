@@ -153,13 +153,14 @@ public final class HudEditorScreen extends Screen {
     }
 
     private void drawInspector(GuiGraphicsExtractor c, int mx, int my) {
-        int x = 8, y = 38, w = 166, header = 31, row = 16;
+        int x = 8, w = 166, header = 26, row = 12;
         int listHeight = HUD_OPTIONS.size() * row;
-        int scaleY = y + header + listHeight + 8;
-        int panelHeight = header + listHeight + 46;
+        int panelHeight = header + listHeight + 40;
+        int y = Math.max(30, Math.min(38, height - panelHeight - 4));
+        int scaleY = y + header + listHeight + 6;
         Gfx.round(c, x, y, w, panelHeight, 7, PANEL);
-        Gfx.text(c, "HUD ELEMENTS", x + 10, y + 9, TEXT, true);
-        Gfx.text(c, "LIVE PREVIEW", x + 10, y + 21, DIM, false);
+        Gfx.text(c, "HUD ELEMENTS", x + 10, y + 5, TEXT, true);
+        Gfx.text(c, "LIVE PREVIEW", x + 10, y + 15, DIM, false);
         c.fill(x + 8, y + header - 1, x + w - 8, y + header, LINE);
         for (int i = 0; i < HUD_OPTIONS.size(); i++) {
             HudOption option = HUD_OPTIONS.get(i);
@@ -169,28 +170,28 @@ public final class HudEditorScreen extends Screen {
             boolean focused = option.id().equals(selected);
             if (hover || focused) Gfx.round(c, x + 5, ry + 1, w - 10, row - 1, 3,
                     focused ? 0x603B2A4D : CARD);
-            Gfx.text(c, option.label(), x + 11, ry + 4, active ? TEXT : DIM, false);
-            Gfx.round(c, x + w - 23, ry + 4, 11, 9, 3,
+            Gfx.text(c, option.label(), x + 11, ry + 2, active ? TEXT : DIM, false);
+            Gfx.round(c, x + w - 23, ry + 2, 11, 8, 3,
                     active ? MergeClientPvP.accent() : 0xFF3A3B44);
-            Gfx.round(c, x + w - (active ? 16 : 22), ry + 6, 5, 5, 2, 0xFFF5F5F7);
+            Gfx.round(c, x + w - (active ? 16 : 22), ry + 4, 5, 5, 2, 0xFFF5F5F7);
         }
         c.fill(x + 8, scaleY - 2, x + w - 8, scaleY - 1, LINE);
-        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 6, DIM, true);
+        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 4, DIM, true);
         int scale = PvPHud.hudScale();
-        Gfx.centered(c, scale + "x", x + 99, scaleY + 6, TEXT, true);
-        drawScaleButton(c, x + 124, scaleY + 2, "−", mx, my);
-        drawScaleButton(c, x + 143, scaleY + 2, "+", mx, my);
+        Gfx.centered(c, scale + "x", x + 99, scaleY + 4, TEXT, true);
+        drawScaleButton(c, x + 124, scaleY + 1, "−", mx, my);
+        drawScaleButton(c, x + 143, scaleY + 1, "+", mx, my);
         PvPHud.Element element = elements().stream().filter(e -> e.id().equals(selected)).findFirst().orElse(null);
         if (element != null)
-            Gfx.text(c, "X " + element.x() + "   Y " + element.y(), x + 10, scaleY + 23, DIM, false);
+            Gfx.text(c, "X " + element.x() + "   Y " + element.y(), x + 10, scaleY + 19, DIM, false);
         else
-            Gfx.text(c, "Select a visible element", x + 10, scaleY + 23, DIM, false);
+            Gfx.text(c, "Select a visible element", x + 10, scaleY + 19, DIM, false);
     }
 
     private void drawScaleButton(GuiGraphicsExtractor c, int x, int y, String label, int mx, int my) {
-        boolean hover = mx >= x && mx < x + 16 && my >= y && my < y + 15;
-        Gfx.round(c, x, y, 16, 15, 3, hover ? MergeClientPvP.accent() : CARD);
-        Gfx.centered(c, label, x + 8, y + 3, hover ? 0xFF111116 : TEXT, true);
+        boolean hover = mx >= x && mx < x + 14 && my >= y && my < y + 13;
+        Gfx.round(c, x, y, 14, 13, 3, hover ? MergeClientPvP.accent() : CARD);
+        Gfx.centered(c, label, x + 7, y + 2, hover ? 0xFF111116 : TEXT, true);
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
@@ -209,7 +210,7 @@ public final class HudEditorScreen extends Screen {
                 MergeClientPvP.saveConfig();
                 return true;
             }
-            int panelX = 8, panelY = 38, panelW = 166, header = 31, rowH = 16;
+            int panelX = 8, panelY = Math.max(30, Math.min(38, height - (26 + HUD_OPTIONS.size() * 12 + 40) - 4)), panelW = 166, header = 26, rowH = 12;
             if (mx >= panelX + 6 && mx < panelX + panelW - 6
                     && my >= panelY + header && my < panelY + header + HUD_OPTIONS.size() * rowH) {
                 int index = (int) (my - panelY - header) / rowH;
@@ -220,11 +221,11 @@ public final class HudEditorScreen extends Screen {
                             !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
                 return true;
             }
-            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 8;
-            if (my >= scaleY + 2 && my < scaleY + 17) {
-                if (mx >= panelX + 124 && mx < panelX + 140)
+            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
+            if (my >= scaleY + 1 && my < scaleY + 14) {
+                if (mx >= panelX + 124 && mx < panelX + 138)
                     MergeClientPvP.setNumber("hud.scale", Math.max(1, PvPHud.hudScale() - 1));
-                else if (mx >= panelX + 143 && mx < panelX + 159)
+                else if (mx >= panelX + 143 && mx < panelX + 157)
                     MergeClientPvP.setNumber("hud.scale", Math.min(3, PvPHud.hudScale() + 1));
                 return true;
             }
