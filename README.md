@@ -1,10 +1,10 @@
-# MergeClient 1.1.0
+# MergeClient 1.1.13
 
 MergeClient launcher based on the supplied 0.9.0 source. Existing launcher pages and user settings are retained.
 
 ## PvP compatibility architecture
 
-The launcher resolves the exact selected Minecraft patch and looks for its matching mod artifact. It never reuses an unrelated MergeClient JAR. For supported 1.21.x releases, the package contains one exact JAR per game patch (`fabric-1.21.1.jar` through `fabric-1.21.11.jar`). The mod metadata in each JAR pins it to that exact Minecraft version.
+The launcher resolves the exact selected Minecraft patch and looks for its matching mod artifact. It never reuses an unrelated MergeClient JAR. For supported 1.21.x releases, the package contains one exact JAR per game patch (`fabric-1.21.1.jar` through `fabric-1.21.11.jar`); 26.1, 26.2, and 26.3 each have a separate exact-version port. Every JAR pins its Minecraft version in metadata.
 
 When one of these versions is launched, MergeClient automatically:
 - selects the matching MergeClient PvP artifact;
@@ -19,18 +19,18 @@ When one of these versions is launched, MergeClient automatically:
 |---|---:|---|
 | 1.21.1–1.21.5 | 21 | Exact JARs built and metadata/bytecode checked; gameplay still needs in-game validation |
 | 1.21.6–1.21.11 | 21 | Exact JARs built with GPU-backed motion-blur compatibility; rendering and gameplay still need in-game validation |
-| 26.1 | 25 | Separate Mojang-mapped port required |
-| 26.2 | 25 | Separate render-backend/Vulkan-safe port required |
-| 26.3 | 25 | Separate SDL input port required |
+| 26.1 | 25 | Separate Mojang-mapped exact JAR built; gameplay still needs in-game validation |
+| 26.2 | 25 | Separate render-backend/Vulkan-safe exact JAR built; gameplay still needs in-game validation |
+| 26.3 | 25 | Separate SDL input exact JAR built; gameplay still needs in-game validation |
 | 1.8.9 | 8 | Separate Legacy Fabric/Forge port required |
 
 The 26.x targets use a different, unobfuscated Minecraft toolchain and API surface. Minecraft 26.2 introduces a switchable Vulkan backend; 26.3 changes the input stack to SDL. The existing mod uses Yarn-mapped 1.21 classes, direct OpenGL/LWJGL calls, and GLFW-era mouse hooks, so assigning it a broad version range would be unsafe. Minecraft 1.8.9 is old enough to require its own mod loader and a separate implementation.
 
-**Important:** all eleven exact 1.21.x JARs currently exist in `pvp-mod/variants` and passed build-time verification. This does not certify runtime mixin application or gameplay features. The 26.x and 1.8.9 options still launch Minecraft without MergeClient PvP until their ports are implemented and packaged.
+**Important:** all eleven exact 1.21.x JARs and all three exact 26.x JARs exist in `pvp-mod/variants` and passed build-time verification. This does not certify runtime mixin application or gameplay features. Minecraft 1.8.9 remains unsupported until its separate port is implemented.
 
 ## Build the Windows installer from existing artifacts
 
-The installer-only procedure does not rebuild or alter the eleven PvP JARs. It requires Node.js 20 or newer and network access to install the locked npm dependencies; Java and Gradle are not required when using the existing JARs. Start from a clean checkout/extracted project that contains all eleven `pvp-mod/variants/fabric-1.21.*.jar` files. The extracted project has its own `package-lock.json`; it is separate from the pre-existing repository-root lockfile.
+The installer-only procedure does not rebuild or alter the fourteen PvP JARs. It requires Node.js 20 or newer and network access to install the locked npm dependencies; Java and Gradle are not required when using the existing JARs. Start from a clean checkout that contains all eleven 1.21.x JARs and all three 26.x JARs in `pvp-mod/variants`.
 
 In PowerShell:
 
@@ -53,9 +53,9 @@ Alternatively, run the checked-in Windows procedure:
 Expected results:
 - `node --version` prints `v20.x` or newer.
 - With npm 11, approving the pinned Electron install script allows Electron's postinstall to fetch the runtime that the launcher package needs.
-- `npm test` exits 0 and reports 23/23 tests passing.
-- Electron Builder creates `release\MergeClient-Setup-1.1.1.exe` and `release\win-unpacked\`.
-- `release\win-unpacked\resources\pvp-mod\variants\` contains all eleven exact-version JARs.
+- `npm test` exits 0.
+- Electron Builder creates `release\MergeClient-Setup-1.1.13.exe` and `release\win-unpacked\`.
+- `release\win-unpacked\resources\pvp-mod\variants\` contains all fourteen exact-version JARs.
 
 `BUILD-WINDOWS.bat` performs the same clean install, preflight, tests, NSIS packaging, and output checks. It fails instead of building if an exact JAR or the project npm lockfile is missing. Do not run `BUILD-ALL.bat` for an installer-only rebuild: that script recompiles the mod matrix.
 
@@ -68,11 +68,36 @@ $bundled = Get-ChildItem "$install\resources\pvp-mod\variants" -Filter "fabric-1
 $bundled.Count
 ```
 
-Expected: `Test-Path` is `True` and the count is `11`. If a different install directory was selected in the installer, set `$install` to that directory. The launcher obtains bundled variants from Electron's `process.resourcesPath`; the source checkout uses its project root instead. Automated tests cover exact variant selection, missing-version non-fallback, and copying the chosen JAR while preserving unrelated mods. This does not replace the installed-app/manual checks below.
+Expected: `Test-Path` is `True` and the total JAR count is `14` (eleven 1.21.x and three 26.x builds). If a different install directory was selected in the installer, set `$install` to that directory. The launcher obtains bundled variants from Electron's `process.resourcesPath`; the source checkout uses its project root instead. Automated tests cover exact variant selection, missing-version non-fallback, and copying the chosen JAR while preserving unrelated mods. This does not replace the installed-app/manual checks below.
 
-Start the installed launcher with `Start-Process "$install\MergeClient.exe"`. Select each Minecraft version in the Versions page: the PvP page should report a matching build only for the eleven packaged versions. In a disposable game directory, click **Install PvP mod** for each version, then compare the installed `mods\mergeclient-pvp-<version>.jar` hash with the bundled file as shown in [RUNTIME-TEST-CHECKLIST.md](./docs/RUNTIME-TEST-CHECKLIST.md).
+Start the installed launcher with `Start-Process "$install\MergeClient.exe"`. Select each supported Minecraft version in the Versions page: the PvP page should report a matching build for all fourteen packaged versions. In a disposable game directory, click **Install PvP mod** for each version, then compare the installed JAR hash with the bundled file as shown in [RUNTIME-TEST-CHECKLIST.md](./docs/RUNTIME-TEST-CHECKLIST.md).
 
-The NSIS build must run on Windows (or a configured Wine host). The earlier Linux host lacked Wine, so it only produced `release/win-unpacked`; no NSIS installer has been produced or installed yet.
+The NSIS build must run on Windows (or a configured Wine host). This Linux host lacks Wine: Electron Builder produced `release/win-unpacked` with all fourteen JARs, but could not create `MergeClient-Setup-1.1.13.exe`. No installer has been installed or runtime-tested.
+
+#### Windows download warnings and code signing
+
+The Windows NSIS installer and `MergeClient.exe` must be Authenticode-signed
+with a certificate issued to the actual publisher to establish publisher
+identity. The current build does not have such a certificate: unsigned,
+newly-distributed self-extracting installers can be flagged as unrecognized
+or dangerous by browser reputation services and Windows SmartScreen. Signing
+does not guarantee an immediate clean reputation or prevent every
+false-positive detection; do not strip, wrap, or modify the executable to
+evade scanning.
+
+For CI signing, add these repository Actions secrets, obtained from the
+organization's trusted code-signing certificate provider:
+
+- `WINDOWS_CSC_LINK`: certificate file path or base64-encoded PFX.
+- `WINDOWS_CSC_KEY_PASSWORD`: PFX password.
+
+The Windows workflow passes these to Electron Builder and verifies
+Authenticode signatures on both the installer and packaged launcher when the
+certificate secret is present. Without the secrets, builds remain unsigned
+and CI prints a warning. Never commit a certificate or password. If Google
+Safe Browsing still blocks a correctly signed release, submit the exact
+release URL and file hash through Google's false-positive reporting process;
+do not ask users to disable browser or antivirus protections.
 
 ### Build the mod variants (separate operation)
 

@@ -5,7 +5,7 @@ plugins {
 def minecraftVersion = providers.gradleProperty('minecraft_version').get()
 def fabricLoaderVersion = providers.gradleProperty('fabric_loader_version').get()
 def fabricApiVersion = providers.gradleProperty('fabric_api_version').get()
-def modVersion = providers.gradleProperty('mod_version').getOrElse('1.0.0')
+def modVersion = providers.gradleProperty('mod_version').getOrElse('1.1.13')
 def javaVersion = 25
 def compatibilityJavaDir = providers.gradleProperty('compat_java_dir').orNull
 if (!compatibilityJavaDir) {

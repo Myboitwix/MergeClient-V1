@@ -19,25 +19,21 @@ public class InGameHudMixin {
         if (MergeClientPvP.enabled("hud.potions", true)) ci.cancel();
     }
 
-    /**
-     * Shows stored food saturation directly on the vanilla hunger bar.
-     * Each yellow outline represents one hunger icon (two saturation points).
-     */
+    /** AppleSkin-style saturation tint, clipped to the vanilla hunger-icon interior. */
     @Inject(method = "extractFood", at = @At("TAIL"))
-    private void mergeclient$drawSaturationOutline(GuiGraphicsExtractor context, Player player, int top, int right, CallbackInfo ci) {
-        Minecraft client = Minecraft.getInstance();
-        if (!MergeClientPvP.enabled("hud.saturation", true) || client.player == null) return;
-        float saturation = Math.max(0.0f, Math.min(20.0f,
-                client.player.getFoodData().getSaturationLevel()));
-        int icons = (int) Math.ceil(saturation / 2.0f);
-        int yellow = 0xFFFFD84A;
-        for (int i = 0; i < icons; i++) {
+    private void mergeclient$drawSaturationOverlay(GuiGraphicsExtractor context, Player player, int top, int right, CallbackInfo ci) {
+        if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+        float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
+        for (int i = 0; i < 10; i++) {
+            float points = Math.max(0.0f, Math.min(2.0f, saturation - i * 2.0f));
+            int fillHeight = Math.round(points * 3.5f);
+            if (fillHeight <= 0) continue;
             int left = right - i * 8 - 9;
-            // Thin outline around the vanilla hunger icon, leaving its center visible.
-            context.fill(left, top, left + 9, top + 1, yellow);
-            context.fill(left, top + 8, left + 9, top + 9, yellow);
-            context.fill(left, top, left + 1, top + 9, yellow);
-            context.fill(left + 8, top, left + 9, top + 9, yellow);
+            int bottom = top + 8;
+            // A restrained translucent gold overlay keeps the vanilla icon readable.
+            context.fill(left + 1, bottom - fillHeight, left + 8, bottom, 0x70FFD34D);
+            context.fill(left + 1, bottom - fillHeight, left + 8, bottom - fillHeight + 1, 0xBFFFD34D);
         }
     }
+
 }

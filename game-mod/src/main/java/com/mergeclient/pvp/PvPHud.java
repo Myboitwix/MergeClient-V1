@@ -4,10 +4,13 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.Camera;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.hit.EntityHitResult;
@@ -15,13 +18,19 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 public final class PvPHud {
     private PvPHud() {}
     private static final int WHITE = 0xFFF3F7FF;
     private static boolean disabledForSession;
     private static boolean failureReported;
+    private static final Map<String, Float> KEY_ANIMATIONS = new HashMap<>();
+    private static long keyAnimationNanos;
 
     /** Last-resort protection: disable only MergeClient's HUD if a render callback fails. */
     public static void disableForSession(Throwable error) {
@@ -33,8 +42,9 @@ public final class PvPHud {
     }
 
     /** One movable HUD element. Width and height are measured before the HUD scale is applied. */
-    record Element(String id, int x, int y, int w, int h, String line, List<Effect> effects) {}
+    record Element(String id, int x, int y, int w, int h, String line, List<Effect> effects, List<ArmorPiece> armor) {}
     private record Effect(RegistryEntry<StatusEffect> type, int amplifier, int ticks, boolean infinite) {}
+    private record ArmorPiece(net.minecraft.item.ItemStack stack, int durability) {}
 
     private static final int TILE = 26, TILE_GAP = 2, COLUMNS = 4;
 
@@ -82,25 +92,59 @@ public final class PvPHud {
         if (MergeClientPvP.enabled("hud.coords", true)) line(mc, out, "coords", String.format("XYZ  %d / %d / %d", p.getBlockX(), p.getBlockY(), p.getBlockZ()));
         if (MergeClientPvP.enabled("hud.direction", true)) line(mc, out, "direction", "FACING  " + p.getHorizontalFacing().asString().toUpperCase());
         if (MergeClientPvP.enabled("hud.keystrokes", true)) {
-            int w = 204, h = 22;
+            boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+            int w = showMouse ? 148 : 72, h = 68;
             int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - w * hudScale() - 4 : 4;
-            x = MergeClientPvP.number("hud.pos.keys.x", x);
-            int y = MergeClientPvP.number("hud.pos.keys.y", (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + 4 * 12 * hudScale());
-            out.add(new Element("keys", x, y, w, h, null, null));
+            x = fitX(mc, MergeClientPvP.number("hud.pos.keys.x", x), w);
+            int y = MergeClientPvP.number("hud.pos.keys.y", defaultStackY(out));
+            y = fitY(mc, y, h);
+            out.add(new Element("keys", x, y, w, h, null, null, null));
         }
         if (MergeClientPvP.enabled("hud.cps", true)) line(mc, out, "cps", "CPS  L " + MergeClientPvP.cps(0) + "  R " + MergeClientPvP.cps(1));
+        if (MergeClientPvP.enabled("hud.clock", false))
+            line(mc, out, "clock", "TIME  " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
         if (MergeClientPvP.enabled("hud.armor", true)) {
-            int total = 0, pieces = 0;
-            for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            List<ArmorPiece> pieces = new ArrayList<>(4);
+            EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+            for (EquipmentSlot slot : slots) {
                 var stack = p.getEquippedStack(slot);
-                if (!stack.isEmpty() && stack.isDamageable()) { total += Math.max(0, 100 - (int) (100.0 * stack.getDamage() / stack.getMaxDamage())); pieces++; }
+                if (!stack.isEmpty()) {
+                    int durability = stack.isDamageable()
+                            ? Math.max(0, 100 - (int) (100.0 * stack.getDamage() / stack.getMaxDamage()))
+                            : -1;
+                    pieces.add(new ArmorPiece(stack, durability));
+                }
             }
-            line(mc, out, "armor", "ARMOR  " + (pieces == 0 ? "-" : (total / pieces) + "%"));
+            if (pieces.isEmpty() && sample) {
+                ItemStack[] preview = {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE),
+                        new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS)};
+                for (ItemStack stack : preview) pieces.add(new ArmorPiece(stack, 100));
+            }
+            if (!pieces.isEmpty()) {
+                boolean vertical = "vertical".equals(MergeClientPvP.OPTIONS.getProperty("hud.armor.layout", "horizontal"));
+                int w = vertical ? 56 : 176, h = vertical ? pieces.size() * 20 : 18;
+                int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - w * hudScale() - 4 : 4;
+                x = fitX(mc, MergeClientPvP.number("hud.pos.armor.x", x), w);
+                int y = MergeClientPvP.number("hud.pos.armor.y", defaultStackY(out));
+                y = fitY(mc, y, h);
+                out.add(new Element("armor", x, y, w, h, null, null, pieces));
+            }
         }
         if (MergeClientPvP.enabled("hud.combo", true) && (sample || MergeClientPvP.combo() > 0)) line(mc, out, "combo", "COMBO  " + MergeClientPvP.combo());
         if (MergeClientPvP.enabled("hud.reach", false)) {
             if (mc.crosshairTarget instanceof EntityHitResult hit) line(mc, out, "reach", String.format("TARGET DIST  %.2f m", p.distanceTo(hit.getEntity())));
             else if (sample) line(mc, out, "reach", "TARGET DIST  3.00 m");
+        }
+        if (MergeClientPvP.enabled("hud.target_info", false)) {
+            if (mc.crosshairTarget instanceof EntityHitResult hit) {
+                var target = hit.getEntity();
+                String info = "TARGET  " + target.getName().getString();
+                if (target instanceof LivingEntity living)
+                    info += String.format("  %.1f / %.1f HP", living.getHealth(), living.getMaxHealth());
+                line(mc, out, "target_info", info);
+            } else if (sample) {
+                line(mc, out, "target_info", "TARGET  (aim at an entity)");
+            }
         }
         if (MergeClientPvP.enabled("hud.potions", true)) {
             List<Effect> effects = new ArrayList<>();
@@ -114,9 +158,10 @@ public final class PvPHud {
             if (!effects.isEmpty()) {
                 int cols = Math.min(COLUMNS, effects.size()), rows = (effects.size() + COLUMNS - 1) / COLUMNS;
                 int w = cols * (TILE + TILE_GAP) - TILE_GAP, h = rows * (TILE + TILE_GAP) - TILE_GAP;
-                int x = MergeClientPvP.number("hud.pos.potions.x", mc.getWindow().getScaledWidth() - w * hudScale() - 4);
+                int x = fitX(mc, MergeClientPvP.number("hud.pos.potions.x", mc.getWindow().getScaledWidth() - w * hudScale() - 4), w);
                 int y = MergeClientPvP.number("hud.pos.potions.y", 4);
-                out.add(new Element("potions", x, y, w, h, null, effects));
+                y = fitY(mc, y, h);
+                out.add(new Element("potions", x, y, w, h, null, effects, null));
             }
         }
         return out;
@@ -125,12 +170,25 @@ public final class PvPHud {
     /** Adds a text element. Positions are stored per module, so enabling one mod never moves another. */
     private static void line(MinecraftClient mc, List<Element> out, String id, String text) {
         int w = mc.textRenderer.getWidth(text) + 6, h = 12;
-        int slot = 0;
-        for (Element e : out) if (e.line() != null) slot++;
         int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - w * hudScale() - 4 : 4;
-        x = MergeClientPvP.number("hud.pos." + id + ".x", x);
-        int y = MergeClientPvP.number("hud.pos." + id + ".y", (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + slot * 12 * hudScale());
-        out.add(new Element(id, x, y, w, h, text, null));
+        x = fitX(mc, MergeClientPvP.number("hud.pos." + id + ".x", x), w);
+        int y = MergeClientPvP.number("hud.pos." + id + ".y", defaultStackY(out));
+        y = fitY(mc, y, h);
+        out.add(new Element(id, x, y, w, h, text, null, null));
+    }
+
+    private static int defaultStackY(List<Element> elements) {
+        int scale = hudScale();
+        int total = elements.stream().mapToInt(element -> Math.max(22, element.h() + 8)).sum();
+        return (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + total * scale;
+    }
+
+    private static int fitX(MinecraftClient mc, int x, int w) {
+        return Math.max(0, Math.min(Math.max(0, mc.getWindow().getScaledWidth() - w * hudScale()), x));
+    }
+
+    private static int fitY(MinecraftClient mc, int y, int h) {
+        return Math.max(0, Math.min(Math.max(0, mc.getWindow().getScaledHeight() - h * hudScale()), y));
     }
 
     static void drawElement(MinecraftClient mc, DrawContext draw, Element e) {
@@ -144,6 +202,19 @@ public final class PvPHud {
                 draw.drawText(mc.textRenderer, Text.literal(e.line()), 3, 2, WHITE, true);
             } else if ("keys".equals(e.id())) {
                 drawKeystrokes(mc, draw);
+            } else if ("armor".equals(e.id())) {
+                for (int i = 0; i < e.armor().size(); i++) {
+                    ArmorPiece piece = e.armor().get(i);
+                    boolean vertical = "vertical".equals(MergeClientPvP.OPTIONS.getProperty("hud.armor.layout", "horizontal"));
+                    int x = vertical ? 0 : i * 44;
+                    int y = vertical ? i * 20 : 0;
+                    draw.drawItem(piece.stack(), x, y);
+                    if (piece.durability() < 0) continue;
+                    String value = piece.durability() + "%";
+                    int color = piece.durability() >= 0 && piece.durability() <= 20 ? 0xFFFF6262
+                            : piece.durability() >= 0 && piece.durability() <= 50 ? 0xFFFFD45C : WHITE;
+                    Gfx.text(draw, value, x + 18, y + 5, color, true);
+                }
             } else {
                 for (int i = 0; i < e.effects().size(); i++)
                     drawEffect(mc, draw, e.effects().get(i), (i % COLUMNS) * (TILE + TILE_GAP), (i / COLUMNS) * (TILE + TILE_GAP));
@@ -153,33 +224,91 @@ public final class PvPHud {
         }
     }
 
-    /** Compact outlined keycaps matching the classic Minecraft keystrokes layout. */
+    /** Clean, compact key display with a dedicated mouse column and smooth press feedback. */
     private static void drawKeystrokes(MinecraftClient mc, DrawContext draw) {
-        int accent = MergeClientPvP.accent();
+        int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
         var options = mc.options;
-        draw.drawText(mc.textRenderer, Text.literal("KEYS"), 0, 4, WHITE, true);
-        int[] xs = {34, 48, 62, 76};
-        net.minecraft.client.option.KeyBinding[] movement = {
-                options.forwardKey, options.leftKey, options.backKey, options.rightKey
-        };
-        for (int i = 0; i < movement.length; i++)
-            drawKey(mc, draw, movement[i], xs[i], 3, 9, accent);
-        draw.drawText(mc.textRenderer, Text.literal("JUMP"), 101, 4, WHITE, true);
-        drawKey(mc, draw, options.jumpKey, 143, 3, 9, accent);
+        long now = System.nanoTime();
+        float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
+        keyAnimationNanos = now;
+        boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+        int width = showMouse ? 148 : 72;
+        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
+        Gfx.round(draw, 0, 0, width, 68, 6, 0xD916141B);
+        Gfx.round(draw, 1, 1, width - 2, 66, 5, 0xA62A2632);
+        drawKey(mc, draw, "forward", options.forwardKey, 26, 3, 20, accent, delta, opacity);
+        drawKey(mc, draw, "left", options.leftKey, 3, 25, 20, accent, delta, opacity);
+        drawKey(mc, draw, "back", options.backKey, 26, 25, 20, accent, delta, opacity);
+        drawKey(mc, draw, "right", options.rightKey, 49, 25, 20, accent, delta, opacity);
+        drawSpaceKey(draw, options.jumpKey, accent, delta, opacity);
+        if (showMouse) {
+            draw.fill(74, 7, 75, 61, 0xFF403A49);
+            boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
+            drawMouseButton(draw, "mouse-left", "LMB", 0, options.attackKey.isPressed(), accent, delta, opacity, showCps);
+            drawMouseButton(draw, "mouse-right", "RMB", 1, options.useKey.isPressed(), accent, delta, opacity, showCps);
+        }
     }
 
-    private static void drawKey(MinecraftClient mc, DrawContext draw,
+    private static void drawKey(MinecraftClient mc, DrawContext draw, String id,
                                 net.minecraft.client.option.KeyBinding binding,
-                                int x, int y, int width, int accent) {
-        boolean pressed = binding.isPressed();
-        int edge = pressed ? accent : 0xFFD7D9DE;
-        draw.fill(x, y, x + width, y + 10, edge);
-        draw.fill(x + 1, y + 1, x + width - 1, y + 9, pressed ? 0xFF303030 : 0xFF050505);
-        String label = binding.getBoundKeyLocalizedText().getString().toUpperCase();
-        if (label.length() > 3) label = label.substring(0, 3);
-        int tw = mc.textRenderer.getWidth(label);
-        draw.drawText(mc.textRenderer, Text.literal(label), x + (width - tw) / 2, y + 1,
-                pressed ? accent : WHITE, true);
+                                int x, int y, int size, int accent, float delta, int opacity) {
+        float press = keyProgress(id, binding.isPressed(), delta);
+        int border = blend(0xFF45404D, accent, press);
+        int fill = withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity);
+        Gfx.round(draw, x, y, size, size, 4, border);
+        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 3, fill);
+        if ("keycap".equals(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat")))
+            draw.fill(x + 4, y + size - 3, x + size - 4, y + size - 2, 0xFF71677C);
+        String label = binding.getBoundKeyLocalizedText().getString().toUpperCase(java.util.Locale.ROOT);
+        if (label.codePointCount(0, label.length()) > 3)
+            label = label.substring(0, label.offsetByCodePoints(0, 3));
+        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF);
+        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
+    }
+
+    private static void drawSpaceKey(DrawContext draw,
+                                     net.minecraft.client.option.KeyBinding binding, int accent, float delta, int opacity) {
+        float press = keyProgress("jump", binding.isPressed(), delta);
+        Gfx.round(draw, 3, 48, 66, 17, 4, blend(0xFF45404D, accent, press));
+        Gfx.round(draw, 4, 49, 64, 15, 3, withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity));
+        Gfx.centered(draw, "SPACE", 36, 52,
+                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), 0xFFFFFFFF, press), true);
+    }
+
+    private static void drawMouseButton(DrawContext draw, String id, String label, int button,
+                                        boolean pressed, int accent, float delta, int opacity, boolean showCps) {
+        float progress = keyProgress(id, pressed, delta);
+        int x = 79, y = button == 0 ? 7 : 37;
+        Gfx.round(draw, x, y, 64, 24, 4, blend(0xFF45404D, accent, progress));
+        Gfx.round(draw, x + 1, y + 1, 62, 22, 3,
+                withOpacity(blend(0xFF111016, 0xFF38264B, progress), opacity));
+        Gfx.text(draw, label, x + 7, y + 8, blend(0xFFC6C0CE, 0xFFFFFFFF, progress), true);
+        if (showCps) {
+            String cps = MergeClientPvP.cps(button) + " CPS";
+            Gfx.text(draw, cps, x + 31, y + 8,
+                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), true);
+        }
+    }
+
+    private static int withOpacity(int color, int opacity) {
+        return (Math.max(15, Math.min(100, opacity)) * (color >>> 24) / 100 << 24) | (color & 0xFFFFFF);
+    }
+
+    private static float keyProgress(String id, boolean pressed, float dt) {
+        float target = pressed ? 1f : 0f;
+        float value = KEY_ANIMATIONS.getOrDefault(id, target);
+        value += (target - value) * (1f - (float) Math.exp(-22f * dt));
+        KEY_ANIMATIONS.put(id, value);
+        return value;
+    }
+
+    private static int blend(int from, int to, float amount) {
+        int result = 0;
+        for (int shift = 0; shift <= 24; shift += 8) {
+            int a = (from >>> shift) & 255, b = (to >>> shift) & 255;
+            result |= (a + Math.round((b - a) * amount)) << shift;
+        }
+        return result;
     }
 
     /** Beveled slot with the effect icon, level in the top right and time left in the bottom left. */

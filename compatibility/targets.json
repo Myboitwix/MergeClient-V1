@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "launcherVersion": "1.0.0",
+  "launcherVersion": "1.1.13",
   "buildStrategy": "one exact JAR per 1.21.x patch release; separate ports for 26.x and 1.8.9",
   "availableBuilds": [
     "fabric-1.21.1",
