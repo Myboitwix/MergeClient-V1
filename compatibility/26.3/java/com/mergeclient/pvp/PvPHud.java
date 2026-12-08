@@ -95,7 +95,7 @@ public final class PvPHud {
         if (MergeClientPvP.enabled("hud.direction", true)) line(mc, out, "direction", "FACING  " + p.getDirection().getName().toUpperCase());
         if (MergeClientPvP.enabled("hud.keystrokes", true)) {
             boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
-            int w = showMouse ? 124 : 68, h = 67;
+            int w = showMouse ? 148 : 72, h = 68;
             int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4 : 4;
             x = fitX(mc, MergeClientPvP.number("hud.pos.keys.x", x), w);
             int y = MergeClientPvP.number("hud.pos.keys.y", defaultStackY(out));
@@ -222,69 +222,70 @@ public final class PvPHud {
         RenderCompat.pop(m);
     }
 
-    /** Compact, animated movement keys with optional click counters. */
+    /** Clean, compact key display with a dedicated mouse column and smooth press feedback. */
     private static void drawKeystrokes(Minecraft mc, GuiGraphicsExtractor draw) {
         int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
         var options = mc.options;
         long now = System.nanoTime();
         float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
         keyAnimationNanos = now;
-        drawKey(mc, draw, "forward", options.keyUp, 24, 1, 20, accent, delta);
-        drawKey(mc, draw, "left", options.keyLeft, 1, 23, 20, accent, delta);
-        drawKey(mc, draw, "back", options.keyDown, 24, 23, 20, accent, delta);
-        drawKey(mc, draw, "right", options.keyRight, 47, 23, 20, accent, delta);
-        drawSpaceKey(mc, draw, options.keyJump, accent, delta);
-        if (MergeClientPvP.enabled("hud.keystrokes.mouse", true)) {
-            draw.fill(72, 4, 73, 63, 0xFF302D38);
+        boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+        int width = showMouse ? 148 : 72;
+        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
+        Gfx.round(draw, 0, 0, width, 68, 6, 0xD916141B);
+        Gfx.round(draw, 1, 1, width - 2, 66, 5, 0xA62A2632);
+        drawKey(mc, draw, "forward", options.keyUp, 26, 3, 20, accent, delta, opacity);
+        drawKey(mc, draw, "left", options.keyLeft, 3, 25, 20, accent, delta, opacity);
+        drawKey(mc, draw, "back", options.keyDown, 26, 25, 20, accent, delta, opacity);
+        drawKey(mc, draw, "right", options.keyRight, 49, 25, 20, accent, delta, opacity);
+        drawSpaceKey(draw, options.keyJump, accent, delta, opacity);
+        if (showMouse) {
+            draw.fill(74, 7, 75, 61, 0xFF403A49);
             boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
-            drawMouseButton(draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, showCps);
-            drawMouseButton(draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, showCps);
+            drawMouseButton(draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, opacity, showCps);
+            drawMouseButton(draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, opacity, showCps);
         }
     }
 
-    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw,
-                                String id,
+    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw, String id,
                                 net.minecraft.client.KeyMapping binding,
-                                int x, int y, int size, int accent, float delta) {
+                                int x, int y, int size, int accent, float delta, int opacity) {
         float press = keyProgress(id, binding.isDown(), delta);
-        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
-        Gfx.round(draw, x, y, size, size, 3, blend(0xFF302A38, accent, press));
-        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 2,
-                withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
+        int border = blend(0xFF45404D, accent, press);
+        int fill = withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity);
+        Gfx.round(draw, x, y, size, size, 4, border);
+        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 3, fill);
         if ("keycap".equals(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat")))
-            draw.fill(x + 3, y + size - 3, x + size - 3, y + size - 2, 0xFF4A4352);
+            draw.fill(x + 4, y + size - 3, x + size - 4, y + size - 2, 0xFF71677C);
         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
         if (label.codePointCount(0, label.length()) > 3)
             label = label.substring(0, label.offsetByCodePoints(0, 3));
-        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
+        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF);
         Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
     }
 
-    private static void drawSpaceKey(Minecraft mc, GuiGraphicsExtractor draw,
-                                     net.minecraft.client.KeyMapping binding, int accent, float delta) {
+    private static void drawSpaceKey(GuiGraphicsExtractor draw,
+                                     net.minecraft.client.KeyMapping binding, int accent, float delta, int opacity) {
         float press = keyProgress("jump", binding.isDown(), delta);
-        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
-        Gfx.round(draw, 1, 45, 66, 20, 3, blend(0xFF302A38, accent, press));
-        Gfx.round(draw, 2, 46, 64, 18, 2,
-                withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
-        String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
-        if (label.length() > 8) label = label.substring(0, 8);
-        Gfx.centered(draw, label, 34, 51,
-                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), 0xFFFFFFFF, press), true);
+        Gfx.round(draw, 3, 48, 66, 17, 4, blend(0xFF45404D, accent, press));
+        Gfx.round(draw, 4, 49, 64, 15, 3, withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity));
+        Gfx.centered(draw, "SPACE", 36, 52,
+                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), 0xFFFFFFFF, press), true);
     }
 
     private static void drawMouseButton(GuiGraphicsExtractor draw, String id, String label, int button,
-                                        boolean pressed, int accent, float delta, boolean showCps) {
+                                        boolean pressed, int accent, float delta, int opacity, boolean showCps) {
         float progress = keyProgress(id, pressed, delta);
-        int x = 78, y = button == 0 ? 13 : 39;
-        Gfx.round(draw, x, y, 42, 17, 3, blend(0xFF302A38, accent, progress));
-        int fill = withOpacity(blend(0xFF09080B, 0xFF251A32, progress),
-                Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92))));
-        Gfx.round(draw, x + 1, y + 1, 40, 15, 2, fill);
-        Gfx.text(draw, label, x + 4, y + 5, 0xFFAAA2B5, false);
-        if (showCps)
-            Gfx.text(draw, Integer.toString(MergeClientPvP.cps(button)), x + 27, y + 5,
-                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), true);
+        int x = 79, y = button == 0 ? 7 : 37;
+        Gfx.round(draw, x, y, 64, 24, 4, blend(0xFF45404D, accent, progress));
+        Gfx.round(draw, x + 1, y + 1, 62, 22, 3,
+                withOpacity(blend(0xFF111016, 0xFF38264B, progress), opacity));
+        Gfx.text(draw, label, x + 7, y + 8, blend(0xFFC6C0CE, 0xFFFFFFFF, progress), true);
+        if (showCps) {
+            String cps = MergeClientPvP.cps(button) + " CPS";
+            Gfx.text(draw, cps, x + 31, y + 8,
+                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), true);
+        }
     }
 
     private static int withOpacity(int color, int opacity) {

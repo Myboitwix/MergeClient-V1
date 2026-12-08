@@ -38,11 +38,11 @@ test('armor layout and keystrokes controls are configurable on every port', () =
     assert.match(hud, /"hud\.armor\.layout", "horizontal"/);
     assert.match(hud, /int w = vertical \? 56 : 176, h = vertical \? pieces\.size\(\) \* 20 : 18/);
     assert.doesNotMatch(hud, /\b[CLB] --\b/);
-    assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 24, 1, 20/);
-    assert.match(hud, /drawKey\(mc, draw, "left", [^,]+, 1, 23, 20/);
-    assert.match(hud, /drawKey\(mc, draw, "back", [^,]+, 24, 23, 20/);
-    assert.match(hud, /drawKey\(mc, draw, "right", [^,]+, 47, 23, 20/);
-    assert.match(hud, /drawSpaceKey\(mc, draw/);
+    assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 26, 3, 20/);
+    assert.match(hud, /drawKey\(mc, draw, "left", [^,]+, 3, 25, 20/);
+    assert.match(hud, /drawKey\(mc, draw, "back", [^,]+, 26, 25, 20/);
+    assert.match(hud, /drawKey\(mc, draw, "right", [^,]+, 49, 25, 20/);
+    assert.match(hud, /drawSpaceKey\(draw/);
     assert.match(hud, /"hud\.keystrokes\.cps", true/);
     assert.match(menu, /select\("Layout", "hud\.armor\.layout", "horizontal", "vertical"\)/);
     assert.match(menu, /toggle\("Show mouse buttons", "hud\.keystrokes\.mouse", true\)/);
@@ -54,13 +54,13 @@ test('armor layout and keystrokes controls are configurable on every port', () =
   }
 });
 
-test('saturation HUD overlays scale with saturation inside native hunger-icon bounds', () => {
+test('AppleSkin-style saturation tint scales cleanly inside native hunger-icon bounds', () => {
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
     assert.match(mixin, /getSaturationLevel\(\)/);
-    assert.match(mixin, /meterWidth = \(int\) Math\.ceil\(iconSaturation \* 2\.0f\)/);
-    assert.match(mixin, /left \+ 2,\s*top \+ 6,\s*left \+ 2 \+ meterWidth,\s*top \+ 8/);
-    assert.doesNotMatch(mixin, /left \+ 9|top \+ 9/);
+    assert.match(mixin, /fillHeight = Math\.round\(points \* 3\.5f\)/);
+    assert.match(mixin, /0x70FFD34D/);
+    assert.match(mixin, /bottom - fillHeight/);
   }
 });
 

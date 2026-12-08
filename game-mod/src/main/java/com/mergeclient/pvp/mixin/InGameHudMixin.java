@@ -18,17 +18,21 @@ public class InGameHudMixin {
         if (MergeClientPvP.enabled("hud.potions", true)) ci.cancel();
     }
 
-    /** Adds a small saturation meter inside each vanilla hunger icon, after the vanilla bar is drawn. */
+    /** AppleSkin-style saturation tint, clipped to the vanilla hunger-icon interior. */
     @Inject(method = "renderFood", at = @At("TAIL"), require = 0)
     private void mergeclient$drawSaturationOverlay(DrawContext context, PlayerEntity player, int top, int right, CallbackInfo ci) {
         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
         float saturation = Math.max(0.0f, Math.min(20.0f, player.getHungerManager().getSaturationLevel()));
         for (int i = 0; i < 10; i++) {
-            float iconSaturation = Math.max(0.0f, Math.min(2.0f, saturation - i * 2.0f));
-            int meterWidth = (int) Math.ceil(iconSaturation * 2.0f);
-            if (meterWidth == 0) continue;
+            float points = Math.max(0.0f, Math.min(2.0f, saturation - i * 2.0f));
+            int fillHeight = Math.round(points * 3.5f);
+            if (fillHeight <= 0) continue;
             int left = right - i * 8 - 9;
-            context.fill(left + 2, top + 6, left + 2 + meterWidth, top + 8, 0xFFFFD84A);
+            int bottom = top + 8;
+            // A restrained translucent gold overlay keeps the vanilla icon readable.
+            context.fill(left + 1, bottom - fillHeight, left + 8, bottom, 0x70FFD34D);
+            context.fill(left + 1, bottom - fillHeight, left + 8, bottom - fillHeight + 1, 0xBFFFD34D);
         }
     }
+
 }
