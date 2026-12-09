@@ -180,7 +180,7 @@
       "loom": "1.19.7",
       "mappings": "official Mojang names (Minecraft is not remapped)",
       "loaderVersion": "0.20.1",
-      "fabricApiVersion": "0.168.0+26.3",
+      "fabricApiVersion": "0.169.0+26.3",
       "artifact": "pvp-mod/variants/fabric-26.3.jar",
       "status": "built"
     }

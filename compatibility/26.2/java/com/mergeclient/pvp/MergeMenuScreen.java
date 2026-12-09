@@ -46,7 +46,7 @@ public final class MergeMenuScreen extends Screen {
                     toggle("Show mouse buttons", "hud.keystrokes.mouse", true),
                     toggle("Show click counters", "hud.keystrokes.cps", true),
                     color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
-                    color("Key label color", "hud.keystrokes.text_color", 0xFFD5D0DB),
+                    color("Key label color", "hud.keystrokes.text_color", 0xFFFFFFFF),
                     slider("Background opacity", "hud.keystrokes.opacity", 15, 100, 92, 1, "%"),
                     select("Key style", "hud.keystrokes.style", "flat", "keycap"))),
             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
@@ -92,9 +92,9 @@ public final class MergeMenuScreen extends Screen {
     };
 
     // ------------------------------------------------------------ palette
-    private static final int PANEL = 0xFF111116, HEADER = 0xFF15151B, CARD = 0xFF19191F, CARD_HOVER = 0xFF22232B,
-            LINE = 0xFF30313A, TXT = 0xFFF2F3F7, DIM = 0xFFA3A5B0, DARK = 0xFF111116, ON_BG = 0xFFB36BFF, ON_TXT = 0xFF111116,
-            OFF_BG = 0xFF30313A, OFF_TXT = 0xFFB9BAC3, DANGER = 0xFFFF5F6D, FIELD = 0xFF101015;
+        private static final int PANEL = 0xFF020202, HEADER = 0xFF050505, CARD = 0xFF080808, CARD_HOVER = 0xFF0C0C0C,
+            LINE = 0xFF191919, TXT = 0xFFFFFFFF, DIM = 0xFFE0E0E0, DARK = 0xFF020202, ON_BG = 0xFFB36BFF, ON_TXT = 0xFFFFFFFF,
+            OFF_BG = 0xFF191919, OFF_TXT = 0xFFD0D0D0, DANGER = 0xFFFF5F6D, FIELD = 0xFF080808;
 
     // ------------------------------------------------------------ state
     private Tab tab = Tab.MODS;
@@ -339,7 +339,7 @@ public final class MergeMenuScreen extends Screen {
             RenderCompat.translate(m, 0f, (1f - e) * 16f, 0f);
 
             // panel
-            Gfx.round(c, px - 1, py - 1, pw + 2, ph + 2, 8, alpha(0x3A3C44, (int) (255 * e)));
+            Gfx.round(c, px - 1, py - 1, pw + 2, ph + 2, 8, alpha(0x191919, (int) (255 * e)));
             Gfx.round(c, px, py, pw, ph, 7, PANEL);
             Gfx.round(c, px + 1, py + 1, pw - 2, headerHeight() - 1, 6, HEADER);
             c.fill(px + 1, py + headerHeight(), px + pw - 1, py + headerHeight() + 1, LINE);

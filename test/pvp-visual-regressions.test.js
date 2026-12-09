@@ -54,13 +54,13 @@ test('armor layout and keystrokes controls are configurable on every port', () =
   }
 });
 
-test('AppleSkin-style saturation tint scales cleanly inside native hunger-icon bounds', () => {
+test('saturation is a one-pixel gold meter inside native hunger-icon bounds', () => {
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
     assert.match(mixin, /getSaturationLevel\(\)/);
-    assert.match(mixin, /fillHeight = Math\.round\(points \* 3\.5f\)/);
-    assert.match(mixin, /0x70FFD34D/);
-    assert.match(mixin, /bottom - fillHeight/);
+    assert.match(mixin, /indicatorWidth = Math\.round\(points \* 3\.5f\)/);
+    assert.match(mixin, /bottom - 1, left \+ 1 \+ indicatorWidth, bottom, 0xD9FFD34D/);
+    assert.doesNotMatch(mixin, /bottom - fillHeight/);
   }
 });
 
@@ -148,6 +148,23 @@ test('the af13 keystrokes layout retains aligned keys and readable live mouse CP
     assert.match(hud, /drawSpaceKey\(draw/);
     assert.match(hud, /String cps = MergeClientPvP\.cps\(button\) \+ " CPS"/);
     assert.match(hud, /Gfx\.text\(draw, cps, x \+ 31, y \+ 8/);
+    assert.match(hud, /drawFlatKey\(draw, x, y, size, size, accent, press, opacity\)/);
+    assert.match(hud, /draw\.fill\(x, y, x \+ width, y \+ height, blend\(0xFF191919/);
+    assert.doesNotMatch(hud, /Gfx\.round\(draw, (?:x, y|3, 48|0, 0)/);
+    assert.doesNotMatch(hud, /"keycap"\.equals/);
+    assert.match(hud, /text_color", 0xFFFFFFFF/);
+  }
+});
+
+test('Right Shift menus use the requested black palette without changing geometry or animation', () => {
+  for (const port of PORTS) {
+    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
+    assert.match(menu, /PANEL = 0xFF020202, HEADER = 0xFF050505, CARD = 0xFF080808/);
+    assert.match(menu, /LINE = 0xFF191919/);
+    assert.match(menu, /TXT = 0xFFFFFFFF/);
+    assert.match(menu, /pw = Math\.max\(0, Math\.min\(width - 28, 720\)\)/);
+    assert.match(menu, /ph = Math\.max\(0, Math\.min\(height - 24, 420\)\)/);
+    assert.match(menu, /closing \? 1f - eased : eased/);
   }
 });
 

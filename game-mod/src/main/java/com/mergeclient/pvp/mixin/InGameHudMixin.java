@@ -25,13 +25,11 @@ public class InGameHudMixin {
         float saturation = Math.max(0.0f, Math.min(20.0f, player.getHungerManager().getSaturationLevel()));
         for (int i = 0; i < 10; i++) {
             float points = Math.max(0.0f, Math.min(2.0f, saturation - i * 2.0f));
-            int fillHeight = Math.round(points * 3.5f);
-            if (fillHeight <= 0) continue;
+            int indicatorWidth = Math.round(points * 3.5f);
+            if (indicatorWidth <= 0) continue;
             int left = right - i * 8 - 9;
             int bottom = top + 8;
-            // A restrained translucent gold overlay keeps the vanilla icon readable.
-            context.fill(left + 1, bottom - fillHeight, left + 8, bottom, 0x70FFD34D);
-            context.fill(left + 1, bottom - fillHeight, left + 8, bottom - fillHeight + 1, 0xBFFFD34D);
+            context.fill(left + 1, bottom - 1, left + 1 + indicatorWidth, bottom, 0xD9FFD34D);
         }
     }
 
