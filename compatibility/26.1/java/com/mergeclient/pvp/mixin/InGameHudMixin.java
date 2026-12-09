@@ -1,7 +1,6 @@
 package com.mergeclient.pvp.mixin;
 
 import com.mergeclient.pvp.MergeClientPvP;
-import com.mergeclient.pvp.SaturationMeter;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.Minecraft;
@@ -31,11 +30,13 @@ public class InGameHudMixin {
         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
         for (int i = 0; i < 10; i++) {
-            int indicatorWidth = SaturationMeter.indicatorWidth(saturation, i);
-            if (indicatorWidth <= 0) continue;
+            float points = Math.max(0.0f, Math.min(2.0f, saturation - i * 2.0f));
+            int fillHeight = Math.round(points * 3.5f);
+            if (fillHeight <= 0) continue;
             int left = right - i * 8 - 9;
-            int indicatorY = top + 9;
-            context.fill(left + 1, indicatorY, left + 1 + indicatorWidth, indicatorY + 1, 0xFFFFD84A);
+            int bottom = top + 8;
+            context.fill(left + 1, bottom - fillHeight, left + 8, bottom, 0x70FFD34D);
+            context.fill(left + 1, bottom - fillHeight, left + 8, bottom - fillHeight + 1, 0xBFFFD34D);
         }
     }
 

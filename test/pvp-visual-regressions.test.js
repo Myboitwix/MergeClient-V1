@@ -54,16 +54,16 @@ test('armor layout and keystrokes controls are configurable on every port', () =
   }
 });
 
-test('saturation is a verified one-pixel gold meter below native hunger icons', () => {
+test('AppleSkin-style saturation tint scales cleanly inside native hunger-icon bounds', () => {
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
     assert.match(mixin, /getSaturationLevel\(\)/);
     assert.match(mixin, /@Inject\(method = "(?:renderFood|extractFood)", at = @At\("TAIL"\), require = 1\)/);
     assert.match(mixin, /saturationInjectionReported/);
     assert.match(mixin, /Saturation HUD render injection executing/);
-    assert.match(mixin, /SaturationMeter\.indicatorWidth\(saturation, i\)/);
-    assert.match(mixin, /indicatorY = top \+ 9/);
-    assert.match(mixin, /indicatorY \+ 1, 0xFFFFD84A/);
+    assert.match(mixin, /fillHeight = Math\.round\(points \* 3\.5f\)/);
+    assert.match(mixin, /0x70FFD34D/);
+    assert.match(mixin, /bottom - fillHeight/);
     assert.doesNotMatch(mixin, /@Inject\(method = "(?:renderFood|extractFood)"[^\n]*require = 0/);
   }
 });
@@ -144,7 +144,7 @@ test('compact HUD inspector keeps its click targets aligned with the rendered co
   }
 });
 
-test('the af13 keystrokes layout retains aligned keys and readable live mouse CPS', () => {
+test('the framed keystrokes layout retains aligned keys and readable live mouse CPS', () => {
   for (const port of PORTS) {
     const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
     assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 26, 3, 20/);
@@ -154,11 +154,13 @@ test('the af13 keystrokes layout retains aligned keys and readable live mouse CP
     assert.match(hud, /drawSpaceKey\(draw/);
     assert.match(hud, /String cps = MergeClientPvP\.cps\(button\) \+ " CPS"/);
     assert.match(hud, /Gfx\.text\(draw, cps, x \+ 31, y \+ 8/);
-    assert.match(hud, /drawFlatKey\(draw, x, y, size, size, accent, press, opacity\)/);
-    assert.match(hud, /draw\.fill\(x, y, x \+ width, y \+ height, blend\(0xFF191919/);
-    assert.doesNotMatch(hud, /Gfx\.round\(draw, (?:x, y|3, 48|0, 0)/);
+    assert.match(hud, /Gfx\.round\(draw, 0, 0, width, 68, 6, 0xD916141B\)/);
+    assert.match(hud, /Gfx\.round\(draw, x, y, size, size, 4, border\)/);
+    assert.match(hud, /Gfx\.round\(draw, 3, 48, 66, 17, 4/);
+    assert.match(hud, /Gfx\.round\(draw, x, y, 64, 24, 4/);
+    assert.doesNotMatch(hud, /drawFlatKey/);
     assert.doesNotMatch(hud, /"keycap"\.equals/);
-    assert.match(hud, /text_color", 0xFFFFFFFF/);
+    assert.match(hud, /text_color", 0xFFE9E5EF/);
   }
 });
 
