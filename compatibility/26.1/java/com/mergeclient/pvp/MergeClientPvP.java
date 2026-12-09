@@ -27,7 +27,7 @@ import net.minecraft.resources.Identifier;
 
 public final class MergeClientPvP implements ClientModInitializer {
     public static final String MOD_ID = "mergeclient_pvp";
-    public static final String VERSION = "1.1.13";
+    public static final String VERSION = "1.1.14";
     public static final int DEFAULT_ACCENT = 0xFFB36BFF;
 
     /** Color palette shared by the menu, waypoints and the accent picker. */
@@ -55,8 +55,6 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static final ComboTracker COMBO_TRACKER = new ComboTracker();
     private static boolean rightShiftDown;
     private static boolean wasAlive = true;
-    private static boolean leftWasDown;
-    private static boolean rightWasDown;
 
     // ---- zoom state (advanced every rendered frame, not every tick) ----
     private static double zoomLog = 0.0;          // ln(current magnification)
@@ -86,18 +84,6 @@ public final class MergeClientPvP implements ClientModInitializer {
         System.out.println("[MergeClient PvP] " + VERSION + " loaded for Minecraft 26.1. Menu: Right Shift. Zoom: Z.");
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            boolean leftDown = client.options != null && client.options.keyAttack.isDown();
-            boolean rightDown = client.options != null && client.options.keyUse.isDown();
-            if (leftDown && !leftWasDown) {
-                recordClick(0);
-                if (client.player != null && COMBO_TRACKER.lastHitTick() != client.player.tickCount) {
-                    resetCombo();
-                }
-            }
-            if (rightDown && !rightWasDown) recordClick(1);
-            leftWasDown = leftDown;
-            rightWasDown = rightDown;
-
             if (client.screen instanceof TitleScreen && !(client.screen instanceof MergeTitleScreen)) {
                 client.setScreen(new MergeTitleScreen());
             }

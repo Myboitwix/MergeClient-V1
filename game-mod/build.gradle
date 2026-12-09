@@ -7,7 +7,7 @@ def minecraftVersion = providers.gradleProperty('minecraft_version').getOrElse('
 def yarnVersion = providers.gradleProperty('yarn_version').getOrElse('1.21.4+build.8')
 def fabricLoaderVersion = providers.gradleProperty('fabric_loader_version').getOrElse('0.19.5')
 def fabricApiVersion = providers.gradleProperty('fabric_api_version').getOrElse('0.119.2+1.21.4')
-def modVersion = providers.gradleProperty('mod_version').getOrElse('1.1.13')
+def modVersion = providers.gradleProperty('mod_version').getOrElse('1.1.14')
 
 version = modVersion
 group = 'com.mergeclient'

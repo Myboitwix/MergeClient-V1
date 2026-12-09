@@ -49,6 +49,12 @@ public final class PvPHud {
     private static final int TILE = 26, TILE_GAP = 2, COLUMNS = 4;
 
     static int hudScale() { return Math.max(1, Math.min(3, MergeClientPvP.number("hud.scale", 1))); }
+    static int keystrokesScalePercent() { return Math.max(25, Math.min(200, MergeClientPvP.number("hud.keystrokes.scale", 50))); }
+    private static float elementScale(String id) {
+        return HudScale.forElement(id, hudScale(), keystrokesScalePercent());
+    }
+    static int renderedWidth(Element e) { return HudScale.dimension(e.w(), elementScale(e.id())); }
+    static int renderedHeight(Element e) { return HudScale.dimension(e.h(), elementScale(e.id())); }
 
     public static void render(MinecraftClient mc, DrawContext draw) {
         if (disabledForSession || mc.player == null || mc.world == null || mc.options.hudHidden) return;
@@ -94,10 +100,11 @@ public final class PvPHud {
         if (MergeClientPvP.enabled("hud.keystrokes", true)) {
             boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
             int w = showMouse ? 148 : 72, h = 68;
-            int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - w * hudScale() - 4 : 4;
-            x = fitX(mc, MergeClientPvP.number("hud.pos.keys.x", x), w);
+            float scale = elementScale("keys");
+            int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - HudScale.dimension(w, scale) - 4 : 4;
+            x = fitX(mc, MergeClientPvP.number("hud.pos.keys.x", x), w, scale);
             int y = MergeClientPvP.number("hud.pos.keys.y", defaultStackY(out));
-            y = fitY(mc, y, h);
+            y = fitY(mc, y, h, scale);
             out.add(new Element("keys", x, y, w, h, null, null, null));
         }
         if (MergeClientPvP.enabled("hud.cps", true)) line(mc, out, "cps", "CPS  L " + MergeClientPvP.cps(0) + "  R " + MergeClientPvP.cps(1));
@@ -178,17 +185,24 @@ public final class PvPHud {
     }
 
     private static int defaultStackY(List<Element> elements) {
-        int scale = hudScale();
-        int total = elements.stream().mapToInt(element -> Math.max(22, element.h() + 8)).sum();
-        return (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + total * scale;
+        int total = elements.stream().mapToInt(element -> Math.max(22, renderedHeight(element) + 8)).sum();
+        return (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + total;
     }
 
     private static int fitX(MinecraftClient mc, int x, int w) {
-        return Math.max(0, Math.min(Math.max(0, mc.getWindow().getScaledWidth() - w * hudScale()), x));
+        return fitX(mc, x, w, hudScale());
+    }
+
+    private static int fitX(MinecraftClient mc, int x, int w, float scale) {
+        return Math.max(0, Math.min(Math.max(0, mc.getWindow().getScaledWidth() - HudScale.dimension(w, scale)), x));
     }
 
     private static int fitY(MinecraftClient mc, int y, int h) {
-        return Math.max(0, Math.min(Math.max(0, mc.getWindow().getScaledHeight() - h * hudScale()), y));
+        return fitY(mc, y, h, hudScale());
+    }
+
+    private static int fitY(MinecraftClient mc, int y, int h, float scale) {
+        return Math.max(0, Math.min(Math.max(0, mc.getWindow().getScaledHeight() - HudScale.dimension(h, scale)), y));
     }
 
     static void drawElement(MinecraftClient mc, DrawContext draw, Element e) {
@@ -196,7 +210,8 @@ public final class PvPHud {
         RenderCompat.push(m);
         try {
             RenderCompat.translate(m, (float) e.x(), (float) e.y(), 0f);
-            RenderCompat.scale(m, hudScale(), hudScale(), 1f);
+            float scale = elementScale(e.id());
+            RenderCompat.scale(m, scale, scale, 1f);
             if (e.line() != null) {
                 if (MergeClientPvP.enabled("hud.background", false)) draw.fill(0, 0, e.w(), e.h(), 0x80000000);
                 draw.drawText(mc.textRenderer, Text.literal(e.line()), 3, 2, WHITE, true);

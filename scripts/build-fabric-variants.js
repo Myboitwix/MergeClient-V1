@@ -22,7 +22,7 @@ if (!VERSIONS.length || VERSIONS.some(v => !ALL_VERSIONS.includes(v))) {
 const FULL_BUILD = VERSIONS.length === ALL_VERSIONS.length;
 
 async function getJson(url) {
-  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.1.13 (multi-version build)' } });
+  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.1.14 (multi-version build)' } });
   if (!response.ok) throw new Error(`Metadata request failed (${response.status}): ${url}`);
   return response.json();
 }
@@ -56,7 +56,7 @@ function runGradle(metadata, compatibilityJavaDir) {
     `-Pyarn_version=${metadata.yarnVersion}`,
     `-Pfabric_loader_version=${metadata.loaderVersion}`,
     `-Pfabric_api_version=${metadata.fabricApiVersion}`,
-    '-Pmod_version=1.1.13',
+    '-Pmod_version=1.1.14',
     ...(compatibilityJavaDir ? [`-Pcompat_java_dir=${compatibilityJavaDir}`] : []),
     'clean',
     'build'
@@ -151,12 +151,25 @@ function patch2111Sources(version) {
         'MergeClientPvP.java',
         4));
 
+    edit(path.join('mixin', 'MouseMixin.java'), source => {
+      const file = 'mixin/MouseMixin.java';
+      source = copy(source, 'import net.minecraft.client.Mouse;',
+        'import net.minecraft.client.Mouse;\nimport net.minecraft.client.input.MouseInput;', file);
+      source = copy(source,
+        'private void mergeclient$trackMouseClicks(long window, int button, int action, int modifiers, CallbackInfo ci) {',
+        'private void mergeclient$trackMouseClicks(long window, MouseInput input, int action, CallbackInfo ci) {', file);
+      source = copy(source, 'if (button == GLFW.GLFW_MOUSE_BUTTON_1)',
+        'if (input.button() == GLFW.GLFW_MOUSE_BUTTON_1)', file);
+      return copy(source, 'else if (button == GLFW.GLFW_MOUSE_BUTTON_2)',
+        'else if (input.button() == GLFW.GLFW_MOUSE_BUTTON_2)', file);
+    });
+
     edit('HudEditorScreen.java', source => {
       const file = 'HudEditorScreen.java';
       source = copy(source, 'import net.minecraft.client.gui.DrawContext;', 'import net.minecraft.client.gui.DrawContext;\nimport net.minecraft.client.gui.Click;', file);
       source = copy(source,
-        'c.drawBorder(e.x() - 1, e.y() - 1, e.w() * s + 2, e.h() * s + 2, hot ? MergeClientPvP.accent() : 0x60FFFFFF);',
-        'RenderCompat.drawBorder(c, e.x() - 1, e.y() - 1, e.w() * s + 2, e.h() * s + 2, hot ? MergeClientPvP.accent() : 0x60FFFFFF);',
+        'c.drawBorder(e.x() - 1, e.y() - 1, PvPHud.renderedWidth(e) + 2, PvPHud.renderedHeight(e) + 2,',
+        'RenderCompat.drawBorder(c, e.x() - 1, e.y() - 1, PvPHud.renderedWidth(e) + 2, PvPHud.renderedHeight(e) + 2,',
         file);
       source = copy(source, 'public boolean mouseClicked(double mx, double my, int button) {',
         'public boolean mouseClicked(Click click, boolean doubled) {\n        double mx = click.x(), my = click.y();\n        int button = click.button();', file);
@@ -298,7 +311,7 @@ function verifyBuiltJar(jarPath, metadata) {
     if (!fs.existsSync(descriptorPath)) throw new Error('Built JAR is missing fabric.mod.json');
     const descriptor = JSON.parse(fs.readFileSync(descriptorPath, 'utf8'));
     if (descriptor.id !== 'mergeclient_pvp') throw new Error(`Unexpected mod id in JAR: ${descriptor.id}`);
-    if (descriptor.version !== '1.1.13') throw new Error(`Unexpected mod version in JAR: ${descriptor.version}`);
+    if (descriptor.version !== '1.1.14') throw new Error(`Unexpected mod version in JAR: ${descriptor.version}`);
     if (descriptor.depends?.minecraft !== metadata.minecraftVersion) {
       throw new Error(`JAR Minecraft dependency is ${descriptor.depends?.minecraft}; expected ${metadata.minecraftVersion}`);
     }
@@ -384,7 +397,7 @@ async function main() {
         compatibilitySources = patch216Sources(version);
       }
       runGradle(metadata, compatibilitySources?.javaDir);
-      const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.1.13.jar`);
+      const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.1.14.jar`);
       if (!fs.existsSync(builtJar) || fs.statSync(builtJar).size < 1024) {
         throw new Error(`Expected build output is missing or unexpectedly small: ${builtJar}`);
       }

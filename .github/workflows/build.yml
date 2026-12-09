@@ -96,6 +96,11 @@ jobs:
               if (-not (Test-Path $file)) { throw "Required PvP variant is missing: $file" }
               if ((Get-Item $file).Length -le 0) { throw "Required PvP variant is empty: $file" }
             }
+            $sourceHash = (Get-FileHash $sourceJar -Algorithm SHA256).Hash
+            $packagedHash = (Get-FileHash $packagedJar -Algorithm SHA256).Hash
+            if ($sourceHash -ne $packagedHash) {
+              throw "Packaged PvP variant does not match the freshly built JAR: $version"
+            }
           }
       - uses: actions/upload-artifact@v4
         with:

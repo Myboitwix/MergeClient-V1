@@ -54,13 +54,17 @@ test('armor layout and keystrokes controls are configurable on every port', () =
   }
 });
 
-test('saturation is a one-pixel gold meter inside native hunger-icon bounds', () => {
+test('saturation is a verified one-pixel gold meter below native hunger icons', () => {
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
     assert.match(mixin, /getSaturationLevel\(\)/);
-    assert.match(mixin, /indicatorWidth = Math\.round\(points \* 3\.5f\)/);
-    assert.match(mixin, /bottom - 1, left \+ 1 \+ indicatorWidth, bottom, 0xD9FFD34D/);
-    assert.doesNotMatch(mixin, /bottom - fillHeight/);
+    assert.match(mixin, /@Inject\(method = "(?:renderFood|extractFood)", at = @At\("TAIL"\), require = 1\)/);
+    assert.match(mixin, /saturationInjectionReported/);
+    assert.match(mixin, /Saturation HUD render injection executing/);
+    assert.match(mixin, /SaturationMeter\.indicatorWidth\(saturation, i\)/);
+    assert.match(mixin, /indicatorY = top \+ 9/);
+    assert.match(mixin, /indicatorY \+ 1, 0xFFFFD84A/);
+    assert.doesNotMatch(mixin, /@Inject\(method = "(?:renderFood|extractFood)"[^\n]*require = 0/);
   }
 });
 
@@ -106,12 +110,14 @@ test('PvP menus use compact proportions and let selected waypoints edit names an
   }
 });
 
-test('HUD studio exposes live element toggles, scale controls, selection, and explicit save/reset actions', () => {
+test('HUD studio exposes live element toggles, per-keystrokes scale, selection, and explicit save/reset actions', () => {
   for (const port of PORTS) {
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
     assert.match(editor, /HUD_OPTIONS/);
     assert.match(editor, /hud\.target_info/);
     assert.match(editor, /hud\.scale/);
+    assert.match(editor, /hud\.keystrokes\.scale/);
+    assert.match(editor, /KEY SIZE/);
     assert.match(editor, /saveButton/);
     assert.match(editor, /resetPositions/);
     assert.match(editor, /selected = e\.id\(\)/);

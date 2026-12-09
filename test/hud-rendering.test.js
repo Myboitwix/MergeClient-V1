@@ -1,0 +1,92 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const PORTS = [
+  { source: 'game-mod/src/main/java/com/mergeclient/pvp', common: 'game-mod/src/main/java/com/mergeclient/pvp' },
+  ...['26.1', '26.2', '26.3'].map(version => ({
+    source: `compatibility/${version}/java/com/mergeclient/pvp`,
+    common: 'compatibility/26-common/java/com/mergeclient/pvp'
+  }))
+];
+
+function runJavaHarness(helper, harness) {
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'mergeclient-hud-test-'));
+  try {
+    execFileSync('javac', ['-d', output, path.join(__dirname, 'fixtures', harness), helper]);
+    execFileSync('java', ['-cp', output, `com.mergeclient.pvp.${harness.replace(/\.java$/, '')}`]);
+  } finally {
+    fs.rmSync(output, { recursive: true, force: true });
+  }
+}
+
+test('saturation calculation covers partial, empty, maximum and invalid hunger slots', () => {
+  for (const common of new Set(PORTS.map(port => port.common))) {
+    runJavaHarness(
+      path.join(ROOT, common, 'SaturationMeter.java'),
+      'SaturationMeterHarness.java'
+    );
+  }
+});
+
+test('Keystrokes scale is configurable, independent, and halves rendered dimensions by default', () => {
+  for (const common of new Set(PORTS.map(port => port.common))) {
+    runJavaHarness(
+      path.join(ROOT, common, 'HudScale.java'),
+      'HudScaleHarness.java'
+    );
+  }
+  for (const port of PORTS) {
+    const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
+    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
+    const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
+    assert.match(hud, /number\("hud\.keystrokes\.scale", 50\)/);
+    assert.match(hud, /HudScale\.forElement\(id, hudScale\(\), keystrokesScalePercent\(\)\)/);
+    assert.match(hud, /RenderCompat\.scale\(m, scale, scale, 1f\)/);
+    assert.match(menu, /slider\("Keystrokes scale", "hud\.keystrokes\.scale", 25, 200, 50, 1, "%"\)/);
+    assert.match(editor, /renderedWidth\(e\)/);
+    assert.match(editor, /renderedHeight\(e\)/);
+  }
+});
+
+test('all supported ports register required saturation and mouse-click render hooks', () => {
+  for (const port of PORTS) {
+    const mixinDir = path.join(ROOT, port.source, 'mixin');
+    const hud = fs.readFileSync(path.join(mixinDir, 'InGameHudMixin.java'), 'utf8');
+    const mouse = fs.readFileSync(path.join(mixinDir, 'MouseMixin.java'), 'utf8');
+    assert.match(hud, /require = 1/);
+    assert.match(hud, /at = @At\("TAIL"\)/);
+    assert.match(hud, /Saturation HUD render injection executing/);
+    assert.match(mouse, /mergeclient\$trackMouseClicks/);
+    assert.match(mouse, /action != (?:GLFW\.GLFW_PRESS|BUTTON_PRESS)/);
+    assert.match(mouse, /recordClick\(0\)/);
+    assert.match(mouse, /recordClick\(1\)/);
+  }
+  const baseMouse = fs.readFileSync(path.join(ROOT, PORTS[0].source, 'mixin/MouseMixin.java'), 'utf8');
+  assert.match(baseMouse, /onMouseButton/);
+  assert.match(baseMouse, /int button, int action, int modifiers/);
+  const currentPatch = fs.readFileSync(path.join(ROOT, 'scripts/build-fabric-variants.js'), 'utf8');
+  assert.match(currentPatch, /MouseInput input/);
+  assert.match(currentPatch, /input\.button\(\)/);
+});
+
+test('each menu icon uses a DPI-matched, aspect-preserving atlas', () => {
+  const resources = path.join(ROOT, 'game-mod/src/main/resources/assets/mergeclient_pvp');
+  for (let scale = 1; scale <= 6; scale++) {
+    const png = fs.readFileSync(path.join(resources, `textures/font/icons_${scale}.png`));
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    assert.equal(width, 400 * scale, `icons_${scale}.png width`);
+    assert.equal(height, 20 * scale, `icons_${scale}.png height`);
+    assert.equal(width / height, 20, `icons_${scale}.png atlas aspect ratio`);
+    const font = JSON.parse(fs.readFileSync(path.join(resources, `font/icons_${scale}.json`), 'utf8'));
+    assert.equal(font.providers[0].file, `mergeclient_pvp:font/icons_${scale}.png`);
+    assert.equal(font.providers[0].height, 20, `icons_${scale} retains a 20px logical glyph`);
+  }
+});
