@@ -48,7 +48,7 @@ public final class MergeMenuScreen extends Screen {
                     color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
                     color("Key label color", "hud.keystrokes.text_color", 0xFFFFFFFF),
                     slider("Keystrokes scale", "hud.keystrokes.scale", 25, 200, 50, 1, "%"),
-                    slider("Background opacity", "hud.keystrokes.opacity", 15, 100, 92, 1, "%"),
+                    slider("Key fill opacity", "hud.keystrokes.opacity", 0, 100, 0, 1, "%"),
                     select("Key style", "hud.keystrokes.style", "flat", "keycap"))),
             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
                     select("Layout", "hud.armor.layout", "horizontal", "vertical"))),
@@ -85,7 +85,8 @@ public final class MergeMenuScreen extends Screen {
             color("Accent color", "ui.accent", MergeClientPvP.DEFAULT_ACCENT),
             toggle("Anchor HUD to the right", "hud.right", false),
             toggle("Dark background behind HUD text", "hud.background", false),
-            slider("HUD scale", "hud.scale", 1, 3, 1, 1, "x"));
+            slider("HUD scale", "hud.scale", 1, 3, 1, 1, "x"),
+            slider("Right Shift menu scale", "ui.menu_scale", 50, 100, 50, 5, "%"));
 
     private static final int[] UI_PALETTE = {
             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
@@ -291,6 +292,21 @@ public final class MergeMenuScreen extends Screen {
     private int searchX() { return px + pw - (compactHeader() ? 12 : 36) - searchWidth(); }
     private int headerHeight() { return compactHeader() ? 54 : 34; }
 
+    /** Global scale for the complete Right Shift interface; defaults to 50%. */
+    private float menuScale() {
+        return Math.max(50, Math.min(100, MergeClientPvP.number("ui.menu_scale", 50))) / 100.0f;
+    }
+
+    private double toUiX(double x) {
+        float scale = menuScale();
+        return width * 0.5 + (x - width * 0.5) / scale;
+    }
+
+    private double toUiY(double y) {
+        float scale = menuScale();
+        return height * 0.5 + (y - height * 0.5) / scale;
+    }
+
     private void setTab(Tab t) {
         tab = t; openMod = null; scroll = 0; scrollAnim = 0; selectedWp = -1;
         rebuild();
@@ -395,6 +411,8 @@ public final class MergeMenuScreen extends Screen {
     }
 
     private void extractMenuRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
+        mx = (int) Math.round(toUiX(mx));
+        my = (int) Math.round(toUiY(my));
         long now = System.nanoTime();
         dt = Math.min(0.05f, (now - lastNanos) / 1.0e9f);
         lastNanos = now;
@@ -415,6 +433,10 @@ public final class MergeMenuScreen extends Screen {
         try {
             RenderCompat.push(m);
             pushed = true;
+            float uiScale = menuScale();
+            RenderCompat.translate(m, width * 0.5f, height * 0.5f, 0f);
+            RenderCompat.scale(m, uiScale, uiScale, 1f);
+            RenderCompat.translate(m, -width * 0.5f, -height * 0.5f, 0f);
             RenderCompat.translate(m, 0f, (1f - e) * 16f, 0f);
 
             // panel
@@ -910,9 +932,9 @@ public final class MergeMenuScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (closing) return true;
-        double mx = event.x(), my = event.y();
+        double mx = toUiX(event.x()), my = toUiY(event.y());
         int button = event.button();
-        if (super.mouseClicked(event, doubleClick)) return true;
+        if (super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()), doubleClick)) return true;
         setFocused(null);
         if (button == 0) {
             for (int i = hits.size() - 1; i >= 0; i--) {
@@ -929,19 +951,23 @@ public final class MergeMenuScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        double mx = event.x(), my = event.y();
+        double mx = toUiX(event.x()), my = toUiY(event.y());
+        dx /= menuScale();
+        dy /= menuScale();
         if (activeDrag != null && activeDrag.drag() != null) { activeDrag.drag().accept(mx, my); return true; }
-        return super.mouseDragged(event, dx, dy);
+        return super.mouseDragged(new MouseButtonEvent(mx, my, event.buttonInfo()), dx, dy);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         if (activeDrag != null) { activeDrag = null; MergeClientPvP.saveConfig(); return true; }
-        return super.mouseReleased(event);
+        return super.mouseReleased(new MouseButtonEvent(toUiX(event.x()), toUiY(event.y()), event.buttonInfo()));
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+        mx = toUiX(mx);
+        my = toUiY(my);
         scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.round(vertical * 22)));
         return true;
     }

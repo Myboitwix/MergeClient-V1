@@ -246,16 +246,13 @@ public final class PvPHud {
         keyAnimationNanos = now;
         boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
         int width = showMouse ? 148 : 72;
-        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
-        Gfx.round(draw, 0, 0, width, 68, 6, 0xD916141B);
-        Gfx.round(draw, 1, 1, width - 2, 66, 5, 0xA62A2632);
+        int opacity = Math.max(0, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 0)));
         drawKey(mc, draw, "forward", options.keyUp, 26, 3, 20, accent, delta, opacity);
         drawKey(mc, draw, "left", options.keyLeft, 3, 25, 20, accent, delta, opacity);
         drawKey(mc, draw, "back", options.keyDown, 26, 25, 20, accent, delta, opacity);
         drawKey(mc, draw, "right", options.keyRight, 49, 25, 20, accent, delta, opacity);
         drawSpaceKey(draw, options.keyJump, accent, delta, opacity);
         if (showMouse) {
-            draw.fill(74, 7, 75, 61, 0xFF403A49);
             boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
             drawMouseButton(draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, opacity, showCps);
             drawMouseButton(draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, opacity, showCps);
@@ -302,7 +299,7 @@ public final class PvPHud {
     }
 
     private static int withOpacity(int color, int opacity) {
-        return (Math.max(15, Math.min(100, opacity)) * (color >>> 24) / 100 << 24) | (color & 0xFFFFFF);
+        return (Math.max(0, Math.min(100, opacity)) * (color >>> 24) / 100 << 24) | (color & 0xFFFFFF);
     }
 
     private static float keyProgress(String id, boolean pressed, float delta) {

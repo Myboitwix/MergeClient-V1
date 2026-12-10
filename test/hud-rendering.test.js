@@ -90,3 +90,50 @@ test('each menu icon uses a DPI-matched, aspect-preserving atlas', () => {
     assert.equal(font.providers[0].height, 20, `icons_${scale} retains a 20px logical glyph`);
   }
 });
+
+
+
+test('Keystrokes has no outer panel and supports true zero-percent fill opacity in every port', () => {
+  for (const port of PORTS) {
+    const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
+    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
+    assert.ok(hud.includes('number("hud.keystrokes.opacity", 0)'));
+    assert.ok(hud.includes('Math.max(0, Math.min(100, opacity))'));
+    assert.ok(!hud.includes('Gfx.round(draw, 0, 0, width, 68'));
+    assert.ok(!hud.includes('Gfx.round(draw, 1, 1, width - 2, 66'));
+    assert.ok(menu.includes('"hud.keystrokes.opacity", 0, 100, 0'));
+  }
+});
+
+test('Right Shift menu applies centered global scaling with a 50-percent default in every port', () => {
+  for (const port of PORTS) {
+    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
+    assert.ok(menu.includes('number("ui.menu_scale", 50)'));
+    assert.ok(menu.includes('RenderCompat.scale(m, uiScale, uiScale, 1f)'));
+    assert.ok(menu.includes('toUiX(event.x())') || menu.includes('mx = toUiX(mx)'));
+    assert.ok(menu.includes('toUiY(event.y())') || menu.includes('my = toUiY(my)'));
+    if (port.source.startsWith('compatibility/')) {
+      assert.ok(menu.includes('super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()), doubleClick)'));
+      assert.ok(menu.includes('super.mouseDragged(new MouseButtonEvent(mx, my, event.buttonInfo()), dx, dy)'));
+      assert.ok(menu.includes('super.mouseReleased(new MouseButtonEvent(toUiX(event.x()), toUiY(event.y()), event.buttonInfo()))'));
+    } else {
+      assert.match(menu, /mouseReleased\(double mx, double my, int button\) \{\s*mx = toUiX\(mx\);\s*my = toUiY\(my\);/);
+    }
+  }
+});
+
+test('1.21.9+ Click-based menu routes forward inverse-scaled coordinates to vanilla widgets', () => {
+  const build = fs.readFileSync(path.join(ROOT, 'scripts/build-fabric-variants.js'), 'utf8');
+  assert.ok(build.includes('super.mouseClicked(new Click(mx, my, click.buttonInfo()), doubled)'));
+  assert.ok(build.includes('super.mouseDragged(new Click(mx, my, click.buttonInfo()), dx, dy)'));
+  assert.ok(build.includes('super.mouseReleased(new Click(mx, my, click.buttonInfo()))'));
+});
+
+test('saturation overlay draws a gold hunger-icon outline instead of a translucent fill', () => {
+  for (const port of PORTS) {
+    const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
+    assert.ok(mixin.includes('AppleSkin-style saturation cue'));
+    assert.ok(mixin.includes('iconRight - 1, iconBottom - 2'));
+    assert.ok(!mixin.includes('bottom - fillHeight'));
+  }
+});

@@ -58,12 +58,16 @@ test('AppleSkin-style saturation tint scales cleanly inside native hunger-icon b
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
     assert.match(mixin, /getSaturationLevel\(\)/);
+    assert.match(mixin, port.source.startsWith('compatibility/')
+      ? /player\.getFoodData\(\)\.getSaturationLevel\(\)/
+      : /player\.getHungerManager\(\)\.getSaturationLevel\(\)/);
     assert.match(mixin, /@Inject\(method = "(?:renderFood|extractFood)", at = @At\("TAIL"\), require = 1\)/);
     assert.match(mixin, /saturationInjectionReported/);
     assert.match(mixin, /Saturation HUD render injection executing/);
-    assert.match(mixin, /fillHeight = Math\.round\(points \* 3\.5f\)/);
-    assert.match(mixin, /0x70FFD34D/);
-    assert.match(mixin, /bottom - fillHeight/);
+    assert.match(mixin, /AppleSkin-style saturation cue/);
+    assert.match(mixin, /iconRight - 1, iconBottom - 2/);
+    assert.match(mixin, /0x00FFD34D/);
+    assert.doesNotMatch(mixin, /bottom - fillHeight/);
     assert.doesNotMatch(mixin, /@Inject\(method = "(?:renderFood|extractFood)"[^\n]*require = 0/);
   }
 });
@@ -144,7 +148,7 @@ test('compact HUD inspector keeps its click targets aligned with the rendered co
   }
 });
 
-test('the framed keystrokes layout retains aligned keys and readable live mouse CPS', () => {
+test('the transparent keystrokes layout retains aligned keys and readable live mouse CPS', () => {
   for (const port of PORTS) {
     const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
     assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 26, 3, 20/);
@@ -154,7 +158,6 @@ test('the framed keystrokes layout retains aligned keys and readable live mouse 
     assert.match(hud, /drawSpaceKey\(draw/);
     assert.match(hud, /String cps = MergeClientPvP\.cps\(button\) \+ " CPS"/);
     assert.match(hud, /Gfx\.text\(draw, cps, x \+ 31, y \+ 8/);
-    assert.match(hud, /Gfx\.round\(draw, 0, 0, width, 68, 6, 0xD916141B\)/);
     assert.match(hud, /Gfx\.round\(draw, x, y, size, size, 4, border\)/);
     assert.match(hud, /Gfx\.round\(draw, 3, 48, 66, 17, 4/);
     assert.match(hud, /Gfx\.round\(draw, x, y, 64, 24, 4/);
