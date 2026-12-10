@@ -17,7 +17,7 @@ Game directory (isolated test directory):
 Minecraft patch:
 Bundled JAR SHA-256:
 Installed JAR SHA-256:
-Java runtime (expect Java 21):
+Java runtime (expect Java 21 for 1.21.x, Java 25 for 26.x):
 Fabric Loader version:
 Matching Fabric API version:
 World type/seed:
@@ -28,13 +28,14 @@ Regression/crash notes:
 ## A. Installer and exact-artifact discovery
 
 - [ ] Build the NSIS installer using the PowerShell commands in `README.md`; confirm the build succeeds without rebuilding any PvP JAR.
+- [ ] On signed releases, verify both `MergeClient-Setup-<version>.exe` and `MergeClient.exe` have a valid Authenticode signature from the expected publisher. Unsigned builds may be flagged by browser reputation checks or SmartScreen.
 - [ ] Install to the default location or record the custom location. Confirm `MergeClient.exe` and `resources\pvp-mod\variants\` exist.
-- [ ] Confirm exactly eleven `fabric-1.21.1.jar` through `fabric-1.21.11.jar` files are bundled.
+- [ ] Confirm exactly fourteen JARs are bundled: `fabric-1.21.1.jar` through `fabric-1.21.11.jar` and `fabric-26.1.jar` through `fabric-26.3.jar`.
 - [ ] In Settings, choose a new disposable game directory (do not use a valuable existing profile/world).
 - [ ] For each version below, select it in Versions and confirm PvP status reports a matching build.
 - [ ] In the PvP page, install the PvP mod. Compare SHA-256 of the installed `mods\mergeclient-pvp-<version>.jar` with the matching bundled JAR. The hashes must match.
 - [ ] Switch to another 1.21.x patch and repeat. Confirm the prior managed MergeClient JAR is moved to `mods\.mergeclient-disabled\`, the newly selected version alone remains active, and unrelated mods are untouched.
-- [ ] Select an unsupported version (for example 26.1). Confirm the launcher does not claim that a MergeClient PvP build is available and does not activate a stale 1.21.x JAR.
+- [ ] Select an unported version such as 1.8.9. Confirm the launcher does not claim a matching PvP build and does not substitute any 1.21.x or 26.x JAR.
 
 For PowerShell hash comparison, set both paths for the selected patch:
 
@@ -54,7 +55,7 @@ Expected: the command prints `PASS` and the same SHA-256 for both files. Update 
 
 ## B. Per-version launch and feature matrix
 
-For each exact patch, use the matching Java 21 Fabric profile and API, create/open a disposable single-player world, and complete every feature check in section C. Record `PASS`, `FAIL`, or `NOT RUN`; do not infer a pass from another patch.
+For each exact 1.21.x patch, use the matching Java 21 Fabric profile and API; for each 26.x patch, use Java 25 and that version's matching Fabric profile and API. Create/open a disposable single-player world and complete every feature check in section C. Record `PASS`, `FAIL`, or `NOT RUN`; do not infer a pass from another patch.
 
 | Minecraft | Correct JAR discovered | Clean game startup | Features in C | Logs/screenshots saved | Result |
 |---|---|---|---|---|---|
@@ -69,20 +70,28 @@ For each exact patch, use the matching Java 21 Fabric profile and API, create/op
 | 1.21.9 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 | 1.21.10 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 | 1.21.11 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+| 26.1 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+| 26.2 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+| 26.3 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 
 ## C. Feature checks (complete for every row in B)
 
 - [ ] **Startup/mixins:** reach the title screen and enter a world; check `latest.log` for missing mixin targets, failed injections, missing classes/resources, shader compile errors, or repeated rendering exceptions. Save the log.
-- [ ] **Custom GUI:** press Right Shift; confirm the MergeClient menu opens, renders correctly, responds to mouse/keyboard input, and closes. Reopen it and verify state remains coherent.
-- [ ] **PvP HUD:** check keystrokes, CPS, FPS, ping, coordinates, direction, armor durability, potion effects, combo/target readouts, and crosshair. Verify values update; toggle widgets and test available anchor/scale controls.
-- [ ] **HUD/editor persistence:** change a HUD setting, leave and re-enter the world, then restart Minecraft; record whether the setting persists as intended.
-- [ ] **Waypoints:** create a named waypoint at the current location, move away, and check its distance/directional indicator. Re-enter the world and confirm save/load, edit, and removal behavior.
+- [ ] **Custom GUI:** press Right Shift; confirm the MergeClient menu opens, renders correctly, responds to mouse/keyboard input, and closes. Visit Mods, Customize HUD, Waypoints, Settings, HUD Editor, and every submenu/popup; check consistent spacing, compact controls, hover/selected states, search, scroll behavior, and no clipped or overlapping content. Repeat at a smaller GUI resolution.
+- [ ] **PvP HUD:** check the framed W/A/S/D + SPACE keystrokes card, dedicated LMB/RMB buttons, optional click CPS, FPS, ping, coordinates, direction, actual equipped armor icons and per-piece durability, potion effects, AppleSkin-style saturation tint, clock, combo/target readouts, and crosshair. Verify values update; toggle widgets and test anchor/scale controls.
+- [ ] **Armor HUD layouts:** switch between horizontal and vertical layouts, equip/remove pieces and verify only equipped armor icons appear, no empty labels/placeholders render, durability indicators update, and the HUD hides with no armor outside editor preview.
+- [ ] **Keystrokes HUD:** verify the compact framed card, W above A/S/D, SPACE below, a separate aligned LMB/RMB column, readable CPS labels, subtle black-and-purple styling, smooth press/release feedback, and CPS visibility setting.
+- [ ] **Combo regression:** verify one registered hit increments once, a missed attack resets the count, switching targets resets to one, and timeout clears the count.
+- [ ] **Saturation:** compare the translucent gold AppleSkin-style fill at several saturation levels; confirm each fill stays clipped inside its vanilla hunger icon, remains readable over the food texture, and changes promptly as saturation is consumed.
+- [ ] **HUD/editor persistence:** drag every HUD element, including both new layouts, verify outlines and screen bounds, test overlap avoidance and Reset Positions, then restart Minecraft and confirm positions and selected layouts persist/reset correctly.
+- [ ] **Waypoints:** create a named waypoint at the current location, move away, and check its distance/directional indicator. Check compact rows, aligned text, color selector and button sizing, and no clipping at smaller resolutions. Re-enter the world and confirm save/load, edit, color change, selection, and removal behavior.
 - [ ] **Freelook:** activate and move the camera while confirming the player movement/body direction remains unchanged; release/reset and confirm camera orientation returns without a stuck state.
 - [ ] **Zoom:** activate/release repeatedly while moving and using the mouse; confirm magnification and return behavior are smooth and do not leave sensitivity/FOV altered.
 - [ ] **Fullbright:** toggle in a dark area and confirm visibility changes; toggle off and verify original lighting returns without persistent gamma/render-state changes.
 - [ ] **Motion blur:** test stationary view, slow pan, and fast pan; toggle off/on and check for shader errors, stale frames, resource leaks, visual corruption, and FPS impact. The 1.21.6–1.21.11 path uses a different GPU post-effect pipeline and must be checked independently.
 - [ ] **Keybinds:** verify each existing default keybind, change at least one keybind, test it in-game, restart, and verify there are no duplicate/conflicting bindings or stuck-key states.
 - [ ] **Player rendering:** inspect first- and third-person view, player skin/model, hand/item use, armor, and other visible players where available. Check for missing textures, incorrect arm/hand transforms, rendering glitches, and crashes.
+- [ ] **MergeClient nametag badge:** not implemented; do not mark as passed unless a trusted supported-server presence mechanism is added and two MergeClient clients are tested together. A client-only or self-asserted identity is not verification.
 - [ ] **World/menu transitions:** return to title screen and re-enter the world; repeat GUI/HUD opening and visual toggles. Exit normally and verify the client closes without a crash report.
 
 ## D. Actual results (maintained separately from static checks)

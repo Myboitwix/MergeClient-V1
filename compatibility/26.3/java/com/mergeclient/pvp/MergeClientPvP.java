@@ -26,12 +26,13 @@ import net.minecraft.resources.Identifier;
 
 public final class MergeClientPvP implements ClientModInitializer {
     public static final String MOD_ID = "mergeclient_pvp";
-    public static final String VERSION = "0.7.0";
+    public static final String VERSION = "1.1.14";
+    public static final int DEFAULT_ACCENT = 0xFFB36BFF;
 
     /** Color palette shared by the menu, waypoints and the accent picker. */
     public static final int[] PALETTE = {
-            0xFF3D9BFF, 0xFF2DD4E6, 0xFF3DDC84, 0xFFFFD45C,
-            0xFFFF9F43, 0xFFFF5F6D, 0xFFFF6BC1, 0xFFB77BFF
+            0xFFFFD84A, 0xFFFFB52E, 0xFFFFE08A, 0xFFFF9F43,
+            0xFFFF6B3D, 0xFFFF5F6D, 0xFFFFC857, 0xFFF2F3F5
     };
 
     public static KeyMapping openMenu;
@@ -50,10 +51,9 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static Path configFile;
     private static int combo;
     private static int lastHitAge = -1000;
+    private static final ComboTracker COMBO_TRACKER = new ComboTracker();
     private static boolean rightShiftDown;
     private static boolean wasAlive = true;
-    private static boolean leftWasDown;
-    private static boolean rightWasDown;
 
     // ---- zoom state (advanced every rendered frame, not every tick) ----
     private static double zoomLog = 0.0;          // ln(current magnification)
@@ -83,13 +83,6 @@ public final class MergeClientPvP implements ClientModInitializer {
         System.out.println("[MergeClient PvP] " + VERSION + " loaded for Minecraft 26.3. Menu: Right Shift. Zoom: Z.");
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            boolean leftDown = client.options != null && client.options.keyAttack.isDown();
-            boolean rightDown = client.options != null && client.options.keyUse.isDown();
-            if (leftDown && !leftWasDown) recordClick(0);
-            if (rightDown && !rightWasDown) recordClick(1);
-            leftWasDown = leftDown;
-            rightWasDown = rightDown;
-
             if (client.gui.screen() instanceof TitleScreen && !(client.gui.screen() instanceof MergeTitleScreen)) {
                 client.gui.setScreen(new MergeTitleScreen());
             }
@@ -99,7 +92,7 @@ public final class MergeClientPvP implements ClientModInitializer {
                 client.gui.setScreen(new MergeMenuScreen());
             } else if (toggle && client.gui.screen() instanceof MergeMenuScreen menu) {
                 // Right Shift is also a typing key; never close the menu while the user is typing in a field.
-                if (!menu.isTyping()) client.gui.setScreen(null);
+                if (!menu.isTyping()) menu.onClose();
             } else if (toggle && client.gui.screen() instanceof HudEditorScreen) {
                 client.gui.setScreen(null);
             }
@@ -113,7 +106,15 @@ public final class MergeClientPvP implements ClientModInitializer {
 
             pruneClicks(LEFT_CLICKS);
             pruneClicks(RIGHT_CLICKS);
-            if (client.player != null && client.player.tickCount - lastHitAge > 40) combo = 0;
+            if (client.player != null) {
+                COMBO_TRACKER.expire(client.player.tickCount);
+                combo = COMBO_TRACKER.count();
+                if (client.options.keyAttack.isDown()
+                        && !(client.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                        && hit.getEntity() instanceof Player)) {
+                    resetCombo();
+                }
+            }
 
             // Persist a scroll-adjusted zoom level once the zoom key is released (no disk writes while scrolling).
             boolean held = zoomHeld();
@@ -131,8 +132,11 @@ public final class MergeClientPvP implements ClientModInitializer {
             }
         });
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
-            if (player instanceof Player) {
-                if (player.tickCount - lastHitAge <= 40) combo++; else combo = 1;
+            Minecraft client = Minecraft.getInstance();
+            if (player == client.player && world == client.level
+                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof Player
+                    && COMBO_TRACKER.register(target, player.tickCount)) {
+                combo = COMBO_TRACKER.count();
                 lastHitAge = player.tickCount;
             }
             return InteractionResult.PASS;
@@ -161,7 +165,7 @@ public final class MergeClientPvP implements ClientModInitializer {
     /** Updates a value without touching the disk (used while dragging sliders). Call saveConfig() afterwards. */
     public static void setNumberQuiet(String key, int value) { OPTIONS.setProperty(key, Integer.toString(value)); }
     public static void toggleQuiet(String key, boolean value) { OPTIONS.setProperty(key, Boolean.toString(value)); }
-    public static int accent() { return 0xFF000000 | number("ui.accent", PALETTE[0]); }
+    public static int accent() { return 0xFF000000 | number("ui.accent", DEFAULT_ACCENT); }
     public static void openPvpMenu() { Minecraft.getInstance().gui.setScreen(new MergeMenuScreen()); }
 
     // ------------------------------------------------------------------ clicks / combo
@@ -173,6 +177,11 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static void pruneClicks(Deque<Long> q) { long cutoff = System.currentTimeMillis() - 1000; while (!q.isEmpty() && q.peekFirst() < cutoff) q.removeFirst(); }
     public static int combo() { return combo; }
     public static int lastHitAge() { return lastHitAge; }
+    private static void resetCombo() {
+        COMBO_TRACKER.reset();
+        combo = 0;
+        lastHitAge = -1000;
+    }
 
     // ------------------------------------------------------------------ zoom
     private static boolean zoomHeld() {
@@ -268,6 +277,14 @@ public final class MergeClientPvP implements ClientModInitializer {
         if (client.level == null) return;
         int color = 0xFF000000 | number("waypoint.defaultColor", PALETTE[0]);
         WAYPOINTS.add(new Waypoint(name, x, y, z, client.level.dimension().identifier().toString(), color, true, false));
+        saveConfig();
+    }
+
+    public static void updateWaypoint(int index, String name, double x, double y, double z) {
+        if (index < 0 || index >= WAYPOINTS.size()) return;
+        Waypoint waypoint = WAYPOINTS.get(index);
+        WAYPOINTS.set(index, new Waypoint(name, x, y, z, waypoint.dimension(), waypoint.color(),
+                waypoint.visible(), waypoint.death()));
         saveConfig();
     }
 

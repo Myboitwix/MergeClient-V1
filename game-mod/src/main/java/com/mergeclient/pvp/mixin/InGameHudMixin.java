@@ -13,30 +13,38 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Hides the vanilla effect icons while the MergeClient potion grid is shown. */
 @Mixin(InGameHud.class)
 public class InGameHudMixin {
+    private static boolean mergeclient$saturationInjectionReported;
+
     @Inject(method = "renderStatusEffectOverlay", require = 0, at = @At("HEAD"), cancellable = true)
     private void mergeclient$hideVanillaEffects(CallbackInfo ci) {
         if (MergeClientPvP.enabled("hud.potions", true)) ci.cancel();
     }
 
-    /**
-     * Shows stored food saturation directly on the vanilla hunger bar.
-     * Each yellow outline represents one hunger icon (two saturation points).
-     */
-    @Inject(method = "renderFood", at = @At("TAIL"), require = 0)
-    private void mergeclient$drawSaturationOutline(DrawContext context, PlayerEntity player, int top, int right, CallbackInfo ci) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (!MergeClientPvP.enabled("hud.saturation", true) || client.player == null) return;
-        float saturation = Math.max(0.0f, Math.min(20.0f,
-                client.player.getHungerManager().getSaturationLevel()));
-        int icons = (int) Math.ceil(saturation / 2.0f);
-        int yellow = 0xFFFFD84A;
-        for (int i = 0; i < icons; i++) {
+    @Inject(method = "renderFood", at = @At("TAIL"), require = 1)
+    private void mergeclient$drawSaturationOverlay(DrawContext context, PlayerEntity player, int top, int right, CallbackInfo ci) {
+        if (!mergeclient$saturationInjectionReported) {
+            mergeclient$saturationInjectionReported = true;
+            System.out.println("[MergeClient PvP] Saturation HUD render injection executing (" + MergeClientPvP.VERSION + ").");
+        }
+        if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+        float saturation = Math.max(0.0f, Math.min(20.0f, player.getHungerManager().getSaturationLevel()));
+        for (int i = 0; i < 10; i++) {
+            float points = Math.max(0.0f, Math.min(2.0f, saturation - i * 2.0f));
+            if (points <= 0.0f) continue;
+
+            // AppleSkin-style saturation cue: a crisp gold outline around each
+            // hunger icon covered by the player's current saturation reserve.
+            int alpha = 0x70 + Math.round((points / 2.0f) * 0x70);
+            int gold = (alpha << 24) | 0x00FFD34D;
             int left = right - i * 8 - 9;
-            // Thin outline around the vanilla hunger icon, leaving its center visible.
-            context.fill(left, top, left + 9, top + 1, yellow);
-            context.fill(left, top + 8, left + 9, top + 9, yellow);
-            context.fill(left, top, left + 1, top + 9, yellow);
-            context.fill(left + 8, top, left + 9, top + 9, yellow);
+            int iconTop = top;
+            int iconRight = left + 9;
+            int iconBottom = iconTop + 9;
+            context.fill(left + 1, iconTop + 1, iconRight - 1, iconTop + 2, gold);
+            context.fill(left + 1, iconBottom - 2, iconRight - 1, iconBottom - 1, gold);
+            context.fill(left + 1, iconTop + 2, left + 2, iconBottom - 2, gold);
+            context.fill(iconRight - 2, iconTop + 2, iconRight - 1, iconBottom - 2, gold);
         }
     }
+
 }

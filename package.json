@@ -1,6 +1,6 @@
 {
   "name": "mergeclient",
-  "version": "1.1.11",
+  "version": "1.1.14",
   "description": "MergeClient launcher with automatic version-family PvP mod selection",
   "main": "src/main.js",
   "author": "MergeClient",

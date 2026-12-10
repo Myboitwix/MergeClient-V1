@@ -2,6 +2,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -21,7 +22,7 @@ if (!selected.length || selected.some(version => !VERSIONS.includes(version))) {
 }
 
 async function getJson(url) {
-  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.0.0 (26.x build)' } });
+  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.1.14 (26.x build)' } });
   if (!response.ok) throw new Error(`Metadata request failed (${response.status}): ${url}`);
   return response.json();
 }
@@ -58,7 +59,7 @@ function runGradle(metadata, javaDir) {
     `-Pminecraft_version=${metadata.minecraftVersion}`,
     `-Pfabric_loader_version=${metadata.loaderVersion}`,
     `-Pfabric_api_version=${metadata.fabricApiVersion}`,
-    '-Pmod_version=1.0.0',
+    '-Pmod_version=1.1.14',
     `-Pcompat_java_dir=${javaDir}`,
     'clean',
     'build'
@@ -73,66 +74,76 @@ function runGradle(metadata, javaDir) {
 }
 
 function verifyBuiltJar(jarPath, metadata) {
-  const listing = spawnSync('jar', ['--list', '--file', jarPath], { encoding: 'utf8' });
-  if (listing.error) throw listing.error;
-  if (listing.status !== 0) throw new Error(`Could not list built JAR: ${listing.stderr || listing.status}`);
-  const entries = new Set(listing.stdout.split(/\r?\n/));
-  const descriptor = spawnSync('unzip', ['-p', jarPath, 'fabric.mod.json'], { encoding: 'utf8' });
-  if (descriptor.error) throw descriptor.error;
-  if (descriptor.status !== 0) throw new Error('Built JAR is missing fabric.mod.json.');
-  const mod = JSON.parse(descriptor.stdout);
-  if (mod.id !== 'mergeclient_pvp' || mod.version !== '1.0.0'
-      || mod.depends?.minecraft !== metadata.minecraftVersion
-      || mod.depends?.fabricloader !== `>=${metadata.loaderVersion}`
-      || mod.depends?.java !== '>=25' || !mod.depends?.['fabric-api']) {
-    throw new Error(`Built JAR metadata does not match Minecraft ${metadata.minecraftVersion}.`);
-  }
-  if (!entries.has('mergeclient-pvp.mixins.json')) throw new Error('Built JAR is missing its mixin configuration.');
-  const mixinConfig = spawnSync('unzip', ['-p', jarPath, 'mergeclient-pvp.mixins.json'], { encoding: 'utf8' });
-  if (mixinConfig.error) throw mixinConfig.error;
-  if (mixinConfig.status !== 0) throw new Error('Could not read the built JAR mixin configuration.');
-  const mixins = JSON.parse(mixinConfig.stdout);
-  if (mixins.required !== true || !Array.isArray(mixins.client)) {
-    throw new Error('Built JAR mixin configuration is invalid.');
-  }
-  const packagePath = String(mixins.package || '').replaceAll('.', '/');
-  for (const mixin of mixins.client) {
-    if (!entries.has(`${packagePath}/${mixin}.class`)) {
-      throw new Error(`Built JAR is missing declared mixin class ${mixin}.`);
+  const extractionDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mergeclient-26-verify-'));
+  try {
+    const extraction = spawnSync('jar', ['--extract', '--file', jarPath, '--dir', extractionDir], {
+      encoding: 'utf8'
+    });
+    if (extraction.error) throw extraction.error;
+    if (extraction.status !== 0) {
+      throw new Error(`Could not extract built JAR: ${extraction.stderr || extraction.status}`);
     }
-  }
-  const classes = [...entries].filter(entry => entry.endsWith('.class'));
-  if (!classes.length) throw new Error('Built JAR contains no Java classes.');
-  if (!entries.has('com/mergeclient/pvp/MergeTitleScreen.class')) {
-    throw new Error('Built JAR is missing the custom title-screen implementation.');
-  }
-  if (entries.has('com/mergeclient/pvp/PostFx.class')
-      || entries.has('net/minecraft/client/MinecraftClient.class')
-      || entries.has('assets/mergeclient_pvp/shaders/post/motion_blur.fsh')) {
-    throw new Error('Built JAR contains an incompatible legacy renderer class or resource.');
-  }
-  const initializer = spawnSync('unzip', ['-p', jarPath, 'com/mergeclient/pvp/MergeClientPvP.class'], {
-    encoding: 'buffer'
-  });
-  if (initializer.error) throw initializer.error;
-  if (initializer.status !== 0
-      || !initializer.stdout.includes(Buffer.from(`loaded for Minecraft ${metadata.minecraftVersion}`))) {
-    throw new Error(`Built JAR contains the wrong or missing version-specific initializer for ${metadata.minecraftVersion}.`);
-  }
-  if (!entries.has('assets/mergeclient_pvp/font/inter_medium.ttf')
-      || !entries.has('assets/mergeclient_pvp/font/inter_bold.ttf')
-      || !entries.has('assets/mergeclient_pvp/lang/en_us.json')) {
-    throw new Error('Built JAR is missing required custom font or language resources.');
-  }
-  for (const classPath of classes) {
-    const data = spawnSync('unzip', ['-p', jarPath, classPath], { encoding: 'buffer', maxBuffer: 8 * 1024 * 1024 });
-    if (data.error) throw data.error;
-    if (data.status !== 0 || data.stdout.length < 8 || data.stdout.readUInt32BE(0) !== 0xCAFEBABE
-        || data.stdout.readUInt16BE(6) !== 69) {
-      throw new Error(`Invalid Java 25 class file in built JAR: ${classPath}`);
+
+    const entries = new Set();
+    const collectEntries = directory => {
+      for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        const fullPath = path.join(directory, entry.name);
+        if (entry.isDirectory()) collectEntries(fullPath);
+        else if (entry.isFile()) {
+          entries.add(path.relative(extractionDir, fullPath).split(path.sep).join('/'));
+        }
+      }
+    };
+    collectEntries(extractionDir);
+    const readEntry = entry => fs.readFileSync(path.join(extractionDir, ...entry.split('/')));
+    if (!entries.has('fabric.mod.json')) throw new Error('Built JAR is missing fabric.mod.json.');
+    const mod = JSON.parse(readEntry('fabric.mod.json').toString('utf8'));
+    if (mod.id !== 'mergeclient_pvp' || mod.version !== '1.1.14'
+        || mod.depends?.minecraft !== metadata.minecraftVersion
+        || mod.depends?.fabricloader !== `>=${metadata.loaderVersion}`
+        || mod.depends?.java !== '>=25' || !mod.depends?.['fabric-api']) {
+      throw new Error(`Built JAR metadata does not match Minecraft ${metadata.minecraftVersion}.`);
     }
+    if (!entries.has('mergeclient-pvp.mixins.json')) throw new Error('Built JAR is missing its mixin configuration.');
+    const mixins = JSON.parse(readEntry('mergeclient-pvp.mixins.json').toString('utf8'));
+    if (mixins.required !== true || !Array.isArray(mixins.client)) {
+      throw new Error('Built JAR mixin configuration is invalid.');
+    }
+    const packagePath = String(mixins.package || '').replaceAll('.', '/');
+    for (const mixin of mixins.client) {
+      if (!entries.has(`${packagePath}/${mixin}.class`)) {
+        throw new Error(`Built JAR is missing declared mixin class ${mixin}.`);
+      }
+    }
+    const classes = [...entries].filter(entry => entry.endsWith('.class'));
+    if (!classes.length) throw new Error('Built JAR contains no Java classes.');
+    if (!entries.has('com/mergeclient/pvp/MergeTitleScreen.class')) {
+      throw new Error('Built JAR is missing the custom title-screen implementation.');
+    }
+    if (entries.has('com/mergeclient/pvp/PostFx.class')
+        || entries.has('net/minecraft/client/MinecraftClient.class')
+        || entries.has('assets/mergeclient_pvp/shaders/post/motion_blur.fsh')) {
+      throw new Error('Built JAR contains an incompatible legacy renderer class or resource.');
+    }
+    const initializer = readEntry('com/mergeclient/pvp/MergeClientPvP.class');
+    if (!initializer.includes(Buffer.from(`loaded for Minecraft ${metadata.minecraftVersion}`))) {
+      throw new Error(`Built JAR contains the wrong or missing version-specific initializer for ${metadata.minecraftVersion}.`);
+    }
+    if (!entries.has('assets/mergeclient_pvp/font/inter_medium.ttf')
+        || !entries.has('assets/mergeclient_pvp/font/inter_bold.ttf')
+        || !entries.has('assets/mergeclient_pvp/lang/en_us.json')) {
+      throw new Error('Built JAR is missing required custom font or language resources.');
+    }
+    for (const classPath of classes) {
+      const data = readEntry(classPath);
+      if (data.length < 8 || data.readUInt32BE(0) !== 0xCAFEBABE || data.readUInt16BE(6) !== 69) {
+        throw new Error(`Invalid Java 25 class file in built JAR: ${classPath}`);
+      }
+    }
+    console.log(`Verified ${metadata.minecraftVersion}: exact metadata, ${classes.length} Java 25 classes, mixins, and PvP resources.`);
+  } finally {
+    fs.rmSync(extractionDir, { recursive: true, force: true });
   }
-  console.log(`Verified ${metadata.minecraftVersion}: exact metadata, ${classes.length} Java 25 classes, mixins, and PvP resources.`);
 }
 
 async function buildVersion(version) {
@@ -149,7 +160,7 @@ async function buildVersion(version) {
   console.log(`Loader ${metadata.loaderVersion} · Fabric API ${metadata.fabricApiVersion} · Java 25 · official Minecraft names`);
   runGradle(metadata, javaDir);
 
-  const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.0.0.jar`);
+  const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.1.14.jar`);
   if (!fs.existsSync(builtJar) || fs.statSync(builtJar).size < 1024) {
     throw new Error(`Expected build output is missing or unexpectedly small: ${builtJar}`);
   }
