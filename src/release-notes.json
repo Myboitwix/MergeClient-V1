@@ -1,21 +1,23 @@
 {
-  "version": "1.1.12",
-  "title": "MergeClient 1.1.12",
+  "version": "1.1.14",
+  "title": "MergeClient 1.1.14",
   "sections": [
     {
       "title": "Fixed",
       "items": [
-        "Rebuilt the Right Shift PvP menu with responsive category wrapping, scrollable module cards, and animated open/close transitions.",
-        "Replaced the armor durability-only label with equipped armor item textures and per-piece durability values.",
-        "Reworked saturation rendering into compact gold meters drawn inside the vanilla hunger bar.",
-        "Fixed combo tracking to ignore duplicate same-tick callbacks, non-local attacks, and non-player targets, and reset on misses or timeout."
+        "Fixed Right Shift PvP menu click routing so tabs, cards, toggles, sliders, dropdowns, text fields, and HUD editor controls respond exactly where they are displayed.",
+        "Fixed 1.21.9–1.21.11 menu drag and mouse-coordinate handling at every supported GUI scale.",
+        "Improved launcher navigation alignment and clipping behavior at 1280x720, 1024x768, fullscreen, and smaller supported widths.",
+        "Kept the existing Play and PvP button designs unchanged."
       ]
     },
     {
       "title": "Added",
       "items": [
-        "Added working Clock Display and Target Information HUD modules.",
-        "Added a HUD editor reset-position control, screen-bound positioning, and overlap avoidance."
+        "Added a JVM Memory Usage HUD module.",
+        "Added a Session Timer HUD module.",
+        "Added an in-game World Time HUD module.",
+        "Updated the Right Shift menu and HUD size exactly 15% larger while preserving layout and animation proportions."
       ]
     }
   ]

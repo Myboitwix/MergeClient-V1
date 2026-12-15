@@ -49,7 +49,7 @@ public final class PvPHud {
 
     private static final int TILE = 26, TILE_GAP = 2, COLUMNS = 4;
 
-    public static int hudScale() { return Math.max(25, Math.min(200, MergeClientPvP.number("hud.scale", 65))); }
+    public static int hudScale() { return Math.max(25, Math.min(230, MergeClientPvP.number("hud.scale", 75))); }
     static int keystrokesScalePercent() { return Math.max(25, Math.min(200, MergeClientPvP.number("hud.keystrokes.scale", 100))); }
     private static float elementScale(String id) {
         return HudScale.forElement(id, hudScale(), keystrokesScalePercent());
@@ -113,6 +113,19 @@ public final class PvPHud {
         if (MergeClientPvP.enabled("hud.cps", true)) line(mc, out, "cps", "CPS  L " + MergeClientPvP.cps(0) + "  R " + MergeClientPvP.cps(1));
         if (MergeClientPvP.enabled("hud.clock", false))
             line(mc, out, "clock", "TIME  " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        if (MergeClientPvP.enabled("hud.memory", false)) {
+            long used = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024 * 1024);
+            long max = Runtime.getRuntime().maxMemory() / (1024 * 1024);
+            line(mc, out, "memory", "MEM  " + used + " / " + max + " MB");
+        }
+        if (MergeClientPvP.enabled("hud.session", false))
+            line(mc, out, "session", "SESSION  " + MergeClientPvP.sessionElapsed());
+        if (MergeClientPvP.enabled("hud.world_time", false)) {
+            long ticks = mc.level.getGameTime() % 24000L;
+            int hour = (int) ((ticks + 6000L) % 24000L / 1000L);
+            int minute = (int) ((ticks % 1000L) * 60L / 1000L);
+            line(mc, out, "world_time", String.format("WORLD  %02d:%02d", hour, minute));
+        }
         if (MergeClientPvP.enabled("hud.armor", true)) {
             List<ArmorPiece> pieces = new ArrayList<>(4);
             EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};

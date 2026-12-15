@@ -54,6 +54,7 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static final ComboTracker COMBO_TRACKER = new ComboTracker();
     private static boolean rightShiftDown;
     private static boolean wasAlive = true;
+    private static final long SESSION_STARTED_AT = System.currentTimeMillis();
 
     // ---- zoom state (advanced every rendered frame, not every tick) ----
     private static double zoomLog = 0.0;          // ln(current magnification)
@@ -177,6 +178,12 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static void pruneClicks(Deque<Long> q) { long cutoff = System.currentTimeMillis() - 1000; while (!q.isEmpty() && q.peekFirst() < cutoff) q.removeFirst(); }
     public static int combo() { return combo; }
     public static int lastHitAge() { return lastHitAge; }
+    public static String sessionElapsed() {
+        long seconds = Math.max(0L, (System.currentTimeMillis() - SESSION_STARTED_AT) / 1000L);
+        long hours = seconds / 3600L, minutes = (seconds % 3600L) / 60L, secs = seconds % 60L;
+        return hours > 0 ? String.format("%d:%02d:%02d", hours, minutes, secs)
+                : String.format("%02d:%02d", minutes, secs);
+    }
     private static void resetCombo() {
         COMBO_TRACKER.reset();
         combo = 0;

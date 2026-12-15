@@ -55,6 +55,9 @@ public final class MergeMenuScreen extends Screen {
             new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
             new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows saturation with a gold marker below vanilla hunger icons.", List.of()),
             new Mod("Clock Display", "hud.clock", false, "HUD", 12, "Shows the current local time.", List.of()),
+            new Mod("Memory Usage", "hud.memory", false, "HUD", 20, "Shows live JVM heap usage from the Minecraft process.", List.of()),
+            new Mod("Session Timer", "hud.session", false, "HUD", 21, "Shows elapsed time since Minecraft joined this modded session.", List.of()),
+            new Mod("World Time", "hud.world_time", false, "HUD", 22, "Shows the in-game world time.", List.of()),
             new Mod("CPS Counter", "hud.cps", true, "COMBAT", 7, "Left and right clicks per second.", List.of()),
             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
             new Mod("Reach Display", "hud.reach", false, "COMBAT", 9, "Distance to the entity you are aiming at.", List.of()),
@@ -85,8 +88,8 @@ public final class MergeMenuScreen extends Screen {
             color("Accent color", "ui.accent", MergeClientPvP.DEFAULT_ACCENT),
             toggle("Anchor HUD to the right", "hud.right", false),
             toggle("Dark background behind HUD text", "hud.background", false),
-            slider("HUD scale", "hud.scale", 25, 200, 65, 1, "%"),
-            slider("Right Shift menu scale", "ui.menu_scale", 50, 100, 50, 5, "%"));
+            slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
+            slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
 
     private static final int[] UI_PALETTE = {
             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
@@ -294,7 +297,9 @@ public final class MergeMenuScreen extends Screen {
 
     /** Global scale for the complete Right Shift interface; defaults to 50%. */
     private float menuScale() {
-        return Math.max(50, Math.min(100, MergeClientPvP.number("ui.menu_scale", 50))) / 100.0f;
+        int configured = MergeClientPvP.number("ui.menu_scale", 575);
+        if (configured <= 100) configured = (int) Math.round(configured * 11.5);
+        return Math.max(575, Math.min(1000, configured)) / 1000.0f;
     }
 
     private double toUiX(double x) {

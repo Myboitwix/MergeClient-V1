@@ -61,7 +61,7 @@ test('Modrinth loads popular results without a search term', () => {
 });
 
 test('patch notes and app version have safe local fallbacks', () => {
-  assert.match(renderer, /FALLBACK_APP_VERSION='1\.1\.7'/);
+  assert.match(renderer, /FALLBACK_APP_VERSION='1\.1\.14'/);
   assert.match(renderer, /renderPatchNotes\(fallbackNotes,FALLBACK_APP_VERSION\)/);
   assert.match(main, /require\('\.\.\/package\.json'\)\.version/);
 });
@@ -111,6 +111,7 @@ test('launcher navbar uses responsive SVG navigation and packaged Inter typograp
     assert.match(navbar, new RegExp(`\\.tab\\[data-page="${page}"\\]::before`));
   }
   assert.match(navbar, /@media \(max-width: 850px\)/);
+  assert.match(navbar, /grid-template-columns: auto minmax\(0, 1fr\) auto/);
   assert.match(navbar, /\.tab\.active::after/);
   assert.match(navbar, /\.tab:focus-visible/);
   assert.doesNotMatch(css, /@import url\('https:\/\/fonts\.googleapis\.com/);

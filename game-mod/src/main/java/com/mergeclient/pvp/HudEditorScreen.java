@@ -23,7 +23,10 @@ public final class HudEditorScreen extends Screen {
             new HudOption("combo", "hud.combo", "Combo", true),
             new HudOption("reach", "hud.reach", "Reach", false),
             new HudOption("target_info", "hud.target_info", "Target info", false),
-            new HudOption("clock", "hud.clock", "Clock", false));
+            new HudOption("clock", "hud.clock", "Clock", false),
+            new HudOption("memory", "hud.memory", "Memory usage", false),
+            new HudOption("session", "hud.session", "Session timer", false),
+            new HudOption("world_time", "hud.world_time", "World time", false));
     private static final int PANEL = 0xF015151B, CARD = 0xFF202129, LINE = 0xFF343640,
             TEXT = 0xFFF2F3F7, DIM = 0xFFA3A5B0;
     private String dragging = null;

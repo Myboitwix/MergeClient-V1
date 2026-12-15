@@ -4,7 +4,7 @@ const toast = msg => { const el=$('toast'); el.textContent=msg; el.classList.add
 const save = () => window.merge.saveSettings(settings);
 const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-const FALLBACK_APP_VERSION='1.1.7';
+const FALLBACK_APP_VERSION='1.1.14';
 const shaderWallpapers=[
  'https://cdn.modrinth.com/data/9CqVayvc/images/ed4a3fd9fdd48f2fba5dbde56b87668a8425884d.png',
  'https://cdn.modrinth.com/data/Q1vvjJYV/images/6196a455f84be3071fd99b4dc182694be0e30343.jpeg',
@@ -71,7 +71,7 @@ async function loadPatchNotes(){
   else renderPatchNotes({sections:[{title:'Release notes',items:['No bundled patch notes were found for this build.']}]},appVersion);
   try{
    const release=await window.merge.getLatestReleaseInfo();
-   if(release?.tag_name&&compareVersions(release.tag_name,info.version)>0&&release.body){
+   if(release?.tag_name&&compareVersions(release.tag_name,appVersion)===0&&release.body){
     renderPatchNotes({body:release.body},release.tag_name);
    }
   }catch(error){console.info('Using bundled patch notes; latest GitHub notes unavailable:',error.message);}

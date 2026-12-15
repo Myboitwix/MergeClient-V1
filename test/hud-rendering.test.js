@@ -35,7 +35,7 @@ test('saturation calculation covers partial, empty, maximum and invalid hunger s
   }
 });
 
-test('65-percent global HUD scale applies to every module and preserves local Keystrokes adjustment', () => {
+test('75-percent global HUD scale applies to every module and preserves local Keystrokes adjustment', () => {
   for (const common of new Set(PORTS.map(port => port.common))) {
     runJavaHarness(
       [
@@ -49,13 +49,13 @@ test('65-percent global HUD scale applies to every module and preserves local Ke
     const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
     const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
-    assert.match(hud, /number\("hud\.scale", 65\)/);
+    assert.match(hud, /number\("hud\.scale", 75\)/);
     assert.match(hud, /number\("hud\.keystrokes\.scale", 100\)/);
     assert.match(hud, /HudScale\.forElement\(id, hudScale\(\), keystrokesScalePercent\(\)\)/);
     assert.match(hud, /static int scalePercent\(String id\)/);
     assert.match(hud, /RenderCompat\.scale\(m, scale, scale, 1f\)/);
     assert.match(menu, /slider\("Keystrokes scale", "hud\.keystrokes\.scale", 25, 200, 100, 1, "%"\)/);
-    assert.match(menu, /slider\("HUD scale", "hud\.scale", 25, 200, 65, 1, "%"\)/);
+    assert.match(menu, /slider\("HUD scale", "hud\.scale", 25, 230, 75, 1, "%"\)/);
     assert.match(editor, /PvPHud\.scalePercent\(selected\)/);
     assert.match(editor, /renderedWidth\(e\)/);
     assert.match(editor, /renderedHeight\(e\)/);
@@ -115,7 +115,8 @@ test('Keystrokes has no outer panel and supports true zero-percent fill opacity 
 test('Right Shift menu rendering and input share the centered scale and entrance-offset transform', () => {
   for (const port of PORTS) {
     const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
-    assert.ok(menu.includes('number("ui.menu_scale", 50)'));
+    assert.ok(menu.includes('number("ui.menu_scale", 575)'));
+    assert.ok(menu.includes('configured * 11.5'));
     assert.ok(menu.includes('RenderCompat.scale(m, uiScale, uiScale, 1f)'));
     assert.ok(menu.includes('toUiX(event.x())') || menu.includes('mx = toUiX(mx)'));
     assert.ok(menu.includes('toUiY(event.y())') || menu.includes('my = toUiY(my)'));
