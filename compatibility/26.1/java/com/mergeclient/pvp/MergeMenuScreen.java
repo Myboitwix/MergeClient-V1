@@ -27,7 +27,7 @@ public final class MergeMenuScreen extends Screen {
     private static final int T_TOGGLE = 0, T_SLIDER = 1, T_COLOR = 2, T_SELECT = 3;
     private record Setting(int type, String label, String key, int min, int max, int def, int div, String suffix, String zeroLabel, List<String> options) {}
     private record Mod(String name, String key, boolean def, String cat, int icon, String desc, List<Setting> settings) {}
-    private record Hit(int x, int y, int w, int h, BiConsumer<Double, Double> click, BiConsumer<Double, Double> drag) {}
+    private record Hit(int x, int y, int w, int h, int button, BiConsumer<Double, Double> click, BiConsumer<Double, Double> drag) {}
 
     private static Setting toggle(String label, String key, boolean def) { return new Setting(T_TOGGLE, label, key, 0, 1, def ? 1 : 0, 1, "", null, List.of()); }
     private static Setting slider(String label, String key, int min, int max, int def, int div, String suffix) { return new Setting(T_SLIDER, label, key, min, max, def, div, suffix, null, List.of()); }
@@ -55,9 +55,9 @@ public final class MergeMenuScreen extends Screen {
             new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
             new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows saturation with a gold marker below vanilla hunger icons.", List.of()),
             new Mod("Clock Display", "hud.clock", false, "HUD", 12, "Shows the current local time.", List.of()),
-            new Mod("Memory Usage", "hud.memory", false, "HUD", 20, "Shows live JVM heap usage from the Minecraft process.", List.of()),
-            new Mod("Session Timer", "hud.session", false, "HUD", 21, "Shows elapsed time since Minecraft joined this modded session.", List.of()),
-            new Mod("World Time", "hud.world_time", false, "HUD", 22, "Shows the in-game world time.", List.of()),
+            new Mod("Memory Usage", "hud.memory", false, "HUD", 1, "Shows live JVM heap usage from the Minecraft process.", List.of()),
+            new Mod("Session Timer", "hud.session", false, "HUD", 12, "Shows elapsed time since Minecraft joined this modded session.", List.of()),
+            new Mod("World Time", "hud.world_time", false, "HUD", 2, "Shows the in-game world time.", List.of()),
             new Mod("CPS Counter", "hud.cps", true, "COMBAT", 7, "Left and right clicks per second.", List.of()),
             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
             new Mod("Reach Display", "hud.reach", false, "COMBAT", 9, "Distance to the entity you are aiming at.", List.of()),
@@ -281,18 +281,22 @@ public final class MergeMenuScreen extends Screen {
         return v;
     }
 
-    private void hit(int x, int y, int w, int h, BiConsumer<Double, Double> click) { hits.add(new Hit(x, y, w, h, click, null)); }
-    private void hitDrag(int x, int y, int w, int h, BiConsumer<Double, Double> click, BiConsumer<Double, Double> drag) { hits.add(new Hit(x, y, w, h, click, drag)); }
+    private void hit(int x, int y, int w, int h, BiConsumer<Double, Double> click) { hits.add(new Hit(x, y, w, h, -1, click, null)); }
+    private void hitDrag(int x, int y, int w, int h, BiConsumer<Double, Double> click, BiConsumer<Double, Double> drag) { hits.add(new Hit(x, y, w, h, -1, click, drag)); }
 
     /** Registers a hit rectangle clipped to a vertical viewport so scrolled-away items cannot steal clicks. */
     private void hitClip(int x, int y, int w, int h, int top, int bottom, BiConsumer<Double, Double> click) {
         int y0 = Math.max(y, top), y1 = Math.min(y + h, bottom);
-        if (y1 > y0) hits.add(new Hit(x, y0, w, y1 - y0, click, null));
+        if (y1 > y0) hits.add(new Hit(x, y0, w, y1 - y0, -1, click, null));
+    }
+    private void hitClipButton(int x, int y, int w, int h, int top, int bottom, int button, BiConsumer<Double, Double> click) {
+        int y0 = Math.max(y, top), y1 = Math.min(y + h, bottom);
+        if (y1 > y0) hits.add(new Hit(x, y0, w, y1 - y0, button, click, null));
     }
 
     private void hitDragClip(int x, int y, int w, int h, int top, int bottom, BiConsumer<Double, Double> click, BiConsumer<Double, Double> drag) {
         int y0 = Math.max(y, top), y1 = Math.min(y + h, bottom);
-        if (y1 > y0) hits.add(new Hit(x, y0, w, y1 - y0, click, drag));
+        if (y1 > y0) hits.add(new Hit(x, y0, w, y1 - y0, -1, click, drag));
     }
 
     private static boolean in(int mx, int my, int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
@@ -530,6 +534,13 @@ public final class MergeMenuScreen extends Screen {
         if (hover) hoverDesc = mod.desc();
 
         rrBorder(c, x, y, w, h, mix(LINE, alpha(accent, 255), hv * 0.75f), mix(CARD, CARD_HOVER, hv));
+        hitClipButton(x, y, w, h, top, bottom, 0,
+                (a, b) -> MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def())));
+        if (!mod.settings().isEmpty()) {
+            hitClipButton(x, y, w, h, top, bottom, 1, (a, b) -> {
+                openMod = mod; scroll = 0; scrollAnim = 0; rebuild();
+            });
+        }
         Gfx.round(c, x + 9, y + 10, 28, 28, 6, mix(0xFF252630, alpha(accent, 70), ov));
         Gfx.icon(c, mod.icon(), x + 23, y + 14, mix(0xFF9B9DA8, TXT, ov));
         int textX = x + 45;
@@ -892,9 +903,9 @@ public final class MergeMenuScreen extends Screen {
         if (closing) return true;
         double mx = toUiX(event.x()), my = toUiY(event.y());
         int button = event.button();
-        if (button == 0) {
-            for (int i = hits.size() - 1; i >= 0; i--) {
-                Hit h = hits.get(i);
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (h.button() == -1 || h.button() == button) {
                 if (mx >= h.x() && mx < h.x() + h.w() && my >= h.y() && my < h.y() + h.h()) {
                     h.click().accept(mx, my);
                     if (h.drag() != null) activeDrag = h;

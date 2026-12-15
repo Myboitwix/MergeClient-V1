@@ -127,6 +127,9 @@ test('Right Shift menu rendering and input share the centered scale and entrance
     const vanillaClick = menu.indexOf('super.mouseClicked', hitLoop);
     assert.ok(hitLoop >= 0, `${port.source} must have a custom hit loop`);
     assert.ok(vanillaClick > hitLoop, `${port.source} must route custom hits before vanilla child widgets`);
+    assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, 0'));
+    assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, 1'));
+    assert.ok(menu.includes('h.button() == -1 || h.button() == button'));
     if (port.source.startsWith('compatibility/')) {
       assert.ok(menu.includes('super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()), doubleClick)'));
       assert.ok(menu.includes('super.mouseDragged(new MouseButtonEvent(mx, my, event.buttonInfo()), dx, dy)'));
