@@ -194,8 +194,8 @@ function patch2111Sources(version) {
         'return super.mouseDragged(new Click(mx, my, click.buttonInfo()), dx, dy);', file);
       source = copy(source, 'public boolean mouseReleased(double mx, double my, int button) {',
         'public boolean mouseReleased(Click click) {\n        double mx = click.x(), my = click.y();\n        int button = click.button();', file);
-      return copy(source, 'return super.mouseReleased(mx, my, button);',
-        'return super.mouseReleased(new Click(mx, my, click.buttonInfo()));', file);
+      return copy(source, 'boolean consumed = super.mouseReleased(mx, my, button);',
+        'boolean consumed = super.mouseReleased(new Click(mx, my, click.buttonInfo()));', file);
     });
 
     edit('PvPHud.java', source => {
@@ -453,7 +453,11 @@ async function main() {
   }
 }
 
-main().catch(error => {
-  console.error(error.stack || error.message);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch(error => {
+    console.error(error.stack || error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { patch2111Sources };
