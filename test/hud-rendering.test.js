@@ -116,7 +116,7 @@ test('Right Shift menu rendering and input share the centered scale and entrance
   for (const port of PORTS) {
     const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
     assert.ok(menu.includes('number("ui.menu_scale", 575)'));
-    assert.ok(menu.includes('configured * 11.5'));
+    assert.ok(menu.includes('MenuScale.effective('));
     assert.ok(menu.includes('RenderCompat.scale(m, uiScale, uiScale, 1f)'));
     assert.ok(menu.includes('toUiX(event.x())') || menu.includes('mx = toUiX(mx)'));
     assert.ok(menu.includes('toUiY(event.y())') || menu.includes('my = toUiY(my)'));
@@ -141,12 +141,50 @@ test('Right Shift menu rendering and input share the centered scale and entrance
   }
 });
 
+test('menu themes, exact scale increase, and HUD editor bounds are valid in every source port', () => {
+  for (const port of PORTS) {
+    runJavaHarness(
+      [
+        path.join(ROOT, port.source, 'MenuPalette.java'),
+        path.join(ROOT, port.source, 'MenuScale.java'),
+        path.join(ROOT, port.common, 'HudScale.java')
+      ],
+      'MenuAndHudEditorHarness.java'
+    );
+
+    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
+    const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
+    assert.match(menu, /select\("Menu theme", "ui\.theme", MenuPalette\.NAMES\)/);
+    assert.match(menu, /getProperty\("ui\.theme", "Vantablack"\)/);
+    assert.match(menu, /OPTIONS\.setProperty\(s\.key\(\), s\.options\(\)\.get/);
+    assert.match(editor, /HudScale\.clampPosition/);
+    assert.match(editor, /mx >= panelX && mx < panelX \+ panelW && my >= panelY && my < panelY \+ panelHeight/);
+    assert.match(editor, /offsetX = \(int\) mx - e\.x\(\)/);
+    assert.match(editor, /offsetY = \(int\) my - e\.y\(\)/);
+    assert.match(editor, /SELECTED: /);
+    assert.match(editor, /resetPositions/);
+    assert.match(editor, /MergeClientPvP\.saveConfig\(\)/);
+    assert.doesNotMatch(editor, /nonOverlappingPosition|overlapArea/);
+  }
+});
+
+test('settings persistence failures are reported in every Minecraft source port', () => {
+  for (const port of PORTS) {
+    const client = fs.readFileSync(path.join(ROOT, port.source, 'MergeClientPvP.java'), 'utf8');
+    assert.match(client, /Could not load settings from/);
+    assert.match(client, /Could not save settings to/);
+    assert.match(client, /Skipping invalid saved waypoint/);
+    assert.doesNotMatch(client, /catch \(IOException ignored\)/);
+  }
+});
+
 test('1.21.9+ Click-based menu routes forward inverse-scaled coordinates to vanilla widgets', () => {
   const build = fs.readFileSync(path.join(ROOT, 'scripts/build-fabric-variants.js'), 'utf8');
   assert.ok(build.includes('super.mouseClicked(new Click(mx, my, click.buttonInfo()), doubled)'));
   assert.ok(build.includes('super.mouseDragged(new Click(mx, my, click.buttonInfo()), dx, dy)'));
   assert.ok(build.includes('super.mouseReleased(new Click(mx, my, click.buttonInfo()))'));
   assert.ok(build.includes('double mx = toUiX(click.x()), my = toUiY(click.y());'));
+  assert.ok(build.includes('RenderCompat.drawBorder(c, selectedElement.x() - 2, selectedElement.y() - 2,'));
 });
 
 test('saturation overlay draws a thin gold marker below each hunger icon', () => {

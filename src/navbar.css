@@ -23,7 +23,7 @@ body * {
   height: 68px;
   min-height: 60px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto auto;
   gap: 14px;
   padding: 0 20px;
 }
@@ -135,15 +135,50 @@ body * {
   outline-offset: 2px;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1200px) {
   .topbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(130px, auto) minmax(0, 1fr) 34px auto;
     gap: 10px;
-    padding: 0 14px;
+    padding: 0 12px;
   }
 
   .brand {
-    min-width: 145px;
+    min-width: 130px;
+  }
+
+  .tabs {
+    gap: 2px;
+  }
+
+  .tab {
+    gap: 5px;
+    padding-right: 7px;
+    padding-left: 7px;
+    font-size: 11px;
+  }
+
+  .tab > span {
+    font-size: 11px;
+  }
+
+  .update-button {
+    max-width: 34px;
+  }
+
+  .update-button span {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .topbar {
+    grid-template-columns: minmax(120px, auto) minmax(0, 1fr) 34px auto;
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .brand {
+    min-width: 120px;
   }
 
   .tab {
@@ -163,7 +198,7 @@ body * {
 
 @media (max-width: 850px) {
   .topbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(120px, auto) minmax(0, 1fr) 34px auto;
     gap: 9px;
     padding: 0 12px;
   }
@@ -197,7 +232,7 @@ body * {
 
 @media (max-width: 640px) {
   .topbar {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-columns: 34px minmax(0, 1fr) 34px auto;
   }
 
   .brand {

@@ -171,6 +171,8 @@ function patch2111Sources(version) {
         'c.drawBorder(e.x() - 1, e.y() - 1, PvPHud.renderedWidth(e) + 2, PvPHud.renderedHeight(e) + 2,',
         'RenderCompat.drawBorder(c, e.x() - 1, e.y() - 1, PvPHud.renderedWidth(e) + 2, PvPHud.renderedHeight(e) + 2,',
         file);
+      source = copy(source, 'c.drawBorder(selectedElement.x() - 2, selectedElement.y() - 2,',
+        'RenderCompat.drawBorder(c, selectedElement.x() - 2, selectedElement.y() - 2,', file);
       source = copy(source, 'public boolean mouseClicked(double mx, double my, int button) {',
         'public boolean mouseClicked(Click click, boolean doubled) {\n        double mx = click.x(), my = click.y();\n        int button = click.button();', file);
       source = copy(source, 'return super.mouseClicked(mx, my, button);', 'return super.mouseClicked(click, doubled);', file);

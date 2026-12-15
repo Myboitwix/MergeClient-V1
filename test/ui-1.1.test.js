@@ -111,7 +111,8 @@ test('launcher navbar uses responsive SVG navigation and packaged Inter typograp
     assert.match(navbar, new RegExp(`\\.tab\\[data-page="${page}"\\]::before`));
   }
   assert.match(navbar, /@media \(max-width: 850px\)/);
-  assert.match(navbar, /grid-template-columns: auto minmax\(0, 1fr\) auto/);
+  assert.match(navbar, /grid-template-columns: minmax\(120px, auto\) minmax\(0, 1fr\) 34px auto/);
+  assert.match(navbar, /grid-template-columns: minmax\(0, auto\) minmax\(0, 1fr\) auto auto/);
   assert.match(navbar, /\.tab\.active::after/);
   assert.match(navbar, /\.tab:focus-visible/);
   assert.doesNotMatch(css, /@import url\('https:\/\/fonts\.googleapis\.com/);

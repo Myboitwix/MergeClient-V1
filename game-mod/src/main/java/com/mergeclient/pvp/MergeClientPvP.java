@@ -328,7 +328,9 @@ public final class MergeClientPvP implements ClientModInitializer {
     // ------------------------------------------------------------------ config
     private static void loadConfig() {
         try { if (Files.exists(configFile)) try (var in = Files.newInputStream(configFile)) { OPTIONS.load(in); } }
-        catch (IOException ignored) { }
+        catch (IOException e) {
+            System.err.println("[MergeClient PvP] Could not load settings from " + configFile + ": " + e.getMessage());
+        }
         HudScale.migrate(OPTIONS);
         WAYPOINTS.clear();
         int count = number("waypoint.count", 0);
@@ -341,7 +343,9 @@ public final class MergeClientPvP implements ClientModInitializer {
                 boolean death = p.length >= 8 && Boolean.parseBoolean(p[7]);
                 WAYPOINTS.add(new Waypoint(p[0], Double.parseDouble(p[1]), Double.parseDouble(p[2]),
                         Double.parseDouble(p[3]), p[4], color, visible, death));
-            } catch (Exception ignored) { }
+            } catch (NumberFormatException e) {
+                System.err.println("[MergeClient PvP] Skipping invalid saved waypoint " + i + ": " + e.getMessage());
+            }
         }
     }
 
@@ -351,7 +355,9 @@ public final class MergeClientPvP implements ClientModInitializer {
         OPTIONS.setProperty("waypoint.count", Integer.toString(WAYPOINTS.size()));
         for (int i = 0; i < WAYPOINTS.size(); i++) OPTIONS.setProperty("waypoint." + i, WAYPOINTS.get(i).serialize());
         try { Files.createDirectories(configFile.getParent()); try (var out = Files.newOutputStream(configFile)) { OPTIONS.store(out, "MergeClient PvP settings"); } }
-        catch (IOException ignored) { }
+        catch (IOException e) {
+            System.err.println("[MergeClient PvP] Could not save settings to " + configFile + ": " + e.getMessage());
+        }
     }
 
     public record Waypoint(String name, double x, double y, double z, String dimension, int color, boolean visible, boolean death) {

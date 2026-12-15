@@ -9,11 +9,13 @@ const ROOT = path.resolve(__dirname, '..');
 const PORTS = [
   {
     source: 'game-mod/src/main/java/com/mergeclient/pvp',
+    common: 'game-mod/src/main/java/com/mergeclient/pvp',
     armorSlots: /p\.getEquippedStack\(slot\)/,
     itemDraw: /draw\.drawItem\(piece\.stack\(\),/
   },
   ...['26.1', '26.2', '26.3'].map(version => ({
     source: `compatibility/${version}/java/com/mergeclient/pvp`,
+    common: 'compatibility/26-common/java/com/mergeclient/pvp',
     armorSlots: /p\.getItemBySlot\(slot\)/,
     itemDraw: /draw\.item\(piece\.stack\(\),/
   }))
@@ -90,17 +92,18 @@ test('menu retains all sections and has responsive categories, scrolling, and cl
   }
 });
 
-test('HUD editor clamps, avoids overlap where space permits, resets, and persists positions', () => {
+test('HUD editor clamps positions without forcing them away from overlaps and persists resets', () => {
   for (const port of PORTS) {
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
-    assert.match(editor, /nonOverlappingPosition/);
-    assert.match(editor, /Math\.max\(0, Math\.min\(maxX/);
-    assert.match(editor, /candidateXs/);
-    assert.match(editor, /candidateYs/);
-    assert.match(editor, /overlapArea/);
+    const scale = fs.readFileSync(path.join(ROOT, port.common, 'HudScale.java'), 'utf8');
+    assert.match(editor, /HudScale\.clampPosition/);
+    assert.match(scale, /Math\.max\(0, Math\.min\(maxX/);
+    assert.doesNotMatch(editor, /nonOverlappingPosition|candidateXs|candidateYs|overlapArea/);
     assert.match(editor, /resetPositions/);
     assert.match(editor, /hud\.pos\./);
     assert.match(editor, /MergeClientPvP\.saveConfig\(\)/);
+    assert.match(editor, /SELECTED: /);
+    assert.match(editor, /selectedElement\.x\(\) - 2/);
   }
 });
 
@@ -149,7 +152,7 @@ test('compact HUD inspector keeps its click targets aligned with the rendered co
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
     assert.match(editor, /int x = 8, w = 166, header = 26, row = 12/);
     assert.match(editor, /height - panelHeight - 4/);
-    assert.match(editor, /int panelX = 8, panelY = Math\.max\(30, Math\.min\(38, height - \(26 \+ HUD_OPTIONS\.size\(\) \* 12 \+ 40\) - 4\)\)/);
+    assert.match(editor, /int panelX = 8, panelY = Math\.max\(30, Math\.min\(38, height - \(26 \+ HUD_OPTIONS\.size\(\) \* 12 \+ 48\) - 4\)\)/);
     assert.match(editor, /mx < x \+ 14 && my >= y && my < y \+ 13/);
     assert.match(editor, /my >= scaleY \+ 1 && my < scaleY \+ 14/);
   }
@@ -182,12 +185,15 @@ test('the transparent keystrokes layout retains aligned keys and readable live m
   }
 });
 
-test('Right Shift menus use the requested black palette without changing geometry or animation', () => {
+test('Right Shift menus apply selectable themes without changing geometry or animation', () => {
   for (const port of PORTS) {
     const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
-    assert.match(menu, /PANEL = 0xFF020202, HEADER = 0xFF050505, CARD = 0xFF080808/);
-    assert.match(menu, /LINE = 0xFF191919/);
-    assert.match(menu, /TXT = 0xFFFFFFFF/);
+    const palette = fs.readFileSync(path.join(ROOT, port.source, 'MenuPalette.java'), 'utf8');
+    assert.match(menu, /select\("Menu theme", "ui\.theme", MenuPalette\.NAMES\)/);
+    assert.match(menu, /applyTheme\(\)/);
+    assert.match(menu, /getProperty\("ui\.theme", "Vantablack"\)/);
+    assert.match(palette, /"Vantablack".*?"Obsidian".*?"Carbon".*?"Blood Red".*?"Crimson"/s);
+    assert.match(palette, /"Emerald".*?"Ocean Blue".*?"Arctic".*?"Pure White".*?"Monochrome".*?"Gold".*?"Midnight"/s);
     assert.match(menu, /pw = Math\.max\(0, Math\.min\(width - 28, 720\)\)/);
     assert.match(menu, /ph = Math\.max\(0, Math\.min\(height - 24, 420\)\)/);
     assert.match(menu, /closing \? 1f - eased : eased/);

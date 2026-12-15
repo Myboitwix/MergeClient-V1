@@ -28,4 +28,10 @@ final class HudScale {
     static int dimension(int size, float scale) {
         return (int) Math.ceil(size * scale);
     }
+
+    static int[] clampPosition(int x, int y, int screenWidth, int screenHeight, int elementWidth, int elementHeight) {
+        int maxX = Math.max(0, screenWidth - elementWidth);
+        int maxY = Math.max(0, screenHeight - elementHeight);
+        return new int[]{Math.max(0, Math.min(maxX, x)), Math.max(0, Math.min(maxY, y))};
+    }
 }

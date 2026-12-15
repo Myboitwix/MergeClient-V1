@@ -34,6 +34,7 @@ public final class MergeMenuScreen extends Screen {
     private static Setting slider(String label, String key, int min, int max, int def, int div, String suffix, String zero) { return new Setting(T_SLIDER, label, key, min, max, def, div, suffix, zero, List.of()); }
     private static Setting color(String label, String key, int def) { return new Setting(T_COLOR, label, key, 0, 0, def, 1, "", null, List.of()); }
     private static Setting select(String label, String key, String... options) { return new Setting(T_SELECT, label, key, 0, 0, 0, 1, "", null, List.of(options)); }
+    private static Setting select(String label, String key, List<String> options) { return new Setting(T_SELECT, label, key, 0, 0, 0, 1, "", null, options); }
 
     private static final String[] CATS = {"ALL", "HUD", "COMBAT", "VISUAL", "MOVEMENT", "WAYPOINTS"};
 
@@ -86,6 +87,7 @@ public final class MergeMenuScreen extends Screen {
 
     private static final List<Setting> GENERAL = List.of(
             color("Accent color", "ui.accent", MergeClientPvP.DEFAULT_ACCENT),
+            select("Menu theme", "ui.theme", MenuPalette.NAMES),
             toggle("Anchor HUD to the right", "hud.right", false),
             toggle("Dark background behind HUD text", "hud.background", false),
             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
@@ -97,9 +99,8 @@ public final class MergeMenuScreen extends Screen {
     };
 
     // ------------------------------------------------------------ palette
-        private static final int PANEL = 0xFF020202, HEADER = 0xFF050505, CARD = 0xFF080808, CARD_HOVER = 0xFF0C0C0C,
-            LINE = 0xFF191919, TXT = 0xFFFFFFFF, DIM = 0xFFE0E0E0, DARK = 0xFF020202, ON_BG = 0xFFB36BFF, ON_TXT = 0xFFFFFFFF,
-            OFF_BG = 0xFF191919, OFF_TXT = 0xFFD0D0D0, DANGER = 0xFFFF5F6D, FIELD = 0xFF080808;
+    private int PANEL, HEADER, CARD, CARD_HOVER, LINE, TXT, DIM, DARK, ON_BG, ON_TXT,
+            OFF_BG, OFF_TXT, DANGER, FIELD;
 
     // ------------------------------------------------------------ state
     private Tab tab = Tab.MODS;
@@ -119,6 +120,8 @@ public final class MergeMenuScreen extends Screen {
     private Hit activeDrag = null;
     private String hoverDesc = null;
     private int accent = MergeClientPvP.DEFAULT_ACCENT;
+    private String appliedTheme;
+    private int appliedCustomAccent;
     private boolean renderingDisabled;
     private static boolean renderFailureReported;
 
@@ -174,7 +177,7 @@ public final class MergeMenuScreen extends Screen {
         boolean addHover = in(mx, my, addX, addY, addW, 16);
         float ah = an("wpadd", addHover ? 1f : 0f, 18f);
         rr(c, addX, addY, addW, 16, mix(accent, 0xFFFFFFFF, ah * 0.18f));
-        ctext(c, "+ ADD", addX + addW / 2, addY + 4, DARK, false);
+        ctext(c, "+ ADD", addX + addW / 2, addY + 4, MenuPalette.textOnAccent(accent), false);
         hit(addX, addY, addW, 16, (a, b) -> addWaypointFromFields(mc));
         if (!compactEntry && cw > 560) text(c, "Empty XYZ = your position", cx0 + 294, cy0 + 9, DIM, false);
 
@@ -297,9 +300,31 @@ public final class MergeMenuScreen extends Screen {
 
     /** Global scale for the complete Right Shift interface; defaults to 50%. */
     private float menuScale() {
-        int configured = MergeClientPvP.number("ui.menu_scale", 575);
-        if (configured <= 100) configured = (int) Math.round(configured * 11.5);
-        return Math.max(575, Math.min(1000, configured)) / 1000.0f;
+        return MenuScale.effective(MergeClientPvP.number("ui.menu_scale", 575), width, height, pw, ph);
+    }
+
+    private void applyTheme() {
+        String themeName = MergeClientPvP.OPTIONS.getProperty("ui.theme", "Vantablack");
+        int customAccent = MergeClientPvP.OPTIONS.containsKey("ui.accent") ? MergeClientPvP.accent() : 0;
+        if (themeName.equals(appliedTheme) && customAccent == appliedCustomAccent) return;
+        MenuPalette.Colors colors = MenuPalette.forName(themeName);
+        PANEL = colors.panel();
+        HEADER = colors.header();
+        CARD = colors.card();
+        CARD_HOVER = colors.hover();
+        LINE = colors.line();
+        TXT = colors.text();
+        DIM = colors.dim();
+        DARK = colors.dark();
+        ON_BG = colors.accent();
+        ON_TXT = colors.onText();
+        OFF_BG = colors.offBackground();
+        OFF_TXT = colors.offText();
+        DANGER = colors.danger();
+        FIELD = colors.field();
+        accent = customAccent != 0 ? customAccent : colors.accent();
+        appliedTheme = themeName;
+        appliedCustomAccent = customAccent;
     }
 
     private double toUiX(double x) {
@@ -404,7 +429,7 @@ public final class MergeMenuScreen extends Screen {
         if (contentH <= viewH) return;
         int barH = Math.max(16, viewH * viewH / contentH);
         int barY = top + (int) ((viewH - barH) * (scrollAnim / (float) Math.max(1, maxScroll)));
-        c.fill(x, top, x + 2, bottom, 0xFF222327);
+        c.fill(x, top, x + 2, bottom, OFF_BG);
         c.fill(x, barY, x + 2, barY + barH, alpha(accent, 200));
     }
 
@@ -428,12 +453,12 @@ public final class MergeMenuScreen extends Screen {
     }
 
     private void extractMenuRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
+        applyTheme();
         mx = (int) Math.round(toUiX(mx));
         my = (int) Math.round(toUiY(my));
         long now = System.nanoTime();
         dt = Math.min(0.05f, (now - lastNanos) / 1.0e9f);
         lastNanos = now;
-        accent = MergeClientPvP.accent();
         hits.clear();
         hoverDesc = null;
 
@@ -457,7 +482,7 @@ public final class MergeMenuScreen extends Screen {
             RenderCompat.translate(m, 0f, (1f - e) * 16f, 0f);
 
             // panel
-            Gfx.round(c, px - 1, py - 1, pw + 2, ph + 2, 8, alpha(0x191919, (int) (255 * e)));
+            Gfx.round(c, px - 1, py - 1, pw + 2, ph + 2, 8, alpha(LINE, (int) (255 * e)));
             Gfx.round(c, px, py, pw, ph, 7, PANEL);
             Gfx.round(c, px + 1, py + 1, pw - 2, headerHeight() - 1, 6, HEADER);
             c.fill(px + 1, py + headerHeight(), px + pw - 1, py + headerHeight() + 1, LINE);
@@ -485,7 +510,7 @@ public final class MergeMenuScreen extends Screen {
         boolean focus = f.isFocused();
         c.enableScissor(x, y - 3, x + w + 1, y + 12);
         if (value.isEmpty() && !focus) {
-            text(c, f.getMessage().getString(), x, y, 0xFF70737C, false);
+            text(c, f.getMessage().getString(), x, y, DIM, false);
         } else {
             int cursor = Math.max(0, Math.min(value.length(), f.getCursorPosition()));
             int before = tw(value.substring(0, cursor));
@@ -506,7 +531,7 @@ public final class MergeMenuScreen extends Screen {
         boolean compact = compactHeader();
         // logo
         rr(c, px + 12, py + 9, 16, 16, accent);
-        ctext(c, "M", px + 20, py + 13, DARK, true);
+        ctext(c, "M", px + 20, py + 13, MenuPalette.textOnAccent(accent), true);
         text(c, compact ? "MERGE" : "MERGECLIENT", px + 34, py + 13, TXT, true);
 
         // tabs
@@ -535,7 +560,7 @@ public final class MergeMenuScreen extends Screen {
         // close
         boolean hc = in(mx, my, px + pw - 28, py + 9, 16, 16);
         float ch = an("close", hc ? 1f : 0f, 18f);
-        rr(c, px + pw - 28, py + 9, 16, 16, mix(0xFF2A2B31, DANGER, ch * 0.85f));
+        rr(c, px + pw - 28, py + 9, 16, 16, mix(OFF_BG, DANGER, ch * 0.85f));
         ctext(c, "×", px + pw - 20, py + 13, mix(DIM, TXT, ch), false);
         hit(px + pw - 28, py + 9, 16, 16, (a, b) -> onClose());
 
@@ -587,7 +612,7 @@ public final class MergeMenuScreen extends Screen {
             float s = an("cat" + name, sel ? 1f : 0f, 16f);
             float h = an("cath" + name, hover ? 1f : 0f, 18f);
             rr(c, x, chipY, w, 14, mix(mix(CARD, CARD_HOVER, h), accent, s));
-            ctext(c, name, x + w / 2, chipY + 3, mix(mix(DIM, TXT, h), DARK, s), false);
+            ctext(c, name, x + w / 2, chipY + 3, mix(mix(DIM, TXT, h), MenuPalette.textOnAccent(accent), s), false);
             final String target = name;
             hit(x, chipY, w, 14, (a, b) -> { cat = target; scroll = 0; scrollAnim = 0; });
             x += w + 4;
@@ -633,8 +658,8 @@ public final class MergeMenuScreen extends Screen {
                 openMod = mod; scroll = 0; scrollAnim = 0; rebuild();
             });
         }
-        Gfx.round(c, x + 9, y + 10, 28, 28, 6, mix(0xFF252630, alpha(accent, 70), ov));
-        Gfx.icon(c, mod.icon(), x + 23, y + 14, mix(0xFF9B9DA8, TXT, ov));
+        Gfx.round(c, x + 9, y + 10, 28, 28, 6, mix(CARD_HOVER, alpha(accent, 70), ov));
+        Gfx.icon(c, mod.icon(), x + 23, y + 14, mix(DIM, TXT, ov));
         int textX = x + 45;
         text(c, ellipsize(mod.name(), Math.max(32, w - 94)), textX, y + 11, TXT, true);
         text(c, ellipsize(mod.desc(), Math.max(32, w - 58)), textX, y + 27, DIM, false);
@@ -716,7 +741,7 @@ public final class MergeMenuScreen extends Screen {
         boolean on = toggleValue(s);
         float v = an("tg" + s.key() + s.label(), on ? 1f : 0f, 16f);
         int sx = right - 28, sy = y + 6;
-        rr(c, sx, sy, 28, 12, mix(0xFF3A3C44, accent, v));
+        rr(c, sx, sy, 28, 12, mix(OFF_BG, accent, v));
         int kx = sx + 2 + Math.round(v * 16);
         rr(c, kx, sy + 2, 8, 8, 0xFFFFFFFF);
         hitClip(x, y, w, h, top, bottom, (a, b) -> MergeClientPvP.setEnabled(s.key(), !toggleValue(s)));
@@ -739,7 +764,7 @@ public final class MergeMenuScreen extends Screen {
         int tx = right - valueW - 8 - trackW, ty = y + 10;
         float frac = (v - s.min()) / (float) Math.max(1, s.max() - s.min());
         float shown = an("sl" + s.key(), frac, 22f);
-        c.fill(tx, ty, tx + trackW, ty + 4, 0xFF3A3C44);
+        c.fill(tx, ty, tx + trackW, ty + 4, OFF_BG);
         c.fill(tx, ty, tx + Math.round(trackW * shown), ty + 4, accent);
         int kx = tx + Math.round(trackW * shown) - 3;
         rr(c, kx, ty - 3, 6, 10, 0xFFFFFFFF);
@@ -763,7 +788,7 @@ public final class MergeMenuScreen extends Screen {
             boolean sel = (pal[i] & 0xFFFFFF) == (current & 0xFFFFFF);
             boolean hover = in(mx, my, sx, sy, size, size);
             float g = an("sw" + s.key() + i, sel ? 1f : hover ? 0.5f : 0f, 18f);
-            if (g > 0.02f) rr(c, sx - 2, sy - 2, size + 4, size + 4, mix(0xFF2A2C32, 0xFFFFFFFF, g));
+            if (g > 0.02f) rr(c, sx - 2, sy - 2, size + 4, size + 4, mix(LINE, 0xFFFFFFFF, g));
             rr(c, sx, sy, size, size, pal[i]);
             final int chosen = pal[i];
             hitClip(sx - 2, sy - 2, size + 4, size + 4, top, bottom, (a, b) -> MergeClientPvP.setNumber(s.key(), chosen));
@@ -784,7 +809,7 @@ public final class MergeMenuScreen extends Screen {
         boolean addHover = in(mx, my, addX, cy0 + 5, addW, 16);
         float ah = an("wpadd", addHover ? 1f : 0f, 18f);
         rr(c, addX, cy0 + 5, addW, 16, mix(accent, 0xFFFFFFFF, ah * 0.18f));
-        ctext(c, "+ ADD", addX + addW / 2, cy0 + 9, DARK, false);
+        ctext(c, "+ ADD", addX + addW / 2, cy0 + 9, MenuPalette.textOnAccent(accent), false);
         hit(addX, cy0 + 5, addW, 16, (a, b) -> addWaypointFromFields(mc));
         if (cw > 560) text(c, "Empty XYZ = your position", cx0 + 294, cy0 + 9, DIM, false);
 
@@ -814,13 +839,13 @@ public final class MergeMenuScreen extends Screen {
         int sy = cy1 - 20;
         c.fill(cx0, sy - 3, cx1, sy - 2, LINE);
         boolean has = selectedWp >= 0 && selectedWp < wps.size();
-        text(c, "COLOR", cx0, sy + 4, has ? DIM : 0xFF5A5D66, false);
+        text(c, "COLOR", cx0, sy + 4, DIM, false);
         fieldBg(c, wpHex, cx0 + 90, sy + 0, 70, 16);
         int ax = cx0 + 166, aw = 52;
         boolean hv = has && in(mx, my, ax, sy, aw, 16);
         float h = an("wpapply", hv ? 1f : 0f, 18f);
-        rrBorder(c, ax, sy, aw, 16, has ? mix(LINE, accent, h) : LINE, has ? mix(CARD, CARD_HOVER, h) : 0xFF18191D);
-        ctext(c, "APPLY", ax + aw / 2, sy + 4, has ? TXT : 0xFF5A5D66, false);
+        rrBorder(c, ax, sy, aw, 16, has ? mix(LINE, accent, h) : LINE, has ? mix(CARD, CARD_HOVER, h) : CARD);
+        ctext(c, "APPLY", ax + aw / 2, sy + 4, has ? TXT : DIM, false);
         hit(ax, sy, aw, 16, (a, b) -> applyHex(mc));
         if (has) {
             var wp = wps.get(selectedWp);
@@ -839,7 +864,7 @@ public final class MergeMenuScreen extends Screen {
         hitClip(x, y, w, h, top, bottom, (a, b) -> selectWaypoint(index));
 
         // icon
-        int color = wp.visible() ? wp.color() : 0xFF44464E;
+        int color = wp.visible() ? wp.color() : OFF_BG;
         rr(c, x + 6, y + 6, 16, 16, color);
         String icon = wp.death() ? "☠" : (wp.name().isEmpty() ? "W" : String.valueOf(Character.toUpperCase(wp.name().charAt(0))));
         ctext(c, icon, x + 14, y + 10, DARK, false);
@@ -859,7 +884,7 @@ public final class MergeMenuScreen extends Screen {
         int tx = x + w - 20;
         boolean th = in(mx, my, tx, y + 7, 14, 14) && hover;
         float t = an("wt" + index, th ? 1f : 0f, 18f);
-        rr(c, tx, y + 7, 14, 14, mix(0xFF2E3037, DANGER, t * 0.9f));
+        rr(c, tx, y + 7, 14, 14, mix(OFF_BG, DANGER, t * 0.9f));
         ctext(c, "×", tx + 7, y + 10, mix(DIM, TXT, t), false);
         hitClip(tx, y + 7, 14, 14, top, bottom, (a, b) -> {
             MergeClientPvP.removeWaypoint(index);
@@ -877,7 +902,7 @@ public final class MergeMenuScreen extends Screen {
         int ex = tx - 18;
         boolean eh = in(mx, my, ex, y + 7, 14, 14) && hover;
         float ev = an("we" + index, eh ? 1f : 0f, 18f);
-        rr(c, ex, y + 7, 14, 14, mix(wp.visible() ? alpha(accent, 255) : 0xFF2E3037, 0xFFFFFFFF, ev * 0.15f));
+        rr(c, ex, y + 7, 14, 14, mix(wp.visible() ? alpha(accent, 255) : OFF_BG, 0xFFFFFFFF, ev * 0.15f));
         ctext(c, wp.visible() ? "●" : "○", ex + 7, y + 10, wp.visible() ? DARK : DIM, false);
         hitClip(ex, y + 7, 14, 14, top, bottom, (a, b) -> MergeClientPvP.setWaypointVisible(index, !wp.visible()));
 
