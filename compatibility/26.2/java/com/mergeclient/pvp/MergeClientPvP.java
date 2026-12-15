@@ -324,6 +324,7 @@ public final class MergeClientPvP implements ClientModInitializer {
         catch (IOException e) {
             System.err.println("[MergeClient PvP] Could not load settings from " + configFile + ": " + e.getMessage());
         }
+        HudScale.migrate(OPTIONS);
         WAYPOINTS.clear();
         int count = number("waypoint.count", 0);
         for (int i = 0; i < count; i++) {

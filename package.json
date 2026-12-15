@@ -34,6 +34,9 @@
     "files": [
       "src/**/*",
       "assets/**/*",
+      "game-mod/src/main/resources/assets/mergeclient_pvp/font/inter_medium.ttf",
+      "game-mod/src/main/resources/assets/mergeclient_pvp/font/inter_bold.ttf",
+      "game-mod/src/main/resources/assets/mergeclient_pvp/font/INTER-LICENSE.txt",
       "pvp-mod/**/*",
       "compatibility/**/*",
       "package.json"

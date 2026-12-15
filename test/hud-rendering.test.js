@@ -16,10 +16,10 @@ const PORTS = [
   }))
 ];
 
-function runJavaHarness(helper, harness) {
+function runJavaHarness(helpers, harness) {
   const output = fs.mkdtempSync(path.join(os.tmpdir(), 'mergeclient-hud-test-'));
   try {
-    execFileSync('javac', ['-d', output, path.join(__dirname, 'fixtures', harness), helper]);
+    execFileSync('javac', ['-d', output, path.join(__dirname, 'fixtures', harness), ...helpers]);
     execFileSync('java', ['-cp', output, `com.mergeclient.pvp.${harness.replace(/\.java$/, '')}`]);
   } finally {
     fs.rmSync(output, { recursive: true, force: true });
@@ -29,16 +29,19 @@ function runJavaHarness(helper, harness) {
 test('saturation calculation covers partial, empty, maximum and invalid hunger slots', () => {
   for (const common of new Set(PORTS.map(port => port.common))) {
     runJavaHarness(
-      path.join(ROOT, common, 'SaturationMeter.java'),
+      [path.join(ROOT, common, 'SaturationMeter.java')],
       'SaturationMeterHarness.java'
     );
   }
 });
 
-test('Keystrokes scale is configurable, independent, and halves rendered dimensions by default', () => {
+test('65-percent global HUD scale applies to every module and preserves local Keystrokes adjustment', () => {
   for (const common of new Set(PORTS.map(port => port.common))) {
     runJavaHarness(
-      path.join(ROOT, common, 'HudScale.java'),
+      [
+        path.join(ROOT, common, 'HudScale.java'),
+        path.join(ROOT, common, 'GuiCoordinates.java')
+      ],
       'HudScaleHarness.java'
     );
   }
@@ -46,10 +49,14 @@ test('Keystrokes scale is configurable, independent, and halves rendered dimensi
     const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
     const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
-    assert.match(hud, /number\("hud\.keystrokes\.scale", 50\)/);
+    assert.match(hud, /number\("hud\.scale", 65\)/);
+    assert.match(hud, /number\("hud\.keystrokes\.scale", 100\)/);
     assert.match(hud, /HudScale\.forElement\(id, hudScale\(\), keystrokesScalePercent\(\)\)/);
+    assert.match(hud, /static int scalePercent\(String id\)/);
     assert.match(hud, /RenderCompat\.scale\(m, scale, scale, 1f\)/);
-    assert.match(menu, /slider\("Keystrokes scale", "hud\.keystrokes\.scale", 25, 200, 50, 1, "%"\)/);
+    assert.match(menu, /slider\("Keystrokes scale", "hud\.keystrokes\.scale", 25, 200, 100, 1, "%"\)/);
+    assert.match(menu, /slider\("HUD scale", "hud\.scale", 25, 200, 65, 1, "%"\)/);
+    assert.match(editor, /PvPHud\.scalePercent\(selected\)/);
     assert.match(editor, /renderedWidth\(e\)/);
     assert.match(editor, /renderedHeight\(e\)/);
   }
@@ -105,17 +112,21 @@ test('Keystrokes has no outer panel and supports true zero-percent fill opacity 
   }
 });
 
-test('Right Shift menu applies centered global scaling with a 50-percent default in every port', () => {
+test('Right Shift menu rendering and input share the centered scale and entrance-offset transform', () => {
   for (const port of PORTS) {
     const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
     assert.ok(menu.includes('number("ui.menu_scale", 50)'));
     assert.ok(menu.includes('RenderCompat.scale(m, uiScale, uiScale, 1f)'));
     assert.ok(menu.includes('toUiX(event.x())') || menu.includes('mx = toUiX(mx)'));
     assert.ok(menu.includes('toUiY(event.y())') || menu.includes('my = toUiY(my)'));
+    assert.ok(menu.includes('GuiCoordinates.toUi(y, height, scale, animationOffsetY())'));
+    assert.ok(menu.includes('private double animationOffsetY()'));
+    assert.ok(menu.includes('hitClip(sx, sy, 30, 12, top, bottom'));
     if (port.source.startsWith('compatibility/')) {
       assert.ok(menu.includes('super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()), doubleClick)'));
       assert.ok(menu.includes('super.mouseDragged(new MouseButtonEvent(mx, my, event.buttonInfo()), dx, dy)'));
-      assert.ok(menu.includes('super.mouseReleased(new MouseButtonEvent(toUiX(event.x()), toUiY(event.y()), event.buttonInfo()))'));
+      assert.match(menu, /super\.mouseReleased\(\s*new MouseButtonEvent\(toUiX\(event\.x\(\)\), toUiY\(event\.y\(\)\), event\.buttonInfo\(\)\)\)/);
+      assert.match(menu, /boolean consumed = super\.mouseReleased/);
     } else {
       assert.match(menu, /mouseReleased\(double mx, double my, int button\) \{\s*mx = toUiX\(mx\);\s*my = toUiY\(my\);/);
     }
@@ -129,11 +140,12 @@ test('1.21.9+ Click-based menu routes forward inverse-scaled coordinates to vani
   assert.ok(build.includes('super.mouseReleased(new Click(mx, my, click.buttonInfo()))'));
 });
 
-test('saturation overlay draws a gold hunger-icon outline instead of a translucent fill', () => {
+test('saturation overlay draws a thin gold marker below each hunger icon', () => {
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
-    assert.ok(mixin.includes('AppleSkin-style saturation cue'));
-    assert.ok(mixin.includes('iconRight - 1, iconBottom - 2'));
+    assert.ok(mixin.includes('SaturationMeter.indicatorWidth(saturation, i, PvPHud.hudScale())'));
+    assert.ok(mixin.includes('top + 9, left + 1 + width, top + 10'));
+    assert.ok(!mixin.includes('iconRight'));
     assert.ok(!mixin.includes('bottom - fillHeight'));
   }
 });

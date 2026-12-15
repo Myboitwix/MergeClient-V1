@@ -48,11 +48,12 @@ public final class PvPHud {
 
     private static final int TILE = 26, TILE_GAP = 2, COLUMNS = 4;
 
-    static int hudScale() { return Math.max(1, Math.min(3, MergeClientPvP.number("hud.scale", 1))); }
-    static int keystrokesScalePercent() { return Math.max(25, Math.min(200, MergeClientPvP.number("hud.keystrokes.scale", 50))); }
+    public static int hudScale() { return Math.max(25, Math.min(200, MergeClientPvP.number("hud.scale", 65))); }
+    static int keystrokesScalePercent() { return Math.max(25, Math.min(200, MergeClientPvP.number("hud.keystrokes.scale", 100))); }
     private static float elementScale(String id) {
         return HudScale.forElement(id, hudScale(), keystrokesScalePercent());
     }
+    static int scalePercent(String id) { return Math.round(elementScale(id) * 100.0f); }
     static int renderedWidth(Element e) { return HudScale.dimension(e.w(), elementScale(e.id())); }
     static int renderedHeight(Element e) { return HudScale.dimension(e.h(), elementScale(e.id())); }
 

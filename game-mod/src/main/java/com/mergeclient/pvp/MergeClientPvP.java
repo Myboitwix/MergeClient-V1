@@ -322,6 +322,7 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static void loadConfig() {
         try { if (Files.exists(configFile)) try (var in = Files.newInputStream(configFile)) { OPTIONS.load(in); } }
         catch (IOException ignored) { }
+        HudScale.migrate(OPTIONS);
         WAYPOINTS.clear();
         int count = number("waypoint.count", 0);
         for (int i = 0; i < count; i++) {

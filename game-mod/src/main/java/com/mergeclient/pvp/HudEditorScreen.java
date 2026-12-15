@@ -40,15 +40,15 @@ public final class HudEditorScreen extends Screen {
     }
 
     private boolean resetButton(double mx, double my) {
-        return mx >= width - 118 && mx < width - 62 && my >= 8 && my < 28;
+        return mx >= width - 118 && mx < width - 62 && my >= 8 && my < 30;
     }
 
     private boolean saveButton(double mx, double my) {
-        return mx >= width - 58 && mx < width - 8 && my >= 8 && my < 28;
+        return mx >= width - 58 && mx < width - 8 && my >= 8 && my < 30;
     }
 
     private boolean closeButton(double mx, double my) {
-        return mx >= width - 140 && mx < width - 122 && my >= 8 && my < 28;
+        return mx >= width - 140 && mx < width - 122 && my >= 8 && my < 30;
     }
 
     private void resetPositions() {
@@ -173,10 +173,8 @@ public final class HudEditorScreen extends Screen {
             Gfx.round(c, x + w - (active ? 16 : 22), ry + 4, 5, 5, 2, 0xFFF5F5F7);
         }
         c.fill(x + 8, scaleY - 2, x + w - 8, scaleY - 1, LINE);
-        boolean keysSelected = "keys".equals(selected);
-        Gfx.text(c, keysSelected ? "KEY SIZE" : "HUD SCALE", x + 10, scaleY + 4, DIM, true);
-        int scale = keysSelected ? PvPHud.keystrokesScalePercent() : PvPHud.hudScale();
-        Gfx.centered(c, keysSelected ? scale + "%" : scale + "x", x + 99, scaleY + 4, TEXT, true);
+        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 4, DIM, true);
+        Gfx.centered(c, PvPHud.scalePercent(selected) + "%", x + 99, scaleY + 4, TEXT, true);
         drawScaleButton(c, x + 124, scaleY + 1, "−", mx, my);
         drawScaleButton(c, x + 143, scaleY + 1, "+", mx, my);
         PvPHud.Element element = elements().stream().filter(e -> e.id().equals(selected)).findFirst().orElse(null);
@@ -219,15 +217,10 @@ public final class HudEditorScreen extends Screen {
             }
             int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
             if (my >= scaleY + 1 && my < scaleY + 14) {
-                if ("keys".equals(selected)) {
-                    if (mx >= panelX + 124 && mx < panelX + 138)
-                        MergeClientPvP.setNumber("hud.keystrokes.scale", Math.max(25, PvPHud.keystrokesScalePercent() - 5));
-                    else if (mx >= panelX + 143 && mx < panelX + 157)
-                        MergeClientPvP.setNumber("hud.keystrokes.scale", Math.min(200, PvPHud.keystrokesScalePercent() + 5));
-                } else if (mx >= panelX + 124 && mx < panelX + 138) {
-                    MergeClientPvP.setNumber("hud.scale", Math.max(1, PvPHud.hudScale() - 1));
+                if (mx >= panelX + 124 && mx < panelX + 138) {
+                    MergeClientPvP.setNumber("hud.scale", Math.max(25, PvPHud.hudScale() - 5));
                 } else if (mx >= panelX + 143 && mx < panelX + 157) {
-                    MergeClientPvP.setNumber("hud.scale", Math.min(3, PvPHud.hudScale() + 1));
+                    MergeClientPvP.setNumber("hud.scale", Math.min(200, PvPHud.hudScale() + 5));
                 }
                 return true;
             }

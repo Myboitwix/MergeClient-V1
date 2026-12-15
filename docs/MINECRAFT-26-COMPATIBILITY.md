@@ -1,6 +1,6 @@
 # Minecraft 26.x compatibility report
 
-Status checked: 2026-12-07
+Status checked: 2026-12-15
 
 ## Build matrix
 
@@ -9,9 +9,9 @@ using official Mojang names. Java 25.0.5 and the Gradle 9.8.2 wrapper were used.
 
 | Minecraft | Java | Gradle | Loom | Fabric Loader | Fabric API | Build/JAR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 26.1 | 25 | 9.8.2 | 1.19.7 | 0.20.1 | 0.155.4+26.1.2 | PASS |
-| 26.2 | 25 | 9.8.2 | 1.19.7 | 0.20.1 | 0.161.1+26.2 | PASS |
-| 26.3 | 25 | 9.8.2 | 1.19.7 | 0.20.1 | 0.168.0+26.3 | PASS |
+| 26.1 | 25 | 9.8.2 | 1.19.7 | 0.20.1 | 0.155.5+26.1.2 | PASS |
+| 26.2 | 25 | 9.8.2 | 1.19.7 | 0.20.1 | 0.161.2+26.2 | PASS |
+| 26.3 | 25 | 9.8.2 | 1.19.7 | 0.20.1 | 0.169.4+26.3 | PASS |
 
 Generated launcher artifacts:
 
@@ -19,7 +19,7 @@ Generated launcher artifacts:
 - `pvp-mod/variants/fabric-26.2.jar`
 - `pvp-mod/variants/fabric-26.3.jar`
 
-For each target, Gradle `build` compiled 22 Java 25 classes. The staging
+For each target, Gradle `build` compiled 26 Java 25 classes. The staging
 validator checked the exact Minecraft, Loader (minimum 0.20.1), and Java
 metadata, required classes, mixin configuration and classes, exact-version
 initializer marker, custom fonts/language resources, and rejected the old
@@ -28,7 +28,7 @@ archive/build checks, not proof that the client loaded the mod successfully.
 
 | Version | Version-specific compatibility adapter | Shared in-game features |
 | --- | --- | --- |
-| 26.1 | `Minecraft.setScreen`, `Gui` HUD mixin, 26.1 input/render signatures | Branded title screen, PvP menu/editor, listed HUD, waypoints, zoom, freelook, fullbright, sprint, fonts/icons, saved settings |
+| 26.1 | `Minecraft.setScreen`, `Gui` HUD mixin, 26.1 input/render signatures | Vanilla title screen with dedicated PvP button row, functional PvP menu/editor, globally scaled HUD, waypoints, zoom, freelook, fullbright, sprint, fonts/icons, saved settings |
 | 26.2 | `Minecraft.gui` screen holder, `Hud` HUD mixin, 26.2 camera/input signatures | Same feature set |
 | 26.3 | `Minecraft.gui` screen holder, `Hud` HUD mixin, 26.3 SDL/input/render signatures | Same feature set |
 
@@ -39,7 +39,9 @@ archive/build checks, not proof that the client loaded the mod successfully.
 - [x] Exact launcher artifact selection/install and missing-artifact behavior
   checked automatically; no cross-version fallback.
 - [x] All eleven 1.21.x JARs and exact Minecraft metadata rebuilt and checked.
-- [x] Title screen customized while retaining vanilla navigation.
+- [x] Extra title-screen branding removed; vanilla navigation retained and PvP button placed in a dedicated row.
+- [x] Global HUD scale defaults to 65%; saturation uses a thin marker outside vanilla hunger sprites.
+- [x] Right Shift menu input uses the inverse of the rendered scale/entrance transform.
 - [ ] Port and visually validate GPU-framegraph motion blur.
 - [ ] Implement and visually validate an in-game custom player-avatar renderer.
 - [ ] Launch each 26.x build in a graphical client; check startup, mixins,
@@ -51,16 +53,20 @@ Separate source adapters are under `compatibility/26.1/java`,
 `compatibility/26.2/java`, and `compatibility/26.3/java`; shared stable code is
 under `compatibility/26-common/java`.
 
-- **Title screen:** a `MergeTitleScreen` subclass replaces the vanilla title
-  screen, keeps vanilla navigation, adds a MergeClient PvP entry button, and
-  applies MergeClient branding. The 26.1 adapter uses `Minecraft.setScreen`;
+- **Title screen:** a `MergeTitleScreen` subclass keeps vanilla navigation,
+  removes the extra MergeClient text label, and adds a centered PvP entry
+  button in a dedicated row below the vanilla controls. The 26.1 adapter uses `Minecraft.setScreen`;
   26.2/26.3 use the newer `Minecraft.gui` screen holder.
 - **PvP menu and HUD editor:** menu tabs, settings, waypoint manager, and
-  draggable HUD positions.
+  draggable HUD positions. Menu hit-testing reverses the same scale and
+  entrance translation used for rendering; editor controls are aligned to
+  their visible bounds.
 - **HUD:** FPS, ping, coordinates, direction, keystrokes, armor, potion
-  effects, actual equipped armor icons and durability values, saturation
-  meters, CPS, duplicate-safe combo, reach, custom crosshair, hit color, clock,
-  and target information.
+  effects, actual equipped armor icons and durability values, a single-pixel
+  gold saturation marker beneath vanilla hunger sprites, CPS, duplicate-safe
+  combo, reach, custom crosshair, hit color, clock, and target information.
+  The configurable global HUD scale defaults to 65% and applies to all
+  modules; the editor reports effective scale.
 - **Menu/editor:** responsive category wrapping, scrollable module cards,
   animated open/close transitions, draggable screen-bounded HUD positions,
   overlap avoidance, and a reset-position action.
@@ -113,11 +119,11 @@ Commands run:
 - `node --test test/combo-tracker.test.js test/pvp-visual-regressions.test.js`
   — **PASS**, 7 tests. Includes compiled Java combo logic, HUD and menu source
   regressions, and checks for the combo guard in all 14 rebuilt JARs.
-- `npm test` — **PASS**, 64 tests, 0 failures.
+- `npm test` — **PASS**, 81 tests, 0 failures.
 - `npm run dist:win` — Windows packaging could not finish: Wine is not
-  installed on this Linux host. `release/win-unpacked` was created and its
-  resources directory contains all fourteen exact-version JARs; the requested
-  NSIS installer was not produced.
+  installed on this Linux host. `release/win-unpacked` was created and
+  verified to contain all fourteen exact-version JARs and the Inter font
+  assets in `app.asar`; the requested NSIS installer was not produced.
 - Runtime environment check — graphical Minecraft play was not available;
   no in-game UI/rendering behavior is certified.
 - The Windows installer has not been built or installed on this Linux host.

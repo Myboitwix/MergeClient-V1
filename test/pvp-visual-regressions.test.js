@@ -54,9 +54,13 @@ test('armor layout and keystrokes controls are configurable on every port', () =
   }
 });
 
-test('AppleSkin-style saturation tint scales cleanly inside native hunger-icon bounds', () => {
+test('saturation is a scaled one-pixel marker outside the vanilla hunger sprites', () => {
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
+    const meterPath = port.source.startsWith('compatibility/')
+      ? 'compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java'
+      : 'game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java';
+    const meter = fs.readFileSync(path.join(ROOT, meterPath), 'utf8');
     assert.match(mixin, /getSaturationLevel\(\)/);
     assert.match(mixin, port.source.startsWith('compatibility/')
       ? /player\.getFoodData\(\)\.getSaturationLevel\(\)/
@@ -64,9 +68,11 @@ test('AppleSkin-style saturation tint scales cleanly inside native hunger-icon b
     assert.match(mixin, /@Inject\(method = "(?:renderFood|extractFood)", at = @At\("TAIL"\), require = 1\)/);
     assert.match(mixin, /saturationInjectionReported/);
     assert.match(mixin, /Saturation HUD render injection executing/);
-    assert.match(mixin, /AppleSkin-style saturation cue/);
-    assert.match(mixin, /iconRight - 1, iconBottom - 2/);
-    assert.match(mixin, /0x00FFD34D/);
+    assert.match(mixin, /SaturationMeter\.indicatorWidth\(saturation, i, PvPHud\.hudScale\(\)\)/);
+    assert.match(mixin, /context\.fill\(left \+ 1, top \+ 9, left \+ 1 \+ width, top \+ 10, 0xD4C89A42\)/);
+    assert.match(meter, /Math\.min\(7, Math\.round\(points \* 3\.5f \* scale\)\)/);
+    assert.doesNotMatch(mixin, /AppleSkin-style saturation cue/);
+    assert.doesNotMatch(mixin, /iconRight/);
     assert.doesNotMatch(mixin, /bottom - fillHeight/);
     assert.doesNotMatch(mixin, /@Inject\(method = "(?:renderFood|extractFood)"[^\n]*require = 0/);
   }
@@ -114,14 +120,15 @@ test('PvP menus use compact proportions and let selected waypoints edit names an
   }
 });
 
-test('HUD studio exposes live element toggles, per-keystrokes scale, selection, and explicit save/reset actions', () => {
+test('HUD studio exposes live element toggles, global scale, selection, and explicit save/reset actions', () => {
   for (const port of PORTS) {
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
     assert.match(editor, /HUD_OPTIONS/);
     assert.match(editor, /hud\.target_info/);
     assert.match(editor, /hud\.scale/);
-    assert.match(editor, /hud\.keystrokes\.scale/);
-    assert.match(editor, /KEY SIZE/);
+    assert.match(editor, /HUD SCALE/);
+    assert.match(editor, /PvPHud\.scalePercent\(selected\)/);
+    assert.match(editor, /MergeClientPvP\.setNumber\("hud\.scale", Math\.max\(25/);
     assert.match(editor, /saveButton/);
     assert.match(editor, /resetPositions/);
     assert.match(editor, /selected = e\.id\(\)/);
@@ -146,6 +153,14 @@ test('compact HUD inspector keeps its click targets aligned with the rendered co
     assert.match(editor, /mx < x \+ 14 && my >= y && my < y \+ 13/);
     assert.match(editor, /my >= scaleY \+ 1 && my < scaleY \+ 14/);
   }
+});
+
+test('26.x title screen keeps vanilla controls, removes extra branding, and positions PvP in its own row', () => {
+  const title = fs.readFileSync(path.join(ROOT, 'compatibility/26-common/java/com/mergeclient/pvp/MergeTitleScreen.java'), 'utf8');
+  assert.match(title, /for \(var child : children\(\)\)/);
+  assert.match(title, /vanillaButton\.getY\(\) \+ vanillaButton\.getHeight\(\) \+ 6/);
+  assert.match(title, /width \/ 2 - 100, buttonY, 200, 20/);
+  assert.doesNotMatch(title, /Gfx\.centered|MERGECLIENT/);
 });
 
 test('the transparent keystrokes layout retains aligned keys and readable live mouse CPS', () => {

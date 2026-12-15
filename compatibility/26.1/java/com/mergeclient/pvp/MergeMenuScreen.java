@@ -47,7 +47,7 @@ public final class MergeMenuScreen extends Screen {
                     toggle("Show click counters", "hud.keystrokes.cps", true),
                     color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
                     color("Key label color", "hud.keystrokes.text_color", 0xFFFFFFFF),
-                    slider("Keystrokes scale", "hud.keystrokes.scale", 25, 200, 50, 1, "%"),
+                    slider("Keystrokes scale", "hud.keystrokes.scale", 25, 200, 100, 1, "%"),
                     slider("Key fill opacity", "hud.keystrokes.opacity", 0, 100, 0, 1, "%"),
                     select("Key style", "hud.keystrokes.style", "flat", "keycap"))),
             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
@@ -85,7 +85,7 @@ public final class MergeMenuScreen extends Screen {
             color("Accent color", "ui.accent", MergeClientPvP.DEFAULT_ACCENT),
             toggle("Anchor HUD to the right", "hud.right", false),
             toggle("Dark background behind HUD text", "hud.background", false),
-            slider("HUD scale", "hud.scale", 1, 3, 1, 1, "x"),
+            slider("HUD scale", "hud.scale", 25, 200, 65, 1, "%"),
             slider("Right Shift menu scale", "ui.menu_scale", 50, 100, 50, 5, "%"));
 
     private static final int[] UI_PALETTE = {
@@ -207,12 +207,20 @@ public final class MergeMenuScreen extends Screen {
 
     private double toUiX(double x) {
         float scale = menuScale();
-        return width * 0.5 + (x - width * 0.5) / scale;
+        return GuiCoordinates.toUi(x, width, scale, 0.0);
     }
 
     private double toUiY(double y) {
         float scale = menuScale();
-        return height * 0.5 + (y - height * 0.5) / scale;
+        return GuiCoordinates.toUi(y, height, scale, animationOffsetY());
+    }
+
+    private double animationOffsetY() {
+        long start = closing ? closingAt : openedAt;
+        float progress = Math.min(1f, (System.currentTimeMillis() - start) / 180f);
+        float eased = 1f - (1f - progress) * (1f - progress) * (1f - progress);
+        float visible = closing ? 1f - eased : eased;
+        return menuScale() * (1f - visible) * 16f;
     }
 
     private void setTab(Tab t) {
@@ -416,7 +424,7 @@ public final class MergeMenuScreen extends Screen {
             ctext(c, names[i], x + w / 2, tabY + 4, mix(DIM, TXT, Math.max(s, h)), true);
             if (!compact) c.fill(x + 4, py + 33, x + w - 4, py + 35, alpha(accent, (int) (255 * s)));
             final Tab target = tabs[i];
-            hit(x, tabY, w, 20, (a, b) -> {
+            hit(x, tabY, w, 17, (a, b) -> {
                 if (target == Tab.HUD) Minecraft.getInstance().setScreen(new HudEditorScreen());
                 else if (tab != target) setTab(target);
             });
@@ -529,7 +537,8 @@ public final class MergeMenuScreen extends Screen {
         rr(c, sx, sy, 30, 12, mix(OFF_BG, ON_BG, ov));
         rr(c, sx + 2 + Math.round(ov * 16), sy + 2, 8, 8, 0xFFFFFFFF);
         text(c, on ? "ON" : "OFF", x + 10, by + 4, mix(OFF_TXT, ON_TXT, ov), true);
-        hitClip(x, y, w, h, top, bottom, (a, b) -> { MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def())); });
+        hitClip(sx, sy, 30, 12, top, bottom,
+                (a, b) -> MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def())));
 
         if (configurable) {
             int gx = sx - 20;
@@ -904,8 +913,14 @@ public final class MergeMenuScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (activeDrag != null) { activeDrag = null; MergeClientPvP.saveConfig(); return true; }
-        return super.mouseReleased(new MouseButtonEvent(toUiX(event.x()), toUiY(event.y()), event.buttonInfo()));
+        boolean consumed = super.mouseReleased(
+                new MouseButtonEvent(toUiX(event.x()), toUiY(event.y()), event.buttonInfo()));
+        if (activeDrag != null) {
+            activeDrag = null;
+            MergeClientPvP.saveConfig();
+            return true;
+        }
+        return consumed;
     }
 
     @Override

@@ -36,6 +36,7 @@ Regression/crash notes:
 - [ ] In the PvP page, install the PvP mod. Compare SHA-256 of the installed `mods\mergeclient-pvp-<version>.jar` with the matching bundled JAR. The hashes must match.
 - [ ] Switch to another 1.21.x patch and repeat. Confirm the prior managed MergeClient JAR is moved to `mods\.mergeclient-disabled\`, the newly selected version alone remains active, and unrelated mods are untouched.
 - [ ] Select an unported version such as 1.8.9. Confirm the launcher does not claim a matching PvP build and does not substitute any 1.21.x or 26.x JAR.
+- [ ] In the installed launcher, confirm the navigation bar remains aligned at both normal and narrow window widths, and that Inter loads locally from the packaged app rather than a network font service.
 
 For PowerShell hash comparison, set both paths for the selected patch:
 
@@ -77,13 +78,14 @@ For each exact 1.21.x patch, use the matching Java 21 Fabric profile and API; fo
 ## C. Feature checks (complete for every row in B)
 
 - [ ] **Startup/mixins:** reach the title screen and enter a world; check `latest.log` for missing mixin targets, failed injections, missing classes/resources, shader compile errors, or repeated rendering exceptions. Save the log.
-- [ ] **Custom GUI:** press Right Shift; confirm the MergeClient menu opens, renders correctly, responds to mouse/keyboard input, and closes. Visit Mods, Customize HUD, Waypoints, Settings, HUD Editor, and every submenu/popup; check consistent spacing, compact controls, hover/selected states, search, scroll behavior, and no clipped or overlapping content. Repeat at a smaller GUI resolution.
-- [ ] **PvP HUD:** check the framed W/A/S/D + SPACE keystrokes card, dedicated LMB/RMB buttons, optional click CPS, FPS, ping, coordinates, direction, actual equipped armor icons and per-piece durability, potion effects, AppleSkin-style saturation tint, clock, combo/target readouts, and crosshair. Verify values update; toggle widgets and test anchor/scale controls.
+- [ ] **Custom GUI:** press Right Shift; confirm the MergeClient menu opens, renders correctly, responds to mouse/keyboard input, and closes. Test module switches, gear buttons, Customize HUD, Mods, Waypoints, Settings, category tabs, search, HUD Editor, and every submenu/popup. Confirm each visible control's hitbox matches it at the current GUI scale, including during the opening/closing animation. Repeat at a smaller GUI resolution.
+- [ ] **PvP HUD:** check the framed W/A/S/D + SPACE keystrokes card, dedicated LMB/RMB buttons, optional click CPS, FPS, ping, coordinates, direction, actual equipped armor icons and per-piece durability, potion effects, the saturation marker, clock, combo/target readouts, and crosshair. Verify values update; toggle widgets and test anchor/scale controls.
 - [ ] **Armor HUD layouts:** switch between horizontal and vertical layouts, equip/remove pieces and verify only equipped armor icons appear, no empty labels/placeholders render, durability indicators update, and the HUD hides with no armor outside editor preview.
 - [ ] **Keystrokes HUD:** verify the compact framed card, W above A/S/D, SPACE below, a separate aligned LMB/RMB column, readable CPS labels, subtle black-and-purple styling, smooth press/release feedback, and CPS visibility setting.
 - [ ] **Combo regression:** verify one registered hit increments once, a missed attack resets the count, switching targets resets to one, and timeout clears the count.
-- [ ] **Saturation:** compare the translucent gold AppleSkin-style fill at several saturation levels; confirm each fill stays clipped inside its vanilla hunger icon, remains readable over the food texture, and changes promptly as saturation is consumed.
-- [ ] **HUD/editor persistence:** drag every HUD element, including both new layouts, verify outlines and screen bounds, test overlap avoidance and Reset Positions, then restart Minecraft and confirm positions and selected layouts persist/reset correctly.
+- [ ] **Saturation:** test zero, partial, and full saturation while hunger is not full; confirm a thin, subtle gold marker aligns beneath the vanilla hunger icons, does not cover or distort them, and updates promptly as saturation changes.
+- [ ] **HUD scale/editor persistence:** confirm the global default is 65%, adjust it, and verify every enabled HUD module changes size proportionally without distorted text/icons. Confirm the editor readout matches effective rendered scale, including Keystrokes' local multiplier. Drag every HUD element, verify outlines and screen bounds, test overlap avoidance and Reset Positions, then restart Minecraft and confirm settings persist/reset correctly.
+- [ ] **Title screen:** confirm the extra purple MERGECLIENT text is absent, vanilla buttons remain, and the MergeClient PvP button is centered in its own row without overlapping Options or Quit Game; click it at multiple window sizes.
 - [ ] **Waypoints:** create a named waypoint at the current location, move away, and check its distance/directional indicator. Check compact rows, aligned text, color selector and button sizing, and no clipping at smaller resolutions. Re-enter the world and confirm save/load, edit, color change, selection, and removal behavior.
 - [ ] **Freelook:** activate and move the camera while confirming the player movement/body direction remains unchanged; release/reset and confirm camera orientation returns without a stuck state.
 - [ ] **Zoom:** activate/release repeatedly while moving and using the mouse; confirm magnification and return behavior are smooth and do not leave sensitivity/FOV altered.
@@ -98,9 +100,10 @@ For each exact 1.21.x patch, use the matching Java 21 Fabric profile and API; fo
 
 | Evidence type | Current status |
 |---|---|
-| JAR metadata, bytecode, declared resources and mixin classes | Structurally audited for all 11 variants; not gameplay certification |
-| Launcher unit tests | Pass (includes exact variant selection, no neighboring-version fallback, and copy/disable behavior) |
-| Installed Windows NSIS application | Not tested; installer not yet built on Windows |
+| JAR metadata, bytecode, declared resources and mixin classes | Structurally audited for all 14 variants; not gameplay certification |
+| Automated test suite | Pass: 81 tests, 0 failures |
+| Windows app packaging | `release/win-unpacked` contains all fourteen exact-version JARs and packaged Inter font assets in `app.asar`; this is not an installer |
+| Windows NSIS installer | Not produced: Linux packaging attempt stopped because Wine is unavailable; no Windows installation test |
 | Gameplay/features on graphical Windows | Not tested |
 | 1.21.5 headless launch attempt | Fabric and MergeClient loaded and three mixins applied; GLFW stopped before renderer/world startup because the host has no display |
 

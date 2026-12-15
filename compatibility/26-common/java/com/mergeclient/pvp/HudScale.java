@@ -1,13 +1,28 @@
 package com.mergeclient.pvp;
 
+import java.util.Properties;
+
 final class HudScale {
     private HudScale() {}
 
-    static float forElement(String id, int hudScale, int keystrokesPercent) {
-        float global = Math.max(1, Math.min(3, hudScale));
+    static float forElement(String id, int hudScalePercent, int keystrokesPercent) {
+        float global = Math.max(25, Math.min(200, hudScalePercent)) / 100.0f;
         if (!"keys".equals(id)) return global;
         int percent = Math.max(25, Math.min(200, keystrokesPercent));
-        return percent / 100.0f;
+        return global * percent / 100.0f;
+    }
+
+    static void migrate(Properties options) {
+        if ("2".equals(options.getProperty("hud.scale.migration"))) return;
+        try {
+            int previous = Integer.parseInt(options.getProperty("hud.scale", ""));
+            if (previous >= 1 && previous <= 3)
+                options.setProperty("hud.scale", Integer.toString(Math.min(200, previous * 100)));
+        } catch (NumberFormatException ignored) {
+        }
+        if ("50".equals(options.getProperty("hud.keystrokes.scale")))
+            options.setProperty("hud.keystrokes.scale", "100");
+        options.setProperty("hud.scale.migration", "2");
     }
 
     static int dimension(int size, float scale) {

@@ -7,6 +7,8 @@ public final class SaturationMeterHarness {
         check(SaturationMeter.indicatorWidth(0.5f, 0) == 2, "Partial saturation rounds to visible pixels");
         check(SaturationMeter.indicatorWidth(1.0f, 0) == 4, "One saturation point");
         check(SaturationMeter.indicatorWidth(2.0f, 0) == 7, "One full food icon");
+        check(SaturationMeter.indicatorWidth(2.0f, 0, 65) == 5, "Global HUD scale applies to saturation");
+        check(SaturationMeter.indicatorWidth(2.0f, 0, 200) == 7, "Saturation remains within native icon bounds");
         check(SaturationMeter.indicatorWidth(2.5f, 1) == 2, "Fractional saturation advances to the next icon");
         check(SaturationMeter.indicatorWidth(2.0f, 1) == 0, "Saturation is assigned to the rightmost icon first");
         check(SaturationMeter.indicatorWidth(20.0f, 9) == 7, "Maximum saturation fills all ten indicators");
