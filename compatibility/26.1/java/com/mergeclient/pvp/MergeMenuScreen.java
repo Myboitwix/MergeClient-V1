@@ -887,8 +887,6 @@ public final class MergeMenuScreen extends Screen {
         if (closing) return true;
         double mx = toUiX(event.x()), my = toUiY(event.y());
         int button = event.button();
-        if (super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()), doubleClick)) return true;
-        setFocused(null);
         if (button == 0) {
             for (int i = hits.size() - 1; i >= 0; i--) {
                 Hit h = hits.get(i);
@@ -899,7 +897,8 @@ public final class MergeMenuScreen extends Screen {
                 }
             }
         }
-        return false;
+        setFocused(null);
+        return super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()), doubleClick);
     }
 
     @Override

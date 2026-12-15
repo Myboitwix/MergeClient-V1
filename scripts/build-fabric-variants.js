@@ -186,10 +186,10 @@ function patch2111Sources(version) {
       source = copy(source, 'import net.minecraft.client.gui.DrawContext;', 'import net.minecraft.client.gui.DrawContext;\nimport net.minecraft.client.gui.Click;', file);
       source = copy(source, 'public boolean mouseClicked(double mx, double my, int button) {',
         'public boolean mouseClicked(Click click, boolean doubled) {\n        double mx = click.x(), my = click.y();\n        int button = click.button();', file);
-      source = copy(source, 'if (super.mouseClicked(mx, my, button)) return true;',
-        'if (super.mouseClicked(new Click(mx, my, click.buttonInfo()), doubled)) return true;', file);
+      source = copy(source, 'setFocused(null);\n        return super.mouseClicked(mx, my, button);',
+        'setFocused(null);\n        return super.mouseClicked(new Click(mx, my, click.buttonInfo()), doubled);', file);
       source = copy(source, 'public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {',
-        'public boolean mouseDragged(Click click, double dx, double dy) {\n        double mx = click.x() + dx, my = click.y() + dy;\n        int button = click.button();', file);
+        'public boolean mouseDragged(Click click, double dx, double dy) {\n        double mx = toUiX(click.x()), my = toUiY(click.y());\n        dx /= menuScale();\n        dy /= menuScale();\n        int button = click.button();', file);
       source = copy(source, 'return super.mouseDragged(mx, my, button, dx, dy);',
         'return super.mouseDragged(new Click(mx, my, click.buttonInfo()), dx, dy);', file);
       source = copy(source, 'public boolean mouseReleased(double mx, double my, int button) {',

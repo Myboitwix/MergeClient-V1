@@ -122,6 +122,10 @@ test('Right Shift menu rendering and input share the centered scale and entrance
     assert.ok(menu.includes('GuiCoordinates.toUi(y, height, scale, animationOffsetY())'));
     assert.ok(menu.includes('private double animationOffsetY()'));
     assert.ok(menu.includes('hitClip(sx, sy, 30, 12, top, bottom'));
+    const hitLoop = menu.indexOf('for (int i = hits.size() - 1');
+    const vanillaClick = menu.indexOf('super.mouseClicked', hitLoop);
+    assert.ok(hitLoop >= 0, `${port.source} must have a custom hit loop`);
+    assert.ok(vanillaClick > hitLoop, `${port.source} must route custom hits before vanilla child widgets`);
     if (port.source.startsWith('compatibility/')) {
       assert.ok(menu.includes('super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()), doubleClick)'));
       assert.ok(menu.includes('super.mouseDragged(new MouseButtonEvent(mx, my, event.buttonInfo()), dx, dy)'));
@@ -138,6 +142,7 @@ test('1.21.9+ Click-based menu routes forward inverse-scaled coordinates to vani
   assert.ok(build.includes('super.mouseClicked(new Click(mx, my, click.buttonInfo()), doubled)'));
   assert.ok(build.includes('super.mouseDragged(new Click(mx, my, click.buttonInfo()), dx, dy)'));
   assert.ok(build.includes('super.mouseReleased(new Click(mx, my, click.buttonInfo()))'));
+  assert.ok(build.includes('double mx = toUiX(click.x()), my = toUiY(click.y());'));
 });
 
 test('saturation overlay draws a thin gold marker below each hunger icon', () => {
