@@ -41,6 +41,32 @@ public final class HudEditorScreen extends Screen {
                 && my >= e.y() && my < e.y() + PvPHud.renderedHeight(e);
     }
 
+    private int[] inspectorPosition(List<PvPHud.Element> elements) {
+        int panelWidth = 166, panelHeight = 26 + HUD_OPTIONS.size() * 12 + 48;
+        int[] xs = {8, Math.max(8, (width - panelWidth) / 2), Math.max(8, width - panelWidth - 8)};
+        int[] ys = {30, Math.max(30, height - panelHeight - 4)};
+        int bestX = xs[0], bestY = ys[0];
+        long leastOverlap = Long.MAX_VALUE;
+        for (int candidateX : xs) {
+            for (int candidateY : ys) {
+                long overlap = 0;
+                for (PvPHud.Element element : elements) {
+                    int left = Math.max(candidateX, element.x());
+                    int top = Math.max(candidateY, element.y());
+                    int right = Math.min(candidateX + panelWidth, element.x() + PvPHud.renderedWidth(element));
+                    int bottom = Math.min(candidateY + panelHeight, element.y() + PvPHud.renderedHeight(element));
+                    if (right > left && bottom > top) overlap += (long) (right - left) * (bottom - top);
+                }
+                if (overlap < leastOverlap) {
+                    leastOverlap = overlap;
+                    bestX = candidateX;
+                    bestY = candidateY;
+                }
+            }
+        }
+        return new int[]{bestX, bestY};
+    }
+
     private boolean resetButton(double mx, double my) {
         return mx >= width - 118 && mx < width - 62 && my >= 8 && my < 30;
     }
@@ -64,6 +90,7 @@ public final class HudEditorScreen extends Screen {
         c.fill(0, 0, width, height, 0xA00C0D12);
         List<PvPHud.Element> visibleElements = elements();
         for (PvPHud.Element e : visibleElements) {
+            if (e.id().equals(selected)) continue;
             PvPHud.drawElement(MinecraftClient.getInstance(), c, e);
             boolean hot = !e.id().equals(selected) && (e.id().equals(dragging)
                     || (dragging == null && over(e, mx, my)));
@@ -73,6 +100,7 @@ public final class HudEditorScreen extends Screen {
         PvPHud.Element selectedElement = visibleElements.stream()
                 .filter(element -> element.id().equals(selected)).findFirst().orElse(null);
         if (selectedElement != null) {
+            PvPHud.drawElement(MinecraftClient.getInstance(), c, selectedElement);
             c.drawBorder(selectedElement.x() - 2, selectedElement.y() - 2,
                     PvPHud.renderedWidth(selectedElement) + 4, PvPHud.renderedHeight(selectedElement) + 4,
                     MergeClientPvP.accent());
@@ -94,10 +122,11 @@ public final class HudEditorScreen extends Screen {
     }
 
     private void drawInspector(DrawContext c, int mx, int my) {
-        int x = 8, w = 166, header = 26, row = 12;
+        int[] position = inspectorPosition(elements());
+        int x = position[0], w = 166, header = 26, row = 12;
         int listHeight = HUD_OPTIONS.size() * row;
         int panelHeight = header + listHeight + 48;
-        int y = Math.max(30, Math.min(38, height - panelHeight - 4));
+        int y = position[1];
         int scaleY = y + header + listHeight + 6;
         Gfx.round(c, x, y, w, panelHeight, 7, PANEL);
         Gfx.text(c, "HUD ELEMENTS", x + 10, y + 5, TEXT, true);
@@ -149,28 +178,28 @@ public final class HudEditorScreen extends Screen {
                 MergeClientPvP.saveConfig();
                 return true;
             }
-            int panelX = 8, panelY = Math.max(30, Math.min(38, height - (26 + HUD_OPTIONS.size() * 12 + 48) - 4));
-            int panelW = 166, header = 26, rowH = 12, panelHeight = header + HUD_OPTIONS.size() * rowH + 48;
-            if (mx >= panelX && mx < panelX + panelW && my >= panelY && my < panelY + panelHeight) {
-                if (mx >= panelX + 6 && mx < panelX + panelW - 6
+            int[] panel = inspectorPosition(elements());
+            int panelX = panel[0], panelY = panel[1], panelW = 166, header = 26, rowH = 12;
+            if (mx >= panelX + 6 && mx < panelX + panelW - 6
                     && my >= panelY + header && my < panelY + header + HUD_OPTIONS.size() * rowH) {
-                    int index = (int) (my - panelY - header) / rowH;
-                    HudOption option = HUD_OPTIONS.get(index);
-                    selected = option.id();
-                    if (mx >= panelX + panelW - 30)
-                        MergeClientPvP.setEnabled(option.key(),
-                                !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                int index = (int) (my - panelY - header) / rowH;
+                HudOption option = HUD_OPTIONS.get(index);
+                selected = option.id();
+                if (mx >= panelX + panelW - 30)
+                    MergeClientPvP.setEnabled(option.key(),
+                            !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                return true;
+            }
+            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
+            if (my >= scaleY + 1 && my < scaleY + 14) {
+                if (mx >= panelX + 124 && mx < panelX + 138) {
+                    MergeClientPvP.setNumber("hud.scale", Math.max(25, PvPHud.hudScale() - 5));
                     return true;
                 }
-                int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
-                if (my >= scaleY + 1 && my < scaleY + 14) {
-                    if (mx >= panelX + 124 && mx < panelX + 138) {
-                        MergeClientPvP.setNumber("hud.scale", Math.max(25, PvPHud.hudScale() - 5));
-                    } else if (mx >= panelX + 143 && mx < panelX + 157) {
-                        MergeClientPvP.setNumber("hud.scale", Math.min(200, PvPHud.hudScale() + 5));
-                    }
+                if (mx >= panelX + 143 && mx < panelX + 157) {
+                    MergeClientPvP.setNumber("hud.scale", Math.min(200, PvPHud.hudScale() + 5));
+                    return true;
                 }
-                return true;
             }
             List<PvPHud.Element> list = elements();
             for (int i = list.size() - 1; i >= 0; i--) {
@@ -191,7 +220,7 @@ public final class HudEditorScreen extends Screen {
         if (dragging != null) {
             PvPHud.Element selected = elements().stream().filter(e -> e.id().equals(dragging)).findFirst().orElse(null);
             if (selected == null) return true;
-            int[] position = HudScale.clampPosition((int) mx - offsetX, (int) my - offsetY,
+            int[] position = HudScale.dragPosition((int) mx, (int) my, offsetX, offsetY,
                     width, height, PvPHud.renderedWidth(selected), PvPHud.renderedHeight(selected));
             MergeClientPvP.setNumberQuiet("hud.pos." + dragging + ".x", position[0]);
             MergeClientPvP.setNumberQuiet("hud.pos." + dragging + ".y", position[1]);

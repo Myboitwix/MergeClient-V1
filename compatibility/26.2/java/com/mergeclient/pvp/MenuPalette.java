@@ -4,8 +4,8 @@ import java.util.List;
 
 final class MenuPalette {
     static final List<String> NAMES = List.of(
-            "Vantablack", "Obsidian", "Carbon", "Blood Red", "Crimson", "Emerald",
-            "Ocean Blue", "Arctic", "Pure White", "Monochrome", "Gold", "Midnight");
+            "Vantablack", "Midnight", "Ocean", "Emerald", "Crimson", "Blood",
+            "Gold", "Arctic", "Monochrome", "Pure White", "Obsidian", "Carbon");
 
     record Colors(int panel, int header, int card, int hover, int line, int text, int dim,
                   int dark, int accent, int onText, int offBackground, int offText,
@@ -21,7 +21,7 @@ final class MenuPalette {
             case "Carbon" -> colors(0xFF151719, 0xFF1C1F22, 0xFF25292D, 0xFF30353A, 0xFF3D4349,
                     0xFFF1F2F3, 0xFFB4BAC0, 0xFF121416, 0xFF9BA4AC, 0xFFF1F2F3, 0xFF34393E,
                     0xFFD0D3D6, 0xFFD55353, 0xFF202427);
-            case "Blood Red" -> colors(0xFF090707, 0xFF120909, 0xFF1A0E0E, 0xFF251212, 0xFF3C1A1A,
+            case "Blood" -> colors(0xFF090707, 0xFF120909, 0xFF1A0E0E, 0xFF251212, 0xFF3C1A1A,
                     0xFFF5EDED, 0xFFC4AAAA, 0xFF080606, 0xFFB43B3B, 0xFFF5EDED, 0xFF291313,
                     0xFFD8BFC0, 0xFFFF6464, 0xFF160B0B);
             case "Crimson" -> colors(0xFF080609, 0xFF10080D, 0xFF190D14, 0xFF25111B, 0xFF3A1A29,
@@ -30,7 +30,7 @@ final class MenuPalette {
             case "Emerald" -> colors(0xFF060908, 0xFF09120E, 0xFF0F1A14, 0xFF14251C, 0xFF203B2D,
                     0xFFEDF5F0, 0xFFA9BEB1, 0xFF050806, 0xFF26754F, 0xFFEDF5F0, 0xFF17271E,
                     0xFFC2D1C7, 0xFFE45C5C, 0xFF0B1510);
-            case "Ocean Blue" -> colors(0xFF06090C, 0xFF09121A, 0xFF0E1B25, 0xFF142634, 0xFF203B4C,
+            case "Ocean" -> colors(0xFF06090C, 0xFF09121A, 0xFF0E1B25, 0xFF142634, 0xFF203B4C,
                     0xFFEAF4FA, 0xFFA9C0CE, 0xFF05080B, 0xFF246A94, 0xFFEAF4FA, 0xFF172B39,
                     0xFFC5D5DF, 0xFFE45C5C, 0xFF0A1720);
             case "Arctic" -> colors(0xFFF1F5F8, 0xFFE6EDF2, 0xFFFFFFFF, 0xFFEAF2F8, 0xFFC3CFD8,

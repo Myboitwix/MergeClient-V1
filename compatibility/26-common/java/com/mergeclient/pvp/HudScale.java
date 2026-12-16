@@ -34,4 +34,10 @@ final class HudScale {
         int maxY = Math.max(0, screenHeight - elementHeight);
         return new int[]{Math.max(0, Math.min(maxX, x)), Math.max(0, Math.min(maxY, y))};
     }
+
+    static int[] dragPosition(int mouseX, int mouseY, int offsetX, int offsetY,
+                              int screenWidth, int screenHeight, int elementWidth, int elementHeight) {
+        return clampPosition(mouseX - offsetX, mouseY - offsetY,
+                screenWidth, screenHeight, elementWidth, elementHeight);
+    }
 }

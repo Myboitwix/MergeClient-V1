@@ -1,11 +1,15 @@
 package com.mergeclient.pvp;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public final class MenuAndHudEditorHarness {
     public static void main(String[] args) {
         require(MenuPalette.NAMES.size() == 12, "There must be exactly twelve menu themes.");
+        require(MenuPalette.NAMES.equals(List.of("Vantablack", "Midnight", "Ocean", "Emerald", "Crimson", "Blood",
+                        "Gold", "Arctic", "Monochrome", "Pure White", "Obsidian", "Carbon")),
+                "Theme names and order must match the requested identities.");
         Set<Integer> backgrounds = new HashSet<>();
         Set<Integer> accents = new HashSet<>();
         for (String name : MenuPalette.NAMES) {
@@ -41,6 +45,12 @@ public final class MenuAndHudEditorHarness {
         int[] overlap = HudScale.clampPosition(50, 50, 800, 600, 100, 100);
         require(overlap[0] == 50 && overlap[1] == 50,
                 "HUD positions must not be displaced to avoid overlapping another element.");
+        int[] dragged = HudScale.dragPosition(157, 213, 7, 13, 800, 600, 100, 100);
+        require(dragged[0] == 150 && dragged[1] == 200,
+                "Dragging must preserve the initial cursor-to-element offset.");
+        int[] draggedToEdge = HudScale.dragPosition(799, 599, 7, 13, 800, 600, 100, 100);
+        require(draggedToEdge[0] == 700 && draggedToEdge[1] == 500,
+                "Dragging must keep the full element reachable at screen edges.");
     }
 
     private static void require(boolean condition, String message) {

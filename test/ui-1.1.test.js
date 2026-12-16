@@ -115,6 +115,17 @@ test('launcher navbar uses responsive SVG navigation and packaged Inter typograp
   assert.match(navbar, /grid-template-columns: minmax\(0, auto\) minmax\(0, 1fr\) auto auto/);
   assert.match(navbar, /\.tab\.active::after/);
   assert.match(navbar, /\.tab:focus-visible/);
+  const nav = html.match(/<nav class="tabs"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(nav, 'Main navigation must exist');
+  const buttons = [...nav.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)];
+  assert.equal(buttons.length, 7, 'Each navigation page must have one button');
+  for (const [, contents] of buttons) {
+    assert.match(contents, /^<span>[^<]+<\/span>$/, 'Navigation item must contain only its text label; CSS supplies its sole icon');
+  }
+  assert.doesNotMatch(nav, /[◈⚔▦▧⬡♙⚙]/, 'Unicode glyphs must not duplicate the SVG icons');
+  assert.match(navbar, /grid-template-columns: minmax\(120px, auto\) minmax\(0, 1fr\) 34px auto/);
+  assert.match(navbar, /@media \(max-width: 640px\)/);
+  assert.doesNotMatch(navbar, /\.tab\s*\{[^}]*font-size:\s*11px/s, 'Parent tab font-size must not expose direct icon text nodes');
   assert.doesNotMatch(css, /@import url\('https:\/\/fonts\.googleapis\.com/);
   for (const asset of [
     'game-mod/src/main/resources/assets/mergeclient_pvp/font/inter_medium.ttf',

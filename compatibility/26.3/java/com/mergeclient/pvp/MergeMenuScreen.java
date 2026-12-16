@@ -147,7 +147,10 @@ public final class MergeMenuScreen extends Screen {
         ctext(c, s.options().get(index).toUpperCase(Locale.ROOT) + "  v", bx + bw / 2, by + 3, TXT, false);
         hitClip(bx, by, bw, bh, top, bottom, (a, b) -> {
             int currentIndex = s.options().indexOf(MergeClientPvP.OPTIONS.getProperty(s.key(), s.options().get(0)));
-            MergeClientPvP.OPTIONS.setProperty(s.key(), s.options().get((currentIndex + 1 + s.options().size()) % s.options().size()));
+            String nextValue = s.options().get((currentIndex + 1 + s.options().size()) % s.options().size());
+            MergeClientPvP.OPTIONS.setProperty(s.key(), nextValue);
+            if ("ui.theme".equals(s.key()))
+                MergeClientPvP.OPTIONS.setProperty("ui.accent", Integer.toString(MenuPalette.forName(nextValue).accent()));
             MergeClientPvP.saveConfig();
         });
     }
@@ -621,8 +624,8 @@ public final class MergeMenuScreen extends Screen {
         int top = cy0 + chipRows * 18 + 2, bottom = cy1;
         List<Mod> list = filtered();
         int gap = 8;
-        int cols = Math.min(3, Math.max(1, (cw + gap) / (180 + gap)));
-        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 60;
+        int cols = Math.min(2, Math.max(1, (cw + gap) / (240 + gap)));
+        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 72;
         int rows = (list.size() + cols - 1) / cols;
         int contentH = rows * (cardH + gap) - gap;
         maxScroll = Math.max(0, contentH - (bottom - top));
@@ -661,8 +664,8 @@ public final class MergeMenuScreen extends Screen {
         Gfx.round(c, x + 9, y + 10, 28, 28, 6, mix(CARD_HOVER, alpha(accent, 70), ov));
         Gfx.icon(c, mod.icon(), x + 23, y + 14, mix(DIM, TXT, ov));
         int textX = x + 45;
-        text(c, ellipsize(mod.name(), Math.max(32, w - 94)), textX, y + 11, TXT, true);
-        text(c, ellipsize(mod.desc(), Math.max(32, w - 58)), textX, y + 27, DIM, false);
+        text(c, ellipsize(mod.name(), Math.max(32, w - 58)), textX, y + 11, TXT, true);
+        drawCardDescription(c, mod.desc(), textX, y + 27, Math.max(32, w - 58));
 
         boolean configurable = !mod.settings().isEmpty();
         int by = y + h - 20;
@@ -681,6 +684,20 @@ public final class MergeMenuScreen extends Screen {
             hitClip(gx, by, 16, 16, top, bottom, (a, b) -> { openMod = mod; scroll = 0; scrollAnim = 0; rebuild(); });
             if (gh) hoverDesc = "Open " + mod.name() + " settings";
         }
+    }
+
+    private void drawCardDescription(GuiGraphicsExtractor c, String description, int x, int y, int maxWidth) {
+        String first = "", second = "";
+        for (String word : description.split("\\s+")) {
+            String next = first.isEmpty() ? word : first + " " + word;
+            if (tw(next) <= maxWidth) {
+                first = next;
+            } else {
+                second = second.isEmpty() ? word : second + " " + word;
+            }
+        }
+        text(c, ellipsize(first, maxWidth), x, y, DIM, false);
+        if (!second.isEmpty()) text(c, ellipsize(second, maxWidth), x, y + 10, DIM, false);
     }
 
     private void drawModSettings(GuiGraphicsExtractor c, int mx, int my) {

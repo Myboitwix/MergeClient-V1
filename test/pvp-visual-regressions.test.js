@@ -96,7 +96,8 @@ test('HUD editor clamps positions without forcing them away from overlaps and pe
   for (const port of PORTS) {
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
     const scale = fs.readFileSync(path.join(ROOT, port.common, 'HudScale.java'), 'utf8');
-    assert.match(editor, /HudScale\.clampPosition/);
+    assert.match(editor, /HudScale\.dragPosition/);
+    assert.match(scale, /static int\[\] dragPosition/);
     assert.match(scale, /Math\.max\(0, Math\.min\(maxX/);
     assert.doesNotMatch(editor, /nonOverlappingPosition|candidateXs|candidateYs|overlapArea/);
     assert.match(editor, /resetPositions/);
@@ -113,7 +114,7 @@ test('PvP menus use compact proportions and let selected waypoints edit names an
     const client = fs.readFileSync(path.join(ROOT, port.source, 'MergeClientPvP.java'), 'utf8');
     assert.match(menu, /Math\.min\(width - 28, 720\)/);
     assert.match(menu, /Math\.min\(height - 24, 420\)/);
-    assert.match(menu, /cardH = 60/);
+    assert.match(menu, /cardH = 72/);
     assert.match(menu, /CUSTOMIZE HUD/);
     assert.match(menu, /hit\(saveX, sy, saveW, 16, \(a, b\) -> saveWaypointFromFields\(mc\)\)/);
     assert.match(menu, /wpX\.set(?:Text|Value)\(Double\.toString\(waypoint\.x\(\)\)\)/);
@@ -150,9 +151,9 @@ test('rounded UI geometry uses equal physical-pixel normalization on every sourc
 test('compact HUD inspector keeps its click targets aligned with the rendered controls', () => {
   for (const port of PORTS) {
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
-    assert.match(editor, /int x = 8, w = 166, header = 26, row = 12/);
-    assert.match(editor, /height - panelHeight - 4/);
-    assert.match(editor, /int panelX = 8, panelY = Math\.max\(30, Math\.min\(38, height - \(26 \+ HUD_OPTIONS\.size\(\) \* 12 \+ 48\) - 4\)\)/);
+    assert.match(editor, /int x = position\[0\], w = 166, header = 26, row = 12/);
+    assert.match(editor, /Math\.max\(30, height - panelHeight - 4\)/);
+    assert.match(editor, /int\[\] panel = inspectorPosition\(elements\(\)\)/);
     assert.match(editor, /mx < x \+ 14 && my >= y && my < y \+ 13/);
     assert.match(editor, /my >= scaleY \+ 1 && my < scaleY \+ 14/);
   }
@@ -192,8 +193,8 @@ test('Right Shift menus apply selectable themes without changing geometry or ani
     assert.match(menu, /select\("Menu theme", "ui\.theme", MenuPalette\.NAMES\)/);
     assert.match(menu, /applyTheme\(\)/);
     assert.match(menu, /getProperty\("ui\.theme", "Vantablack"\)/);
-    assert.match(palette, /"Vantablack".*?"Obsidian".*?"Carbon".*?"Blood Red".*?"Crimson"/s);
-    assert.match(palette, /"Emerald".*?"Ocean Blue".*?"Arctic".*?"Pure White".*?"Monochrome".*?"Gold".*?"Midnight"/s);
+    assert.match(palette, /"Vantablack".*?"Midnight".*?"Ocean".*?"Emerald".*?"Crimson".*?"Blood"/s);
+    assert.match(palette, /"Gold".*?"Arctic".*?"Monochrome".*?"Pure White".*?"Obsidian".*?"Carbon"/s);
     assert.match(menu, /pw = Math\.max\(0, Math\.min\(width - 28, 720\)\)/);
     assert.match(menu, /ph = Math\.max\(0, Math\.min\(height - 24, 420\)\)/);
     assert.match(menu, /closing \? 1f - eased : eased/);
