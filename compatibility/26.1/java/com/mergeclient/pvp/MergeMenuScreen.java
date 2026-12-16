@@ -93,6 +93,8 @@ public final class MergeMenuScreen extends Screen {
             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
             slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
 
+    private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()
+            .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();
     private static final int[] UI_PALETTE = {
             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
             0xFFAD75F0, 0xFFE0B7FF, 0xFF6741A5, 0xFFF2F3F5
@@ -592,17 +594,24 @@ public final class MergeMenuScreen extends Screen {
     }
 
     private void drawCardDescription(GuiGraphicsExtractor c, String description, int x, int y, int maxWidth) {
+        final float descriptionScale = 1.10f;
+        int wrapWidth = Math.max(24, (int) (maxWidth / descriptionScale));
         String first = "", second = "";
         for (String word : description.split("\\s+")) {
             String next = first.isEmpty() ? word : first + " " + word;
-            if (tw(next) <= maxWidth) {
-                first = next;
-            } else {
-                second = second.isEmpty() ? word : second + " " + word;
-            }
+            if (tw(next) <= wrapWidth) first = next;
+            else second = second.isEmpty() ? word : second + " " + word;
         }
-        text(c, ellipsize(first, maxWidth), x, y, DIM, false);
-        if (!second.isEmpty()) text(c, ellipsize(second, maxWidth), x, y + 10, DIM, false);
+        var matrices = c.pose();
+        RenderCompat.push(matrices);
+        try {
+            RenderCompat.translate(matrices, x, y, 0f);
+            RenderCompat.scale(matrices, descriptionScale, descriptionScale, 1f);
+            if (!first.isEmpty()) text(c, ellipsize(first, wrapWidth), 0, 0, DIM, false);
+            if (!second.isEmpty()) text(c, ellipsize(second, wrapWidth), 0, 9, DIM, false);
+        } finally {
+            RenderCompat.pop(matrices);
+        }
     }
 
     private void drawModSettings(GuiGraphicsExtractor c, int mx, int my) {
@@ -645,7 +654,7 @@ public final class MergeMenuScreen extends Screen {
             boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
             float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
             rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
-            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 126 : 145);
+            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 174 : 145);
             text(c, ellipsize(s.label(), labelSpace), x0 + 9, y + 8, TXT, false);
             int right = x1 - 10;
             if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
@@ -699,11 +708,11 @@ public final class MergeMenuScreen extends Screen {
 
     private void drawColorRow(GuiGraphicsExtractor c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
-        int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())
-                ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+        int[] pal = "ui.accent".equals(s.key()) ? THEME_ACCENTS
+                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
                 ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
                 : MergeClientPvP.PALETTE;
-        int size = 11, gap = 3;
+        int size = 10, gap = 3;
         int start = right - (pal.length * (size + gap) - gap);
         for (int i = 0; i < pal.length; i++) {
             int sx = start + i * (size + gap), sy = y + 6;

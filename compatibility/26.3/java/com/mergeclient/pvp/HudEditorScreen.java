@@ -220,7 +220,7 @@ public final class HudEditorScreen extends Screen {
     }
 
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        double mx = event.x(), my = event.y();
+        double mx = event.x() + dx, my = event.y() + dy;
         if (dragging != null) {
             PvPHud.Element selected = elements().stream().filter(e -> e.id().equals(dragging)).findFirst().orElse(null);
             if (selected == null) return true;
