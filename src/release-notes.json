@@ -1,14 +1,23 @@
 {
-  "version": "1.1.10",
-  "title": "MergeClient 1.1.10",
+  "version": "1.1.14",
+  "title": "MergeClient 1.1.14",
   "sections": [
     {
       "title": "Fixed",
       "items": [
-        "Fixed the 1.21.4 potion HUD render-layer factory so status-effect icons use DrawContext\u2019s required Identifier-to-RenderLayer function.",
-        "Made a MergeClient HUD rendering failure disable only the custom HUD for the current session instead of crashing the game render loop.",
-        "Captured the current launch\u2019s Minecraft crash report and latest.log tail in MergeClient launch-latest.log when Java exits.",
-        "Kept the 1.1.9 vanilla/Fabric launch metadata repair."
+        "Fixed Right Shift PvP menu click routing so tabs, cards, toggles, sliders, dropdowns, text fields, and HUD editor controls respond exactly where they are displayed.",
+        "Fixed 1.21.9–1.21.11 menu drag and mouse-coordinate handling at every supported GUI scale.",
+        "Improved launcher navigation alignment and clipping behavior at 1280x720, 1024x768, fullscreen, and smaller supported widths.",
+        "Kept the existing Play and PvP button designs unchanged."
+      ]
+    },
+    {
+      "title": "Added",
+      "items": [
+        "Added a JVM Memory Usage HUD module.",
+        "Added a Session Timer HUD module.",
+        "Added an in-game World Time HUD module.",
+        "Updated the Right Shift menu and HUD size exactly 15% larger while preserving layout and animation proportions."
       ]
     }
   ]

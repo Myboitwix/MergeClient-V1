@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "launcherVersion": "1.0.0",
+  "launcherVersion": "1.1.14",
   "buildStrategy": "one exact JAR per 1.21.x patch release; separate ports for 26.x and 1.8.9",
   "availableBuilds": [
     "fabric-1.21.1",
@@ -150,7 +150,7 @@
       "loom": "1.19.7",
       "mappings": "official Mojang names (Minecraft is not remapped)",
       "loaderVersion": "0.20.1",
-      "fabricApiVersion": "0.155.4+26.1.2",
+      "fabricApiVersion": "0.155.5+26.1.2",
       "artifact": "pvp-mod/variants/fabric-26.1.jar",
       "status": "built"
     },
@@ -165,7 +165,7 @@
       "loom": "1.19.7",
       "mappings": "official Mojang names (Minecraft is not remapped)",
       "loaderVersion": "0.20.1",
-      "fabricApiVersion": "0.161.1+26.2",
+      "fabricApiVersion": "0.161.2+26.2",
       "artifact": "pvp-mod/variants/fabric-26.2.jar",
       "status": "built"
     },
@@ -180,7 +180,7 @@
       "loom": "1.19.7",
       "mappings": "official Mojang names (Minecraft is not remapped)",
       "loaderVersion": "0.20.1",
-      "fabricApiVersion": "0.168.0+26.3",
+      "fabricApiVersion": "0.169.4+26.3",
       "artifact": "pvp-mod/variants/fabric-26.3.jar",
       "status": "built"
     }
