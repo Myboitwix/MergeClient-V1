@@ -195,11 +195,11 @@ test('1.21.9+ Click-based menu routes forward inverse-scaled coordinates to vani
   assert.ok(build.includes('RenderCompat.drawBorder(c, selectedElement.x() - 2, selectedElement.y() - 2,'));
 });
 
-test('saturation overlay draws a thin gold marker below each hunger icon', () => {
+test('saturation overlay draws a thin gold marker inside each hunger icon', () => {
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
-    assert.ok(mixin.includes('SaturationMeter.indicatorWidth(saturation, i, PvPHud.hudScale())'));
-    assert.ok(mixin.includes('top + 9, left + 1 + width, top + 10'));
+    assert.ok(mixin.includes('SaturationMeter.indicatorWidth(saturation, i)'));
+    assert.ok(mixin.includes('top + 7, left + 1 + width, top + 8'));
     assert.ok(!mixin.includes('iconRight'));
     assert.ok(!mixin.includes('bottom - fillHeight'));
   }

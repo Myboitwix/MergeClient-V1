@@ -33,10 +33,10 @@ public class InGameHudMixin {
         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
         for (int i = 0; i < 10; i++) {
-            int width = SaturationMeter.indicatorWidth(saturation, i, PvPHud.hudScale());
+            int width = SaturationMeter.indicatorWidth(saturation, i);
             if (width <= 0) continue;
             int left = right - i * 8 - 9;
-            context.fill(left + 1, top + 9, left + 1 + width, top + 10, 0xD4C89A42);
+            context.fill(left + 1, top + 7, left + 1 + width, top + 8, 0xB8D6A43A);
         }
     }
 

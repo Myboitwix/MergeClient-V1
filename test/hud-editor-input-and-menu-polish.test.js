@@ -15,7 +15,10 @@ const MENU_PORTS = [
 test('26.x HUD editor drag uses the live pointer displacement from the original press', () => {
   for (const version of VERSIONS) {
     const source = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/HudEditorScreen.java`), 'utf8');
-    assert.match(source, /mouseDragged\(MouseButtonEvent event, double dx, double dy\)[\s\S]{0,100}event\.x\(\)\s*\+\s*dx[\s\S]{0,40}event\.y\(\)\s*\+\s*dy/);
+    assert.match(source, /mouseDragged\(MouseButtonEvent event, double dx, double dy\)/);
+    assert.match(source, /dragPointerX\s*\+=\s*dx/);
+    assert.match(source, /dragPointerY\s*\+=\s*dy/);
+    assert.match(source, /double mx = dragPointerX,\s*my = dragPointerY/);
     assert.match(source, /offsetX\s*=\s*\(int\)\s*mx\s*-\s*e\.x\(\)/);
     assert.match(source, /offsetY\s*=\s*\(int\)\s*my\s*-\s*e\.y\(\)/);
   }

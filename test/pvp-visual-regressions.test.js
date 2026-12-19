@@ -56,7 +56,7 @@ test('armor layout and keystrokes controls are configurable on every port', () =
   }
 });
 
-test('saturation is a scaled one-pixel marker outside the vanilla hunger sprites', () => {
+test('saturation is a scale-independent one-pixel marker inside the vanilla hunger sprites', () => {
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
     const meterPath = port.source.startsWith('compatibility/')
@@ -70,9 +70,9 @@ test('saturation is a scaled one-pixel marker outside the vanilla hunger sprites
     assert.match(mixin, /@Inject\(method = "(?:renderFood|extractFood)", at = @At\("TAIL"\), require = 1\)/);
     assert.match(mixin, /saturationInjectionReported/);
     assert.match(mixin, /Saturation HUD render injection executing/);
-    assert.match(mixin, /SaturationMeter\.indicatorWidth\(saturation, i, PvPHud\.hudScale\(\)\)/);
-    assert.match(mixin, /context\.fill\(left \+ 1, top \+ 9, left \+ 1 \+ width, top \+ 10, 0xD4C89A42\)/);
-    assert.match(meter, /Math\.min\(7, Math\.round\(points \* 3\.5f \* scale\)\)/);
+    assert.match(mixin, /SaturationMeter\.indicatorWidth\(saturation, i\)/);
+    assert.match(mixin, /context\.fill\(left \+ 1, top \+ 7, left \+ 1 \+ width, top \+ 8, 0xB8D6A43A\)/);
+    assert.match(meter, /Math\.min\(7, Math\.round\(points \* 3\.5f\)\)/);
     assert.doesNotMatch(mixin, /AppleSkin-style saturation cue/);
     assert.doesNotMatch(mixin, /iconRight/);
     assert.doesNotMatch(mixin, /bottom - fillHeight/);

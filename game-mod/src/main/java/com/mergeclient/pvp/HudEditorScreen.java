@@ -185,9 +185,10 @@ public final class HudEditorScreen extends Screen {
                 int index = (int) (my - panelY - header) / rowH;
                 HudOption option = HUD_OPTIONS.get(index);
                 selected = option.id();
-                if (mx >= panelX + panelW - 30)
-                    MergeClientPvP.setEnabled(option.key(),
-                            !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                // The whole option row is the hit target, not only the tiny visual switch.
+                // This keeps the toggle responsive across screen sizes and GUI scales.
+                MergeClientPvP.setEnabled(option.key(),
+                        !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
                 return true;
             }
             int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;

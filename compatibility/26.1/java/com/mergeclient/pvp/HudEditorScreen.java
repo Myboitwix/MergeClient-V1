@@ -32,6 +32,8 @@ public final class HudEditorScreen extends Screen {
     private String dragging = null;
     private String selected = "keys";
     private int offsetX, offsetY;
+    // MouseButtonEvent retains the press position; accumulate the drag deltas to track the live cursor.
+    private double dragPointerX, dragPointerY;
 
     public HudEditorScreen() { super(Component.literal("MergeClient HUD Editor")); }
 
@@ -188,9 +190,10 @@ public final class HudEditorScreen extends Screen {
                 int index = (int) (my - panelY - header) / rowH;
                 HudOption option = HUD_OPTIONS.get(index);
                 selected = option.id();
-                if (mx >= panelX + panelW - 30)
-                    MergeClientPvP.setEnabled(option.key(),
-                            !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                // The whole option row is the hit target, not only the tiny visual switch.
+                // This makes the ON/OFF control reliable at every GUI scale.
+                MergeClientPvP.setEnabled(option.key(),
+                        !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
                 return true;
             }
             int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
@@ -212,6 +215,8 @@ public final class HudEditorScreen extends Screen {
                     dragging = e.id();
                     offsetX = (int) mx - e.x();
                     offsetY = (int) my - e.y();
+                    dragPointerX = mx;
+                    dragPointerY = my;
                     return true;
                 }
             }
@@ -220,8 +225,12 @@ public final class HudEditorScreen extends Screen {
     }
 
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        double mx = event.x() + dx, my = event.y() + dy;
         if (dragging != null) {
+            // In this API event.x()/y() retain the original button-press position.
+            // dx/dy are incremental movement since the previous drag callback.
+            dragPointerX += dx;
+            dragPointerY += dy;
+            double mx = dragPointerX, my = dragPointerY;
             PvPHud.Element selected = elements().stream().filter(e -> e.id().equals(dragging)).findFirst().orElse(null);
             if (selected == null) return true;
             int[] position = HudScale.dragPosition((int) mx, (int) my, offsetX, offsetY,
@@ -235,6 +244,8 @@ public final class HudEditorScreen extends Screen {
 
     @Override public boolean mouseReleased(MouseButtonEvent event) {
         dragging = null;
+        dragPointerX = dragPointerY = 0;
+        dragPointerX = dragPointerY = 0;
         MergeClientPvP.saveConfig();
         return super.mouseReleased(event);
     }
