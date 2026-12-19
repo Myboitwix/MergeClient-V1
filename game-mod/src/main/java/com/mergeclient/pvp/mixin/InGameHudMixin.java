@@ -34,7 +34,12 @@ public class InGameHudMixin {
             int width = SaturationMeter.indicatorWidth(saturation, i);
             if (width <= 0) continue;
             int left = right - i * 8 - 9;
-            context.fill(left + 1, top + 7, left + 1 + width, top + 8, 0xB8D6A43A);
+            for (int y = 0; y < 7; y++) {
+                for (int x = 0; x < 7; x++) {
+                    if (SaturationMeter.isOutlinePixel(x, y, width))
+                        context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, 0xD8E9B84B);
+                }
+            }
         }
     }
 

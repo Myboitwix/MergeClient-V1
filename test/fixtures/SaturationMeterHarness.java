@@ -15,6 +15,9 @@ public final class SaturationMeterHarness {
         check(SaturationMeter.indicatorWidth(21.0f, 9) == 7, "Saturation is clamped to the Minecraft maximum");
         check(SaturationMeter.indicatorWidth(20.0f, -1) == 0, "Negative icon index is ignored");
         check(SaturationMeter.indicatorWidth(20.0f, 10) == 0, "Out-of-range icon index is ignored");
+        check(SaturationMeter.isOutlinePixel(3, 0, 7), "Full saturation draws the food-icon outline");
+        check(!SaturationMeter.isOutlinePixel(3, 0, 0), "Empty saturation draws no gold outline");
+        check(!SaturationMeter.isOutlinePixel(6, 3, 3), "Partial saturation clips the outline to its visible width");
     }
 
     private static void check(boolean condition, String message) {

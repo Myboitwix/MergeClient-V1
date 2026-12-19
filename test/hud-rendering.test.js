@@ -89,12 +89,13 @@ test('each menu icon uses a DPI-matched, aspect-preserving atlas', () => {
     const png = fs.readFileSync(path.join(resources, `textures/font/icons_${scale}.png`));
     const width = png.readUInt32BE(16);
     const height = png.readUInt32BE(20);
-    assert.equal(width, 400 * scale, `icons_${scale}.png width`);
+    assert.equal(width, 520 * scale, `icons_${scale}.png width`);
     assert.equal(height, 20 * scale, `icons_${scale}.png height`);
-    assert.equal(width / height, 20, `icons_${scale}.png atlas aspect ratio`);
+    assert.equal(width / height, 26, `icons_${scale}.png atlas aspect ratio`);
     const font = JSON.parse(fs.readFileSync(path.join(resources, `font/icons_${scale}.json`), 'utf8'));
     assert.equal(font.providers[0].file, `mergeclient_pvp:font/icons_${scale}.png`);
     assert.equal(font.providers[0].height, 20, `icons_${scale} retains a 20px logical glyph`);
+    assert.equal(Array.from(font.providers[0].chars[0]).length, 26, `icons_${scale} includes all dedicated module symbols`);
   }
 });
 
@@ -115,14 +116,14 @@ test('Keystrokes has no outer panel and supports true zero-percent fill opacity 
 test('Right Shift menu rendering and input share the centered scale and entrance-offset transform', () => {
   for (const port of PORTS) {
     const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
-    assert.ok(menu.includes('number("ui.menu_scale", 575)'));
+    assert.ok(menu.includes('number("ui.menu_scale", 900)'));
     assert.ok(menu.includes('MenuScale.effective('));
     assert.ok(menu.includes('RenderCompat.scale(m, uiScale, uiScale, 1f)'));
     assert.ok(menu.includes('toUiX(event.x())') || menu.includes('mx = toUiX(mx)'));
     assert.ok(menu.includes('toUiY(event.y())') || menu.includes('my = toUiY(my)'));
     assert.ok(menu.includes('GuiCoordinates.toUi(y, height, scale, animationOffsetY())'));
     assert.ok(menu.includes('private double animationOffsetY()'));
-    assert.ok(menu.includes('hitClip(sx, sy, 30, 12, top, bottom'));
+    assert.ok(menu.includes('hitClip(sx - 3, sy - 2, 48, 18, top, bottom'));
     const hitLoop = menu.indexOf('for (int i = hits.size() - 1');
     const vanillaClick = menu.indexOf('super.mouseClicked', hitLoop);
     assert.ok(hitLoop >= 0, `${port.source} must have a custom hit loop`);
@@ -159,8 +160,8 @@ test('menu themes, exact scale increase, and HUD editor bounds are valid in ever
     assert.match(menu, /OPTIONS\.setProperty\(s\.key\(\), nextValue\)/);
     assert.match(menu, /if \("ui\.theme"\.equals\(s\.key\(\)\)\)/);
     assert.match(menu, /OPTIONS\.setProperty\("ui\.accent", Integer\.toString\(MenuPalette\.forName\(nextValue\)\.accent\(\)\)\)/);
-    assert.match(menu, /Math\.min\(2, Math\.max\(1, \(cw \+ gap\) \/ \(240 \+ gap\)\)\)/);
-    assert.match(menu, /cardH = 72/);
+    assert.match(menu, /Math\.min\(3, Math\.max\(1, \(cw \+ gap\) \/ \(208 \+ gap\)\)\)/);
+    assert.match(menu, /cardH = 68/);
     assert.match(menu, /drawCardDescription\(/);
     assert.match(editor, /HudScale\.dragPosition/);
     assert.match(editor, /inspectorPosition\(elements\(\)\)/);
@@ -199,7 +200,8 @@ test('saturation overlay draws a thin gold marker inside each hunger icon', () =
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
     assert.ok(mixin.includes('SaturationMeter.indicatorWidth(saturation, i)'));
-    assert.ok(mixin.includes('top + 7, left + 1 + width, top + 8'));
+    assert.ok(mixin.includes('SaturationMeter.isOutlinePixel(x, y, width)'));
+    assert.ok(mixin.includes('top + 1 + y'));
     assert.ok(!mixin.includes('iconRight'));
     assert.ok(!mixin.includes('bottom - fillHeight'));
   }

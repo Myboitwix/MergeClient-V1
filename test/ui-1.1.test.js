@@ -102,6 +102,14 @@ test('home layout remains responsive at smaller launcher widths', () => {
   assert.match(css, /\.middle-stack/);
 });
 
+test('small launcher navbar reserves a full window-control column even when updates are hidden', () => {
+  assert.match(navbar, /@media \(max-width: 760px\)[\s\S]*?\.update-button \{\s*grid-column: 3;/);
+  assert.match(navbar, /@media \(max-width: 760px\)[\s\S]*?\.window-controls \{\s*grid-column: 4;/);
+  assert.match(navbar, /@media \(max-width: 420px\)[\s\S]*?\.update-button \{ grid-column: 3;/);
+  assert.match(navbar, /@media \(max-width: 420px\)[\s\S]*?\.window-controls \{ grid-column: 4;/);
+  assert.match(navbar, /\.window-controls button \{[\s\S]*?flex: 0 0 28px/);
+});
+
 test('launcher navbar uses responsive SVG navigation and packaged Inter typography', () => {
   assert.match(html, /href="navbar\.css"/);
   assert.match(navbar, /font-family: Inter/);

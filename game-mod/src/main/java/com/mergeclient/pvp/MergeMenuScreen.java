@@ -51,12 +51,15 @@ public final class MergeMenuScreen extends Screen {
                             select("Key style", "hud.keystrokes.style", "flat", "keycap"))),
             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
                     select("Layout", "hud.armor.layout", "horizontal", "vertical"))),
-            new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
-            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows saturation with a gold marker below vanilla hunger icons.", List.of()),
-            new Mod("Clock Display", "hud.clock", false, "HUD", 12, "Shows the current local time.", List.of()),
-            new Mod("Memory Usage", "hud.memory", false, "HUD", 1, "Shows live JVM heap usage from the Minecraft process.", List.of()),
+            new Mod("Potion Effects", "hud.potions", true, "HUD", 23, "Icon grid of active effects with level and time.", List.of()),
+            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "AppleSkin-style gold outline over the vanilla food icons.", List.of()),
+            new Mod("Health Display", "hud.health", false, "HUD", 20, "Shows your current and maximum health.", List.of()),
+            new Mod("Hunger Display", "hud.hunger", false, "HUD", 21, "Shows your current food level out of 20.", List.of()),
+            new Mod("Held Item", "hud.held_item", false, "HUD", 22, "Shows the selected hotbar item and its stack count.", List.of()),
+            new Mod("Clock Display", "hud.clock", false, "HUD", 24, "Shows the current local time.", List.of()),
+            new Mod("Memory Usage", "hud.memory", false, "HUD", 25, "Shows live JVM heap usage from the Minecraft process.", List.of()),
             new Mod("Session Timer", "hud.session", false, "HUD", 12, "Shows elapsed time since Minecraft joined this modded session.", List.of()),
-            new Mod("World Time", "hud.world_time", false, "HUD", 2, "Shows the in-game world time.", List.of()),
+            new Mod("World Time", "hud.world_time", false, "HUD", 13, "Shows the in-game world time.", List.of()),
             new Mod("CPS Counter", "hud.cps", true, "COMBAT", 7, "Left and right clicks per second.", List.of()),
             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
             new Mod("Reach Display", "hud.reach", false, "COMBAT", 9, "Distance to the entity you are aiming at.", List.of()),
@@ -91,7 +94,7 @@ public final class MergeMenuScreen extends Screen {
             toggle("Anchor HUD to the right", "hud.right", false),
             toggle("Dark background behind HUD text", "hud.background", false),
             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
-            slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
+            slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 900, 10, "%"));
 
     private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()
             .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();
@@ -147,8 +150,8 @@ public final class MergeMenuScreen extends Screen {
 
     // ------------------------------------------------------------ layout / widgets
     @Override protected void init() {
-        pw = Math.max(0, Math.min(width - 28, 720));
-        ph = Math.max(0, Math.min(height - 24, 420));
+        pw = Math.max(0, Math.min(width - 28, Math.min(1100, Math.round(width * 0.58f))));
+        ph = Math.max(0, Math.min(height - 24, Math.min(700, Math.round(height * 0.68f))));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         cx0 = px + 12; cx1 = px + pw - 12; cw = cx1 - cx0;
@@ -212,7 +215,7 @@ public final class MergeMenuScreen extends Screen {
 
     /** Applies the requested 10% increase once, while keeping the scaled panel inside the viewport. */
     private float menuScale() {
-        return MenuScale.effective(MergeClientPvP.number("ui.menu_scale", 575), width, height, pw, ph);
+        return MenuScale.effective(MergeClientPvP.number("ui.menu_scale", 900), width, height, pw, ph);
     }
 
     private void applyTheme() {
@@ -535,8 +538,8 @@ public final class MergeMenuScreen extends Screen {
         int top = cy0 + chipRows * 18 + 2, bottom = cy1;
         List<Mod> list = filtered();
         int gap = 8;
-        int cols = Math.min(2, Math.max(1, (cw + gap) / (240 + gap)));
-        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 72;
+        int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
+        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
         int rows = (list.size() + cols - 1) / cols;
         int contentH = rows * (cardH + gap) - gap;
         maxScroll = Math.max(0, contentH - (bottom - top));
@@ -579,12 +582,12 @@ public final class MergeMenuScreen extends Screen {
         drawCardDescription(c, mod.desc(), textX, y + 27, Math.max(32, w - 58));
 
         boolean configurable = !mod.settings().isEmpty();
-        int by = y + h - 20;
-        int sx = x + w - 39, sy = by + 2;
-        rr(c, sx, sy, 30, 12, mix(OFF_BG, ON_BG, ov));
-        rr(c, sx + 2 + Math.round(ov * 16), sy + 2, 8, 8, 0xFFFFFFFF);
+        int by = y + h - 21;
+        int sx = x + w - 50, sy = by + 2;
+        rr(c, sx, sy, 42, 14, mix(OFF_BG, ON_BG, ov));
+        rr(c, sx + 2 + Math.round(ov * 26), sy + 2, 10, 10, 0xFFFFFFFF);
         text(c, on ? "ON" : "OFF", x + 10, by + 4, mix(OFF_TXT, ON_TXT, ov), true);
-        hitClip(sx, sy, 30, 12, top, bottom,
+        hitClip(sx - 3, sy - 2, 48, 18, top, bottom,
                 (a, b) -> MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def())));
 
         if (configurable) {
@@ -954,12 +957,69 @@ public final class MergeMenuScreen extends Screen {
         }
     }
 
+    /**
+     * Toggle hit-test fallback. The custom hit list is rebuilt by the render pass; this keeps
+     * switches responsive on the first frame after opening, after resize, and on 26.3 input events.
+     */
+    private boolean handleDirectToggleClick(double mx, double my) {
+        if (tab == Tab.MODS && openMod == null) {
+            int chipRows = 1, chipX = cx0;
+            for (String name : CATS) {
+                int chipW = Math.min(tw(name) + 14, cw);
+                if (chipX > cx0 && chipX + chipW > cx1) { chipX = cx0; chipRows++; }
+                chipX += chipW + 4;
+            }
+            int top = cy0 + chipRows * 18 + 2, bottom = cy1;
+            List<Mod> list = filtered();
+            int gap = 8;
+            int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
+            int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+            int off = Math.round(scrollAnim);
+            for (int i = 0; i < list.size(); i++) {
+                int col = i % cols, row = i / cols;
+                int x = cx0 + col * (cardW + gap);
+                int y = top + row * (cardH + gap) - off;
+                int sx = x + cardW - 50, sy = y + cardH - 21 + 2;
+                Mod mod = list.get(i);
+                if (y + cardH < top || y > bottom) continue;
+                if (in((int) mx, (int) my, sx - 3, sy - 2, 48, 18) && my >= top && my < bottom) {
+                    MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def()));
+                    return true;
+                }
+            }
+        }
+        if (tab == Tab.MODS && openMod != null) {
+            List<Setting> list = new ArrayList<>();
+            list.add(toggle("Enable " + openMod.name(), openMod.key(), openMod.def()));
+            list.addAll(openMod.settings());
+            return handleSettingToggleAt(list, cx0, cy0 + 22, cx1, cy1, mx, my);
+        }
+        if (tab == Tab.SETTINGS) return handleSettingToggleAt(GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
+        return false;
+    }
+
+    private boolean handleSettingToggleAt(List<Setting> list, int x0, int top, int x1, int bottom, double mx, double my) {
+        int rowH = 24, gap = 4, off = Math.round(scrollAnim);
+        if (my < top || my >= bottom) return false;
+        for (int i = 0; i < list.size(); i++) {
+            Setting setting = list.get(i);
+            if (setting.type() != T_TOGGLE) continue;
+            int y = top + i * (rowH + gap) - off;
+            if (in((int) mx, (int) my, x0, y, x1 - x0, rowH)) {
+                MergeClientPvP.setEnabled(setting.key(), !toggleValue(setting));
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ------------------------------------------------------------ input
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         mx = toUiX(mx);
         my = toUiY(my);
         if (closing) return true;
+        if (button == 0 && handleDirectToggleClick(mx, my)) return true;
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);
             if (h.button() == -1 || h.button() == button) {

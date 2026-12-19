@@ -177,7 +177,7 @@ function patch2111Sources(version) {
         'public boolean mouseClicked(Click click, boolean doubled) {\n        double mx = click.x(), my = click.y();\n        int button = click.button();', file);
       source = copy(source, 'return super.mouseClicked(mx, my, button);', 'return super.mouseClicked(click, doubled);', file);
       source = copy(source, 'public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {',
-        'public boolean mouseDragged(Click click, double dx, double dy) {\n        double mx = click.x() + dx, my = click.y() + dy;\n        int button = click.button();', file);
+        'public boolean mouseDragged(Click click, double dx, double dy) {\n        double mx = click.x(), my = click.y();\n        int button = click.button();', file);
       source = copy(source, 'return super.mouseDragged(mx, my, button, dx, dy);', 'return super.mouseDragged(click, dx, dy);', file);
       source = copy(source, 'public boolean mouseReleased(double mx, double my, int button) {', 'public boolean mouseReleased(Click click) {', file);
       return copy(source, 'return super.mouseReleased(mx, my, button);', 'return super.mouseReleased(click);', file);

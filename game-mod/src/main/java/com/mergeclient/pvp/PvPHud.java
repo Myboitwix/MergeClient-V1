@@ -98,6 +98,16 @@ public final class PvPHud {
         }
         if (MergeClientPvP.enabled("hud.coords", true)) line(mc, out, "coords", String.format("XYZ  %d / %d / %d", p.getBlockX(), p.getBlockY(), p.getBlockZ()));
         if (MergeClientPvP.enabled("hud.direction", true)) line(mc, out, "direction", "FACING  " + p.getHorizontalFacing().asString().toUpperCase());
+        if (MergeClientPvP.enabled("hud.health", false))
+            line(mc, out, "health", sample ? "HEALTH  20.0 / 20.0" : String.format("HEALTH  %.1f / %.1f", p.getHealth(), p.getMaxHealth()));
+        if (MergeClientPvP.enabled("hud.hunger", false))
+            line(mc, out, "hunger", sample ? "FOOD  20 / 20" : "FOOD  " + p.getHungerManager().getFoodLevel() + " / 20");
+        if (MergeClientPvP.enabled("hud.held_item", false)) {
+            ItemStack held = p.getMainHandStack();
+            String heldName = held.isEmpty() ? (sample ? "Diamond Sword" : "Empty") : held.getName().getString();
+            int heldCount = held.isEmpty() && sample ? 1 : held.getCount();
+            line(mc, out, "held_item", "HELD  " + heldName + " x" + heldCount);
+        }
         if (MergeClientPvP.enabled("hud.keystrokes", true)) {
             boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
             int w = showMouse ? 148 : 72, h = 68;

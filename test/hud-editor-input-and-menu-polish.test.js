@@ -12,15 +12,27 @@ const MENU_PORTS = [
   ...VERSIONS.map(v => `compatibility/${v}/java/com/mergeclient/pvp/MergeMenuScreen.java`)
 ];
 
-test('26.x HUD editor drag uses the live pointer displacement from the original press', () => {
+test('26.x HUD editor drag uses the current event pointer without re-adding deltas', () => {
   for (const version of VERSIONS) {
     const source = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/HudEditorScreen.java`), 'utf8');
+    assert.match(source, /int button = event\.input\(\)/);
     assert.match(source, /mouseDragged\(MouseButtonEvent event, double dx, double dy\)/);
-    assert.match(source, /dragPointerX\s*\+=\s*dx/);
-    assert.match(source, /dragPointerY\s*\+=\s*dy/);
-    assert.match(source, /double mx = dragPointerX,\s*my = dragPointerY/);
+    assert.match(source, /double mx = event\.x\(\), my = event\.y\(\)/);
+    assert.doesNotMatch(source, /dragPointerX|dragPointerY/);
     assert.match(source, /offsetX\s*=\s*\(int\)\s*mx\s*-\s*e\.x\(\)/);
     assert.match(source, /offsetY\s*=\s*\(int\)\s*my\s*-\s*e\.y\(\)/);
+  }
+});
+
+test('26.x Right Shift ON/OFF switches have a direct mouse-click fallback', () => {
+  for (const version of VERSIONS) {
+    const source = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/MergeMenuScreen.java`), 'utf8');
+    assert.match(source, /if \(button == 0 && handleDirectToggleClick\(mx, my\)\) return true/);
+    assert.match(source, /private boolean handleDirectToggleClick\(double mx, double my\)/);
+    assert.match(source, /MergeClientPvP\.setEnabled\(mod\.key\(\), !MergeClientPvP\.enabled\(mod\.key\(\), mod\.def\(\)\)\)/);
+    assert.match(source, /int button = event\.input\(\)/);
+    assert.match(source, /in\(\(int\) mx, \(int\) my, x, y, cardW, cardH\)/);
+    assert.match(source, /gearX = sx - 20/);
   }
 });
 

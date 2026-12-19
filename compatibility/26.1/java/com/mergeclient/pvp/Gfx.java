@@ -50,7 +50,7 @@ final class Gfx {
 
     /** 20x20 icon centered on cx. Index follows the order of the icon sheet. */
     static void icon(GuiGraphicsExtractor c, int index, int cx, int y, int color) {
-        int safeIndex = Math.max(0, Math.min(19, index));
+        int safeIndex = Math.max(0, Math.min(25, index));
         draw(c, Component.literal(String.valueOf((char) (0xE000 + safeIndex))).setStyle(style("icons")), cx - 10, y, color);
     }
 

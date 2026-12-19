@@ -56,7 +56,7 @@ test('armor layout and keystrokes controls are configurable on every port', () =
   }
 });
 
-test('saturation is a scale-independent one-pixel marker inside the vanilla hunger sprites', () => {
+test('saturation is a scale-independent icon-shaped gold overlay inside vanilla hunger sprites', () => {
   for (const port of PORTS) {
     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
     const meterPath = port.source.startsWith('compatibility/')
@@ -71,7 +71,9 @@ test('saturation is a scale-independent one-pixel marker inside the vanilla hung
     assert.match(mixin, /saturationInjectionReported/);
     assert.match(mixin, /Saturation HUD render injection executing/);
     assert.match(mixin, /SaturationMeter\.indicatorWidth\(saturation, i\)/);
-    assert.match(mixin, /context\.fill\(left \+ 1, top \+ 7, left \+ 1 \+ width, top \+ 8, 0xB8D6A43A\)/);
+    assert.match(mixin, /SaturationMeter\.isOutlinePixel\(x, y, width\)/);
+    assert.match(mixin, /0xD8E9B84B/);
+    assert.match(meter, /isOutlinePixel\(int x, int y, int visibleWidth\)/);
     assert.match(meter, /Math\.min\(7, Math\.round\(points \* 3\.5f\)\)/);
     assert.doesNotMatch(mixin, /AppleSkin-style saturation cue/);
     assert.doesNotMatch(mixin, /iconRight/);
@@ -112,9 +114,9 @@ test('PvP menus use compact proportions and let selected waypoints edit names an
   for (const port of PORTS) {
     const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
     const client = fs.readFileSync(path.join(ROOT, port.source, 'MergeClientPvP.java'), 'utf8');
-    assert.match(menu, /Math\.min\(width - 28, 720\)/);
-    assert.match(menu, /Math\.min\(height - 24, 420\)/);
-    assert.match(menu, /cardH = 72/);
+    assert.match(menu, /Math\.min\(width - 28, Math\.min\(1100, Math\.round\(width \* 0\.58f\)\)\)/);
+    assert.match(menu, /Math\.min\(height - 24, Math\.min\(700, Math\.round\(height \* 0\.68f\)\)\)/);
+    assert.match(menu, /cardH = 68/);
     assert.match(menu, /CUSTOMIZE HUD/);
     assert.match(menu, /hit\(saveX, sy, saveW, 16, \(a, b\) -> saveWaypointFromFields\(mc\)\)/);
     assert.match(menu, /wpX\.set(?:Text|Value)\(Double\.toString\(waypoint\.x\(\)\)\)/);
@@ -151,7 +153,7 @@ test('rounded UI geometry uses equal physical-pixel normalization on every sourc
 test('compact HUD inspector keeps its click targets aligned with the rendered controls', () => {
   for (const port of PORTS) {
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
-    assert.match(editor, /int x = position\[0\], w = 166, header = 26, row = 12/);
+    assert.match(editor, /int x = position\[0\], w = inspectorWidth\(\), header = 26, row = inspectorRowHeight\(\)/);
     assert.match(editor, /Math\.max\(30, height - panelHeight - 4\)/);
     assert.match(editor, /int\[\] panel = inspectorPosition\(elements\(\)\)/);
     assert.match(editor, /mx < x \+ 14 && my >= y && my < y \+ 13/);
@@ -195,8 +197,8 @@ test('Right Shift menus apply selectable themes without changing geometry or ani
     assert.match(menu, /getProperty\("ui\.theme", "Vantablack"\)/);
     assert.match(palette, /"Vantablack".*?"Midnight".*?"Ocean".*?"Emerald".*?"Crimson".*?"Blood"/s);
     assert.match(palette, /"Gold".*?"Arctic".*?"Monochrome".*?"Pure White".*?"Obsidian".*?"Carbon"/s);
-    assert.match(menu, /pw = Math\.max\(0, Math\.min\(width - 28, 720\)\)/);
-    assert.match(menu, /ph = Math\.max\(0, Math\.min\(height - 24, 420\)\)/);
+    assert.match(menu, /pw = Math\.max\(0, Math\.min\(width - 28, Math\.min\(1100, Math\.round\(width \* 0\.58f\)\)\)\)/);
+    assert.match(menu, /ph = Math\.max\(0, Math\.min\(height - 24, Math\.min\(700, Math\.round\(height \* 0\.68f\)\)\)\)/);
     assert.match(menu, /closing \? 1f - eased : eased/);
   }
 });
@@ -210,5 +212,23 @@ test('every rebuilt JAR packages the combo guard used by its matching sources', 
     const jar = path.join(ROOT, 'pvp-mod/variants', `fabric-${version}.jar`);
     const entries = execFileSync('jar', ['--list', '--file', jar], { encoding: 'utf8' });
     assert.match(entries, /com\/mergeclient\/pvp\/ComboTracker\.class/, `${version} is missing the combo guard`);
+  }
+});
+
+test('new health, hunger, and held-item modules have dedicated icons and live renderers', () => {
+  for (const port of PORTS) {
+    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
+    const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
+    assert.match(menu, /new Mod\("Health Display", "hud\.health", false, "HUD", 20,/);
+    assert.match(menu, /new Mod\("Hunger Display", "hud\.hunger", false, "HUD", 21,/);
+    assert.match(menu, /new Mod\("Held Item", "hud\.held_item", false, "HUD", 22,/);
+    assert.match(menu, /new Mod\("Potion Effects", "hud\.potions", true, "HUD", 23,/);
+    assert.match(menu, /new Mod\("Clock Display", "hud\.clock", false, "HUD", 24,/);
+    assert.match(menu, /new Mod\("Memory Usage", "hud\.memory", false, "HUD", 25,/);
+    assert.match(hud, /enabled\("hud\.health", false\)/);
+    assert.match(hud, /enabled\("hud\.hunger", false\)/);
+    assert.match(hud, /enabled\("hud\.held_item", false\)/);
+    const gfx = fs.readFileSync(path.join(ROOT, port.source, 'Gfx.java'), 'utf8');
+    assert.match(gfx, /Math\.min\(25, index\)/);
   }
 });

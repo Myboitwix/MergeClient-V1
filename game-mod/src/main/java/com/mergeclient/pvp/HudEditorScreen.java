@@ -25,7 +25,10 @@ public final class HudEditorScreen extends Screen {
             new HudOption("clock", "hud.clock", "Clock", false),
             new HudOption("memory", "hud.memory", "Memory usage", false),
             new HudOption("session", "hud.session", "Session timer", false),
-            new HudOption("world_time", "hud.world_time", "World time", false));
+            new HudOption("world_time", "hud.world_time", "World time", false),
+            new HudOption("health", "hud.health", "Health", false),
+            new HudOption("hunger", "hud.hunger", "Hunger", false),
+            new HudOption("held_item", "hud.held_item", "Held item", false));
     private static final int PANEL = 0xF015151B, CARD = 0xFF202129, LINE = 0xFF343640,
             TEXT = 0xFFF2F3F7, DIM = 0xFFA3A5B0;
     private String dragging = null;
@@ -41,8 +44,12 @@ public final class HudEditorScreen extends Screen {
                 && my >= e.y() && my < e.y() + PvPHud.renderedHeight(e);
     }
 
+    private int inspectorWidth() { return Math.min(190, Math.max(140, width - 16)); }
+    private int inspectorRowHeight() { return Math.max(8, Math.min(16, (height - 110) / HUD_OPTIONS.size())); }
+    private int inspectorHeight() { return 26 + HUD_OPTIONS.size() * inspectorRowHeight() + 48; }
+
     private int[] inspectorPosition(List<PvPHud.Element> elements) {
-        int panelWidth = 166, panelHeight = 26 + HUD_OPTIONS.size() * 12 + 48;
+        int panelWidth = inspectorWidth(), panelHeight = inspectorHeight();
         int[] xs = {8, Math.max(8, (width - panelWidth) / 2), Math.max(8, width - panelWidth - 8)};
         int[] ys = {30, Math.max(30, height - panelHeight - 4)};
         int bestX = xs[0], bestY = ys[0];
@@ -123,7 +130,7 @@ public final class HudEditorScreen extends Screen {
 
     private void drawInspector(DrawContext c, int mx, int my) {
         int[] position = inspectorPosition(elements());
-        int x = position[0], w = 166, header = 26, row = 12;
+        int x = position[0], w = inspectorWidth(), header = 26, row = inspectorRowHeight();
         int listHeight = HUD_OPTIONS.size() * row;
         int panelHeight = header + listHeight + 48;
         int y = position[1];
@@ -140,10 +147,10 @@ public final class HudEditorScreen extends Screen {
             boolean focused = option.id().equals(selected);
             if (hover || focused) Gfx.round(c, x + 5, ry + 1, w - 10, row - 1, 3,
                     focused ? 0x603B2A4D : CARD);
-            Gfx.text(c, option.label(), x + 11, ry + 2, active ? TEXT : DIM, false);
-            Gfx.round(c, x + w - 23, ry + 2, 11, 8, 3,
+            Gfx.text(c, option.label(), x + 11, ry + Math.max(1, (row - 8) / 2), active ? TEXT : DIM, false);
+            Gfx.round(c, x + w - 29, ry + Math.max(1, (row - 10) / 2), 20, 10, 4,
                     active ? MergeClientPvP.accent() : 0xFF3A3B44);
-            Gfx.round(c, x + w - (active ? 16 : 22), ry + 4, 5, 5, 2, 0xFFF5F5F7);
+            Gfx.round(c, x + w - (active ? 18 : 28), ry + Math.max(3, (row - 6) / 2), 6, 6, 3, 0xFFF5F5F7);
         }
         c.fill(x + 8, scaleY - 2, x + w - 8, scaleY - 1, LINE);
         Gfx.text(c, "HUD SCALE", x + 10, scaleY + 4, DIM, true);
@@ -179,7 +186,7 @@ public final class HudEditorScreen extends Screen {
                 return true;
             }
             int[] panel = inspectorPosition(elements());
-            int panelX = panel[0], panelY = panel[1], panelW = 166, header = 26, rowH = 12;
+            int panelX = panel[0], panelY = panel[1], panelW = inspectorWidth(), header = 26, rowH = inspectorRowHeight();
             if (mx >= panelX + 6 && mx < panelX + panelW - 6
                     && my >= panelY + header && my < panelY + header + HUD_OPTIONS.size() * rowH) {
                 int index = (int) (my - panelY - header) / rowH;

@@ -252,3 +252,81 @@ body * {
     padding-left: 4px;
   }
 }
+
+
+/* Keep the full window-control cluster visible on short/narrow launcher windows. */
+@media (max-width: 760px) {
+  .topbar {
+    height: 58px;
+    min-height: 58px;
+    grid-template-columns: 32px minmax(0, 1fr) 30px 64px;
+    gap: 6px;
+    padding: 0 8px;
+    overflow: hidden;
+  }
+  .brand {
+    width: 32px;
+    min-width: 32px;
+    gap: 0;
+    overflow: hidden;
+  }
+  .brand > span { display: none; }
+  .brand-mark { width: 28px; height: 28px; flex: 0 0 28px; }
+  .tabs {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 3px;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 6px 3px;
+  }
+  .tab::before { width: 16px; height: 16px; }
+  .update-button {
+    grid-column: 3;
+    width: 30px;
+    min-width: 30px;
+    max-width: 30px;
+    height: 30px;
+    padding: 0;
+    margin: 0;
+    justify-content: center;
+  }
+  .window-controls {
+    grid-column: 4;
+    width: 64px;
+    min-width: 64px;
+    flex: 0 0 64px;
+    margin: 0;
+    gap: 4px;
+    justify-content: flex-end;
+  }
+  .window-controls button {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar {
+    grid-template-columns: 26px minmax(0, 1fr) 26px 58px;
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .brand, .brand-mark { width: 26px; min-width: 26px; height: 26px; }
+  .tab { flex-basis: 29px; min-width: 29px; }
+  .update-button { grid-column: 3; width: 26px; min-width: 26px; max-width: 26px; }
+  .window-controls { grid-column: 4; width: 58px; min-width: 58px; flex-basis: 58px; gap: 3px; }
+  .window-controls button { width: 27px; min-width: 27px; flex-basis: 27px; height: 27px; }
+}
