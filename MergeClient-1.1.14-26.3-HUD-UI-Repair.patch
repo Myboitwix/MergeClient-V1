@@ -1,0 +1,797 @@
+diff --git a/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java b/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
+index d65b315f24bac21825af3d4cbd971220ff3726dc..e43cc1738d3a280fdcd668c021f4adbca8bd58f9 100644
+--- a/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -3,7 +3,10 @@ package com.mergeclient.pvp;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
+ import net.minecraft.client.gui.screens.Screen;
++import net.minecraft.client.renderer.RenderPipelines;
++import net.minecraft.resources.Identifier;
+ import net.minecraft.client.input.MouseButtonEvent;
++import com.mojang.blaze3d.platform.InputConstants;
+ import net.minecraft.network.chat.Component;
+ 
+ import java.util.List;
+@@ -96,10 +99,11 @@ public final class HudEditorScreen extends Screen {
+ 
+     @Override public void extractRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
+         c.fill(0, 0, width, height, 0xA00C0D12);
+-        Gfx.round(c, 8, 8, 132, 22, 5, PANEL);
+-        Gfx.round(c, 13, 12, 14, 14, 4, MergeClientPvP.accent());
+-        Gfx.centered(c, "M", 20, 16, 0xFF111116, true);
+-        Gfx.text(c, "HUD STUDIO", 34, 15, TEXT, true);
++        Gfx.round(c, 8, 8, 146, 22, 5, PANEL);
++        c.blit(RenderPipelines.GUI_TEXTURED,
++                Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
++                12, 11, 0f, 0f, 16, 16, 512, 512);
++        Gfx.text(c, "MERGECLIENT HUD STUDIO", 32, 15, TEXT, true);
+         Gfx.text(c, "DRAG TO POSITION", 148, 16, DIM, false);
+         List<PvPHud.Element> visibleElements = elements();
+         for (PvPHud.Element e : visibleElements) {
+@@ -174,8 +178,8 @@ public final class HudEditorScreen extends Screen {
+ 
+     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mx = event.x(), my = event.y();
+-        int button = event.input();
+-        if (button == 0) {
++        int button = event.button();
++        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+             if (closeButton(mx, my)) {
+                 Minecraft.getInstance().setScreen(null);
+                 return true;
+@@ -218,6 +222,9 @@ public final class HudEditorScreen extends Screen {
+                 if (over(e, mx, my)) {
+                     selected = e.id();
+                     dragging = e.id();
++                    // A custom-drawn HUD preview is not a child widget. Capture the screen's
++                    // drag state explicitly so Minecraft keeps delivering mouseDragged events.
++                    setDragging(true);
+                     offsetX = (int) mx - e.x();
+                     offsetY = (int) my - e.y();
+                     return true;
+@@ -244,8 +251,13 @@ public final class HudEditorScreen extends Screen {
+     }
+ 
+     @Override public boolean mouseReleased(MouseButtonEvent event) {
++        boolean wasDragging = dragging != null;
+         dragging = null;
+-        MergeClientPvP.saveConfig();
++        setDragging(false);
++        if (wasDragging) {
++            MergeClientPvP.saveConfig();
++            return true;
++        }
+         return super.mouseReleased(event);
+     }
+ 
+diff --git a/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java b/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
+index 99925dfe5c576331f2be04ea575f4e45b1622c23..b0fc1566b4a5abd709b0ce2a91311ae39496553f 100644
+--- a/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -3,9 +3,12 @@ package com.mergeclient.pvp;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
+ import net.minecraft.client.gui.screens.Screen;
++import net.minecraft.client.renderer.RenderPipelines;
++import net.minecraft.resources.Identifier;
+ import net.minecraft.client.gui.components.EditBox;
+ import net.minecraft.client.input.KeyEvent;
+ import net.minecraft.client.input.MouseButtonEvent;
++import com.mojang.blaze3d.platform.InputConstants;
+ import net.minecraft.network.chat.Component;
+ 
+ import java.util.ArrayList;
+@@ -442,10 +445,11 @@ public final class MergeMenuScreen extends Screen {
+ 
+     private void drawHeader(GuiGraphicsExtractor c, int mx, int my) {
+         boolean compact = compactHeader();
+-        // logo
+-        rr(c, px + 12, py + 9, 16, 16, accent);
+-        ctext(c, "M", px + 20, py + 13, MenuPalette.textOnAccent(accent), true);
+-        text(c, compact ? "MERGE" : "MERGECLIENT", px + 34, py + 13, TXT, true);
++        // Use the same real MergeClient app icon as the desktop launcher.
++        rr(c, px + 12, py + 9, 18, 18, 0xFF101116);
++        c.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
++                px + 13, py + 10, 0f, 0f, 16, 16, 512, 512);
++        text(c, "MergeClient", px + 36, py + 13, TXT, true);
+ 
+         // tabs
+         String[] names = compact ? new String[]{"MODS", "WPS", "SETTINGS", "HUD"}
+@@ -534,7 +538,7 @@ public final class MergeMenuScreen extends Screen {
+         int top = cy0 + chipRows * 18 + 2, bottom = cy1;
+         List<Mod> list = filtered();
+         int gap = 8;
+-        int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
++        int cols = 2;
+         int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+         int rows = (list.size() + cols - 1) / cols;
+         int contentH = rows * (cardH + gap) - gap;
+@@ -564,10 +568,10 @@ public final class MergeMenuScreen extends Screen {
+         if (hover) hoverDesc = mod.desc();
+ 
+         rrBorder(c, x, y, w, h, mix(LINE, alpha(accent, 255), hv * 0.75f), mix(CARD, CARD_HOVER, hv));
+-        hitClipButton(x, y, w, h, top, bottom, 0,
++        hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_LEFT,
+                 (a, b) -> MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def())));
+         if (!mod.settings().isEmpty()) {
+-            hitClipButton(x, y, w, h, top, bottom, 1, (a, b) -> {
++            hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_RIGHT, (a, b) -> {
+                 openMod = mod; scroll = 0; scrollAnim = 0; rebuild();
+             });
+         }
+@@ -966,7 +970,7 @@ public final class MergeMenuScreen extends Screen {
+             int top = cy0 + chipRows * 18 + 2, bottom = cy1;
+             List<Mod> list = filtered();
+             int gap = 8;
+-            int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
++            int cols = 2;
+             int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+             int off = Math.round(scrollAnim);
+             for (int i = 0; i < list.size(); i++) {
+@@ -1021,14 +1025,17 @@ public final class MergeMenuScreen extends Screen {
+     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         if (closing) return true;
+         double mx = toUiX(event.x()), my = toUiY(event.y());
+-        int button = event.input();
+-        if (button == 0 && handleDirectToggleClick(mx, my)) return true;
++        int button = event.button();
++        if (button == InputConstants.MOUSE_BUTTON_LEFT && handleDirectToggleClick(mx, my)) return true;
+         for (int i = hits.size() - 1; i >= 0; i--) {
+             Hit h = hits.get(i);
+             if (h.button() == -1 || h.button() == button) {
+                 if (mx >= h.x() && mx < h.x() + h.w() && my >= h.y() && my < h.y() + h.h()) {
+                     h.click().accept(mx, my);
+-                    if (h.drag() != null) activeDrag = h;
++                    if (h.drag() != null) {
++                        activeDrag = h;
++                        setDragging(true);
++                    }
+                     return true;
+                 }
+             }
+@@ -1052,9 +1059,11 @@ public final class MergeMenuScreen extends Screen {
+                 new MouseButtonEvent(toUiX(event.x()), toUiY(event.y()), event.buttonInfo()));
+         if (activeDrag != null) {
+             activeDrag = null;
++            setDragging(false);
+             MergeClientPvP.saveConfig();
+             return true;
+         }
++        setDragging(false);
+         return consumed;
+     }
+ 
+diff --git a/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java b/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
+index bcc283b74342c97c4308e496f65c870b57a75553..f31cdcfc6e9ece0c92437832a1071c881ca4a128 100644
+--- a/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -3,7 +3,10 @@ package com.mergeclient.pvp;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
+ import net.minecraft.client.gui.screens.Screen;
++import net.minecraft.client.renderer.RenderPipelines;
++import net.minecraft.resources.Identifier;
+ import net.minecraft.client.input.MouseButtonEvent;
++import com.mojang.blaze3d.platform.InputConstants;
+ import net.minecraft.network.chat.Component;
+ 
+ import java.util.List;
+@@ -96,10 +99,11 @@ public final class HudEditorScreen extends Screen {
+ 
+     @Override public void extractRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
+         c.fill(0, 0, width, height, 0xA00C0D12);
+-        Gfx.round(c, 8, 8, 132, 22, 5, PANEL);
+-        Gfx.round(c, 13, 12, 14, 14, 4, MergeClientPvP.accent());
+-        Gfx.centered(c, "M", 20, 16, 0xFF111116, true);
+-        Gfx.text(c, "HUD STUDIO", 34, 15, TEXT, true);
++        Gfx.round(c, 8, 8, 146, 22, 5, PANEL);
++        c.blit(RenderPipelines.GUI_TEXTURED,
++                Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
++                12, 11, 0f, 0f, 16, 16, 512, 512);
++        Gfx.text(c, "MERGECLIENT HUD STUDIO", 32, 15, TEXT, true);
+         Gfx.text(c, "DRAG TO POSITION", 148, 16, DIM, false);
+         List<PvPHud.Element> visibleElements = elements();
+         for (PvPHud.Element e : visibleElements) {
+@@ -174,8 +178,8 @@ public final class HudEditorScreen extends Screen {
+ 
+     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mx = event.x(), my = event.y();
+-        int button = event.input();
+-        if (button == 0) {
++        int button = event.button();
++        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+             if (closeButton(mx, my)) {
+                 Minecraft.getInstance().gui.setScreen(null);
+                 return true;
+@@ -218,6 +222,9 @@ public final class HudEditorScreen extends Screen {
+                 if (over(e, mx, my)) {
+                     selected = e.id();
+                     dragging = e.id();
++                    // A custom-drawn HUD preview is not a child widget. Capture the screen's
++                    // drag state explicitly so Minecraft keeps delivering mouseDragged events.
++                    setDragging(true);
+                     offsetX = (int) mx - e.x();
+                     offsetY = (int) my - e.y();
+                     return true;
+@@ -244,8 +251,13 @@ public final class HudEditorScreen extends Screen {
+     }
+ 
+     @Override public boolean mouseReleased(MouseButtonEvent event) {
++        boolean wasDragging = dragging != null;
+         dragging = null;
+-        MergeClientPvP.saveConfig();
++        setDragging(false);
++        if (wasDragging) {
++            MergeClientPvP.saveConfig();
++            return true;
++        }
+         return super.mouseReleased(event);
+     }
+ 
+diff --git a/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java b/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
+index 0744249dc5d46941d40efb084c45bf28294bb7bc..0fcbc832815b0efacd6eb1993b7f72a8d7cc4043 100644
+--- a/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -3,9 +3,12 @@ package com.mergeclient.pvp;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
+ import net.minecraft.client.gui.screens.Screen;
++import net.minecraft.client.renderer.RenderPipelines;
++import net.minecraft.resources.Identifier;
+ import net.minecraft.client.gui.components.EditBox;
+ import net.minecraft.client.input.KeyEvent;
+ import net.minecraft.client.input.MouseButtonEvent;
++import com.mojang.blaze3d.platform.InputConstants;
+ import net.minecraft.network.chat.Component;
+ 
+ import java.util.ArrayList;
+@@ -459,10 +462,11 @@ public final class MergeMenuScreen extends Screen {
+ 
+     private void drawHeader(GuiGraphicsExtractor c, int mx, int my) {
+         boolean compact = compactHeader();
+-        // logo
+-        rr(c, px + 12, py + 9, 16, 16, accent);
+-        ctext(c, "M", px + 20, py + 13, MenuPalette.textOnAccent(accent), true);
+-        text(c, compact ? "MERGE" : "MERGECLIENT", px + 34, py + 13, TXT, true);
++        // Use the same real MergeClient app icon as the desktop launcher.
++        rr(c, px + 12, py + 9, 18, 18, 0xFF101116);
++        c.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
++                px + 13, py + 10, 0f, 0f, 16, 16, 512, 512);
++        text(c, "MergeClient", px + 36, py + 13, TXT, true);
+ 
+         // tabs
+         String[] names = compact ? new String[]{"MODS", "WPS", "SETTINGS", "HUD"}
+@@ -551,7 +555,7 @@ public final class MergeMenuScreen extends Screen {
+         int top = cy0 + chipRows * 18 + 2, bottom = cy1;
+         List<Mod> list = filtered();
+         int gap = 8;
+-        int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
++        int cols = 2;
+         int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+         int rows = (list.size() + cols - 1) / cols;
+         int contentH = rows * (cardH + gap) - gap;
+@@ -581,10 +585,10 @@ public final class MergeMenuScreen extends Screen {
+         if (hover) hoverDesc = mod.desc();
+ 
+         rrBorder(c, x, y, w, h, mix(LINE, alpha(accent, 255), hv * 0.75f), mix(CARD, CARD_HOVER, hv));
+-        hitClipButton(x, y, w, h, top, bottom, 0,
++        hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_LEFT,
+                 (a, b) -> MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def())));
+         if (!mod.settings().isEmpty()) {
+-            hitClipButton(x, y, w, h, top, bottom, 1, (a, b) -> {
++            hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_RIGHT, (a, b) -> {
+                 openMod = mod; scroll = 0; scrollAnim = 0; rebuild();
+             });
+         }
+@@ -966,7 +970,7 @@ public final class MergeMenuScreen extends Screen {
+             int top = cy0 + chipRows * 18 + 2, bottom = cy1;
+             List<Mod> list = filtered();
+             int gap = 8;
+-            int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
++            int cols = 2;
+             int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+             int off = Math.round(scrollAnim);
+             for (int i = 0; i < list.size(); i++) {
+@@ -1021,14 +1025,17 @@ public final class MergeMenuScreen extends Screen {
+     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         if (closing) return true;
+         double mx = toUiX(event.x()), my = toUiY(event.y());
+-        int button = event.input();
+-        if (button == 0 && handleDirectToggleClick(mx, my)) return true;
++        int button = event.button();
++        if (button == InputConstants.MOUSE_BUTTON_LEFT && handleDirectToggleClick(mx, my)) return true;
+         for (int i = hits.size() - 1; i >= 0; i--) {
+             Hit h = hits.get(i);
+             if (h.button() == -1 || h.button() == button) {
+                 if (mx >= h.x() && mx < h.x() + h.w() && my >= h.y() && my < h.y() + h.h()) {
+                     h.click().accept(mx, my);
+-                    if (h.drag() != null) activeDrag = h;
++                    if (h.drag() != null) {
++                        activeDrag = h;
++                        setDragging(true);
++                    }
+                     return true;
+                 }
+             }
+@@ -1052,9 +1059,11 @@ public final class MergeMenuScreen extends Screen {
+                 new MouseButtonEvent(toUiX(event.x()), toUiY(event.y()), event.buttonInfo()));
+         if (activeDrag != null) {
+             activeDrag = null;
++            setDragging(false);
+             MergeClientPvP.saveConfig();
+             return true;
+         }
++        setDragging(false);
+         return consumed;
+     }
+ 
+diff --git a/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java b/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
+index bcc283b74342c97c4308e496f65c870b57a75553..f31cdcfc6e9ece0c92437832a1071c881ca4a128 100644
+--- a/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -3,7 +3,10 @@ package com.mergeclient.pvp;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
+ import net.minecraft.client.gui.screens.Screen;
++import net.minecraft.client.renderer.RenderPipelines;
++import net.minecraft.resources.Identifier;
+ import net.minecraft.client.input.MouseButtonEvent;
++import com.mojang.blaze3d.platform.InputConstants;
+ import net.minecraft.network.chat.Component;
+ 
+ import java.util.List;
+@@ -96,10 +99,11 @@ public final class HudEditorScreen extends Screen {
+ 
+     @Override public void extractRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
+         c.fill(0, 0, width, height, 0xA00C0D12);
+-        Gfx.round(c, 8, 8, 132, 22, 5, PANEL);
+-        Gfx.round(c, 13, 12, 14, 14, 4, MergeClientPvP.accent());
+-        Gfx.centered(c, "M", 20, 16, 0xFF111116, true);
+-        Gfx.text(c, "HUD STUDIO", 34, 15, TEXT, true);
++        Gfx.round(c, 8, 8, 146, 22, 5, PANEL);
++        c.blit(RenderPipelines.GUI_TEXTURED,
++                Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
++                12, 11, 0f, 0f, 16, 16, 512, 512);
++        Gfx.text(c, "MERGECLIENT HUD STUDIO", 32, 15, TEXT, true);
+         Gfx.text(c, "DRAG TO POSITION", 148, 16, DIM, false);
+         List<PvPHud.Element> visibleElements = elements();
+         for (PvPHud.Element e : visibleElements) {
+@@ -174,8 +178,8 @@ public final class HudEditorScreen extends Screen {
+ 
+     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mx = event.x(), my = event.y();
+-        int button = event.input();
+-        if (button == 0) {
++        int button = event.button();
++        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+             if (closeButton(mx, my)) {
+                 Minecraft.getInstance().gui.setScreen(null);
+                 return true;
+@@ -218,6 +222,9 @@ public final class HudEditorScreen extends Screen {
+                 if (over(e, mx, my)) {
+                     selected = e.id();
+                     dragging = e.id();
++                    // A custom-drawn HUD preview is not a child widget. Capture the screen's
++                    // drag state explicitly so Minecraft keeps delivering mouseDragged events.
++                    setDragging(true);
+                     offsetX = (int) mx - e.x();
+                     offsetY = (int) my - e.y();
+                     return true;
+@@ -244,8 +251,13 @@ public final class HudEditorScreen extends Screen {
+     }
+ 
+     @Override public boolean mouseReleased(MouseButtonEvent event) {
++        boolean wasDragging = dragging != null;
+         dragging = null;
+-        MergeClientPvP.saveConfig();
++        setDragging(false);
++        if (wasDragging) {
++            MergeClientPvP.saveConfig();
++            return true;
++        }
+         return super.mouseReleased(event);
+     }
+ 
+diff --git a/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java b/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
+index 2043e2a18975ea6f6e983e27b1c34bf47980b62a..84e5dffcc72a9584dbb34ed477ef1fb58b0c26e7 100644
+--- a/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -3,9 +3,12 @@ package com.mergeclient.pvp;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
+ import net.minecraft.client.gui.screens.Screen;
++import net.minecraft.client.renderer.RenderPipelines;
++import net.minecraft.resources.Identifier;
+ import net.minecraft.client.gui.components.EditBox;
+ import net.minecraft.client.input.KeyEvent;
+ import net.minecraft.client.input.MouseButtonEvent;
++import com.mojang.blaze3d.platform.InputConstants;
+ import net.minecraft.network.chat.Component;
+ 
+ import java.util.ArrayList;
+@@ -537,10 +540,11 @@ public final class MergeMenuScreen extends Screen {
+ 
+     private void drawHeader(GuiGraphicsExtractor c, int mx, int my) {
+         boolean compact = compactHeader();
+-        // logo
+-        rr(c, px + 12, py + 9, 16, 16, accent);
+-        ctext(c, "M", px + 20, py + 13, MenuPalette.textOnAccent(accent), true);
+-        text(c, compact ? "MERGE" : "MERGECLIENT", px + 34, py + 13, TXT, true);
++        // Use the same real MergeClient app icon as the desktop launcher.
++        rr(c, px + 12, py + 9, 18, 18, 0xFF101116);
++        c.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
++                px + 13, py + 10, 0f, 0f, 16, 16, 512, 512);
++        text(c, "MergeClient", px + 36, py + 13, TXT, true);
+ 
+         // tabs
+         String[] names = compact ? new String[]{"MODS", "WPS", "SETTINGS", "HUD"}
+@@ -629,7 +633,7 @@ public final class MergeMenuScreen extends Screen {
+         int top = cy0 + chipRows * 18 + 2, bottom = cy1;
+         List<Mod> list = filtered();
+         int gap = 8;
+-        int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
++        int cols = 2;
+         int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+         int rows = (list.size() + cols - 1) / cols;
+         int contentH = rows * (cardH + gap) - gap;
+@@ -659,10 +663,10 @@ public final class MergeMenuScreen extends Screen {
+         if (hover) hoverDesc = mod.desc();
+ 
+         rrBorder(c, x, y, w, h, mix(LINE, alpha(accent, 255), hv * 0.75f), mix(CARD, CARD_HOVER, hv));
+-        hitClipButton(x, y, w, h, top, bottom, 0,
++        hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_LEFT,
+                 (a, b) -> MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def())));
+         if (!mod.settings().isEmpty()) {
+-            hitClipButton(x, y, w, h, top, bottom, 1, (a, b) -> {
++            hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_RIGHT, (a, b) -> {
+                 openMod = mod; scroll = 0; scrollAnim = 0; rebuild();
+             });
+         }
+@@ -1022,7 +1026,7 @@ public final class MergeMenuScreen extends Screen {
+             int top = cy0 + chipRows * 18 + 2, bottom = cy1;
+             List<Mod> list = filtered();
+             int gap = 8;
+-            int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
++            int cols = 2;
+             int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+             int off = Math.round(scrollAnim);
+             for (int i = 0; i < list.size(); i++) {
+@@ -1077,14 +1081,17 @@ public final class MergeMenuScreen extends Screen {
+     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         if (closing) return true;
+         double mx = toUiX(event.x()), my = toUiY(event.y());
+-        int button = event.input();
+-        if (button == 0 && handleDirectToggleClick(mx, my)) return true;
++        int button = event.button();
++        if (button == InputConstants.MOUSE_BUTTON_LEFT && handleDirectToggleClick(mx, my)) return true;
+         for (int i = hits.size() - 1; i >= 0; i--) {
+             Hit h = hits.get(i);
+             if (h.button() == -1 || h.button() == button) {
+                 if (mx >= h.x() && mx < h.x() + h.w() && my >= h.y() && my < h.y() + h.h()) {
+                     h.click().accept(mx, my);
+-                    if (h.drag() != null) activeDrag = h;
++                    if (h.drag() != null) {
++                        activeDrag = h;
++                        setDragging(true);
++                    }
+                     return true;
+                 }
+             }
+@@ -1108,9 +1115,11 @@ public final class MergeMenuScreen extends Screen {
+                 new MouseButtonEvent(toUiX(event.x()), toUiY(event.y()), event.buttonInfo()));
+         if (activeDrag != null) {
+             activeDrag = null;
++            setDragging(false);
+             MergeClientPvP.saveConfig();
+             return true;
+         }
++        setDragging(false);
+         return consumed;
+     }
+ 
+diff --git a/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java b/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
+index b3688ccba2f9228b96a60f0f5d458cf0ed3f6e3c..1b46a792e1fd6d7929b4fce4334e34b4d6f0c207 100644
+--- a/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -538,7 +538,7 @@ public final class MergeMenuScreen extends Screen {
+         int top = cy0 + chipRows * 18 + 2, bottom = cy1;
+         List<Mod> list = filtered();
+         int gap = 8;
+-        int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
++        int cols = 2;
+         int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+         int rows = (list.size() + cols - 1) / cols;
+         int contentH = rows * (cardH + gap) - gap;
+@@ -972,7 +972,7 @@ public final class MergeMenuScreen extends Screen {
+             int top = cy0 + chipRows * 18 + 2, bottom = cy1;
+             List<Mod> list = filtered();
+             int gap = 8;
+-            int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
++            int cols = 2;
+             int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
+             int off = Math.round(scrollAnim);
+             for (int i = 0; i < list.size(); i++) {
+diff --git a/game-mod/src/main/resources/assets/mergeclient_pvp/textures/gui/mergeclient-icon.png b/game-mod/src/main/resources/assets/mergeclient_pvp/textures/gui/mergeclient-icon.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..e53fcd2c739efe59721f9904cbc86dcaad3459a8
+GIT binary patch
+literal 10364
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/src/navbar.css b/src/navbar.css
+index 63d1c41f1145cce19e87b73b32f5069013398f42..04334af3d06805de34b7b56bd7d1433b0e69b9c6 100644
+--- a/src/navbar.css
++++ b/src/navbar.css
+@@ -330,3 +330,30 @@ body * {
+   .window-controls { grid-column: 4; width: 58px; min-width: 58px; flex-basis: 58px; gap: 3px; }
+   .window-controls button { width: 27px; min-width: 27px; flex-basis: 27px; height: 27px; }
+ }
++
++
++/* Do not reserve an empty update-button column when no update is available. */
++.topbar:has(.update-button[hidden]) {
++  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
++}
++.topbar:has(.update-button[hidden]) .window-controls {
++  grid-column: 3;
++}
++
++@media (max-width: 760px) {
++  .topbar:has(.update-button[hidden]) {
++    grid-template-columns: 32px minmax(0, 1fr) 64px;
++  }
++  .topbar:has(.update-button[hidden]) .window-controls {
++    grid-column: 3;
++  }
++}
++
++@media (max-width: 420px) {
++  .topbar:has(.update-button[hidden]) {
++    grid-template-columns: 26px minmax(0, 1fr) 58px;
++  }
++  .topbar:has(.update-button[hidden]) .window-controls {
++    grid-column: 3;
++  }
++}
+diff --git a/src/style.css b/src/style.css
+index cdaa6932e6083c1112013721e1b2bb6bf223e476..bacc096b347b45edf4ac158a970714b6c7cde3bc 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -257,3 +257,20 @@ footer{height:24px;flex:none;padding:0 18px;font-size:8px}
+ .modpack-columns>div{min-width:0}
+ @media(max-width:850px){.play-layout{grid-template-columns:minmax(220px,.9fr) minmax(260px,1.1fr)}.middle-stack .activity-card,.middle-stack .patch-notes-card{height:auto;min-height:170px;max-height:230px}.hero{grid-column:2;grid-row:1;min-height:0}.middle-stack{grid-column:1;grid-row:1}.avatar-stage{height:clamp(250px,40vh,330px)}}
+ @media(max-width:600px){.play-layout{display:flex;flex-direction:column;align-items:stretch}.middle-stack,.hero{width:100%}.middle-stack .activity-card,.middle-stack .patch-notes-card{height:auto;min-height:150px;max-height:220px}.hero{min-height:0}.avatar-stage{height:300px}.modpacks-top{align-items:stretch;flex-direction:column}.modpack-columns{grid-template-columns:1fr}}
++
++
++/* Recent activity and patch notes remain wheel-scrollable without a visible scrollbar. */
++.activity-list,
++.patch-notes-content {
++  overflow-y: auto;
++  overflow-x: hidden;
++  scrollbar-width: none;
++  -ms-overflow-style: none;
++  overscroll-behavior: contain;
++}
++.activity-list::-webkit-scrollbar,
++.patch-notes-content::-webkit-scrollbar {
++  display: none;
++  width: 0;
++  height: 0;
++}
+diff --git a/test/hud-editor-input-and-menu-polish.test.js b/test/hud-editor-input-and-menu-polish.test.js
+index f825ee45ed978a1ad5036b3eb2372934f728e412..2410dd1e4dab04788031a2f1bdf1a364fd21492b 100644
+--- a/test/hud-editor-input-and-menu-polish.test.js
++++ b/test/hud-editor-input-and-menu-polish.test.js
+@@ -15,7 +15,10 @@ const MENU_PORTS = [
+ test('26.x HUD editor drag uses the current event pointer without re-adding deltas', () => {
+   for (const version of VERSIONS) {
+     const source = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/HudEditorScreen.java`), 'utf8');
+-    assert.match(source, /int button = event\.input\(\)/);
++    assert.match(source, /int button = event\.button\(\)/);
++    assert.match(source, /button == InputConstants\.MOUSE_BUTTON_LEFT/);
++    assert.match(source, /setDragging\(true\)/);
++    assert.match(source, /setDragging\(false\)/);
+     assert.match(source, /mouseDragged\(MouseButtonEvent event, double dx, double dy\)/);
+     assert.match(source, /double mx = event\.x\(\), my = event\.y\(\)/);
+     assert.doesNotMatch(source, /dragPointerX|dragPointerY/);
+@@ -27,10 +30,13 @@ test('26.x HUD editor drag uses the current event pointer without re-adding delt
+ test('26.x Right Shift ON/OFF switches have a direct mouse-click fallback', () => {
+   for (const version of VERSIONS) {
+     const source = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/MergeMenuScreen.java`), 'utf8');
+-    assert.match(source, /if \(button == 0 && handleDirectToggleClick\(mx, my\)\) return true/);
++    assert.match(source, /if \(button == InputConstants\.MOUSE_BUTTON_LEFT && handleDirectToggleClick\(mx, my\)\) return true/);
+     assert.match(source, /private boolean handleDirectToggleClick\(double mx, double my\)/);
+     assert.match(source, /MergeClientPvP\.setEnabled\(mod\.key\(\), !MergeClientPvP\.enabled\(mod\.key\(\), mod\.def\(\)\)\)/);
+-    assert.match(source, /int button = event\.input\(\)/);
++    assert.match(source, /int button = event\.button\(\)/);
++    assert.match(source, /button == InputConstants\.MOUSE_BUTTON_LEFT/);
++    assert.match(source, /setDragging\(true\)/);
++    assert.match(source, /setDragging\(false\)/);
+     assert.match(source, /in\(\(int\) mx, \(int\) my, x, y, cardW, cardH\)/);
+     assert.match(source, /gearX = sx - 20/);
+   }
+@@ -53,3 +59,45 @@ test('module descriptions are rendered 10 percent larger in every menu port', ()
+     assert.match(source, /RenderCompat\.scale\(matrices, descriptionScale, descriptionScale, 1f\)/);
+   }
+ });
++
++
++test('26.x module grids render exactly two full-width cards per row in drawing and hit testing', () => {
++  for (const version of VERSIONS) {
++    const source = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/MergeMenuScreen.java`), 'utf8');
++    assert.equal((source.match(/int cols = 2;/g) || []).length, 2);
++    assert.doesNotMatch(source, /Math\.min\(3, Math\.max\(1, \(cw \+ gap\) \/ \(208 \+ gap\)\)\)/);
++  }
++});
++
++test('26.x custom module hit targets use version-aware left and right mouse buttons', () => {
++  for (const version of ['26.1', '26.2', '26.3']) {
++    const source = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/MergeMenuScreen.java`), 'utf8');
++    assert.match(source, /hitClipButton\(x, y, w, h, top, bottom, InputConstants\.MOUSE_BUTTON_LEFT/);
++    assert.match(source, /hitClipButton\(x, y, w, h, top, bottom, InputConstants\.MOUSE_BUTTON_RIGHT/);
++    assert.doesNotMatch(source, /hitClipButton\(x, y, w, h, top, bottom, [01],/);
++  }
++});
++
++test('26.x menu and HUD editor use the real launcher icon and MergeClient title', () => {
++  for (const version of VERSIONS) {
++    const menu = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/MergeMenuScreen.java`), 'utf8');
++    const editor = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/HudEditorScreen.java`), 'utf8');
++    assert.match(menu, /MergeClientPvP\.MOD_ID \+ ":textures\/gui\/mergeclient-icon\.png"/);
++    assert.match(menu, /text\(c, \"MergeClient\"/);
++    assert.match(editor, /MERGECLIENT HUD STUDIO/);
++  }
++  assert.equal(fs.existsSync(path.join(ROOT, 'game-mod/src/main/resources/assets/mergeclient_pvp/textures/gui/mergeclient-icon.png')), true);
++});
++
++test('home activity and patch notes hide scrollbar chrome but remain wheel-scrollable', () => {
++  const css = fs.readFileSync(path.join(ROOT, 'src/style.css'), 'utf8');
++  assert.match(css, /\.activity-list,\s*\.patch-notes-content[\s\S]*scrollbar-width:\s*none/);
++  assert.match(css, /\.activity-list::-webkit-scrollbar,\s*\.patch-notes-content::-webkit-scrollbar[\s\S]*display:\s*none/);
++  assert.match(css, /overscroll-behavior:\s*contain/);
++});
++
++test('navbar collapses the hidden update column and keeps window controls in the final grid column', () => {
++  const css = fs.readFileSync(path.join(ROOT, 'src/navbar.css'), 'utf8');
++  assert.match(css, /\.topbar:has\(\.update-button\[hidden\]\)/);
++  assert.match(css, /\.topbar:has\(\.update-button\[hidden\]\) \.window-controls\s*\{\s*grid-column:\s*3/);
++});
+diff --git a/test/hud-editor-interaction-saturation.test.js b/test/hud-editor-interaction-saturation.test.js
+index 1dc2ddca67dcfd88b84f81da4e223fc56be1f54d..eb1df0b2c4b02f87e01f9465391d940560a46e16 100644
+--- a/test/hud-editor-interaction-saturation.test.js
++++ b/test/hud-editor-interaction-saturation.test.js
+@@ -16,7 +16,10 @@ test('every HUD editor toggles modules when any part of the row is clicked', ()
+     const source = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+     const click = source.slice(source.indexOf('mouseClicked('), source.indexOf('mouseDragged('));
+     assert.match(click, /if \(mx >= panelX \+ 6 && mx < panelX \+ panelW - 6/);
+-    if (relative.startsWith('compatibility/')) assert.match(click, /int button = event\.input\(\)/);
++    if (relative.startsWith('compatibility/')) {
++      assert.match(click, /int button = event\.button\(\)/);
++      assert.match(click, /button == InputConstants\.MOUSE_BUTTON_LEFT/);
++    }
+     assert.match(click, /MergeClientPvP\.setEnabled\(option\.key\(\),\s*!MergeClientPvP\.enabled\(option\.key\(\), option\.enabledByDefault\(\)\)\)/);
+     assert.doesNotMatch(click, /if \(mx >= panelX \+ panelW - 30\)/);
+   }
+diff --git a/test/hud-rendering.test.js b/test/hud-rendering.test.js
+index 61e9d47d704068dfb9fc438d40a98e56ca30276d..8da91df6aaf3e7bce02122a13d77aab9cdc68176 100644
+--- a/test/hud-rendering.test.js
++++ b/test/hud-rendering.test.js
+@@ -128,8 +128,13 @@ test('Right Shift menu rendering and input share the centered scale and entrance
+     const vanillaClick = menu.indexOf('super.mouseClicked', hitLoop);
+     assert.ok(hitLoop >= 0, `${port.source} must have a custom hit loop`);
+     assert.ok(vanillaClick > hitLoop, `${port.source} must route custom hits before vanilla child widgets`);
+-    assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, 0'));
+-    assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, 1'));
++    if (port.source.startsWith('compatibility/')) {
++      assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_LEFT'));
++      assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_RIGHT'));
++    } else {
++      assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, 0'));
++      assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, 1'));
++    }
+     assert.ok(menu.includes('h.button() == -1 || h.button() == button'));
+     if (port.source.startsWith('compatibility/')) {
+       assert.ok(menu.includes('super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()), doubleClick)'));
+@@ -160,7 +165,7 @@ test('menu themes, exact scale increase, and HUD editor bounds are valid in ever
+     assert.match(menu, /OPTIONS\.setProperty\(s\.key\(\), nextValue\)/);
+     assert.match(menu, /if \("ui\.theme"\.equals\(s\.key\(\)\)\)/);
+     assert.match(menu, /OPTIONS\.setProperty\("ui\.accent", Integer\.toString\(MenuPalette\.forName\(nextValue\)\.accent\(\)\)\)/);
+-    assert.match(menu, /Math\.min\(3, Math\.max\(1, \(cw \+ gap\) \/ \(208 \+ gap\)\)\)/);
++    assert.equal((menu.match(/int cols = 2;/g) || []).length, 2, `${port.source} must use two columns for rendering and hit testing`);
+     assert.match(menu, /cardH = 68/);
+     assert.match(menu, /drawCardDescription\(/);
+     assert.match(editor, /HudScale\.dragPosition/);
