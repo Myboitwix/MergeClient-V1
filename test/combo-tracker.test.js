@@ -28,11 +28,11 @@ test('one target hit cannot increment the combo twice in a game tick on any port
   }
 });
 
-test('attack callback registration is local-player-only and rejects non-player targets', () => {
+test('attack callback registration is local-player-only and accepts living targets', () => {
   for (const source of SOURCES) {
     const initializer = fs.readFileSync(path.join(ROOT, source, 'MergeClientPvP.java'), 'utf8');
     assert.match(initializer, /COMBO_TRACKER\.register\(target,\s*player\.(?:age|tickCount)\)/);
-    assert.match(initializer, /target instanceof (?:PlayerEntity|Player)/);
+    assert.match(initializer, /target instanceof (?:net\.minecraft\.world\.entity\.)?(?:LivingEntity|PlayerEntity|Player)/);
     assert.match(initializer, /player == client\.player/);
     assert.match(initializer, /COMBO_TRACKER\.expire\(client\.player\.(?:age|tickCount)\)/);
   }

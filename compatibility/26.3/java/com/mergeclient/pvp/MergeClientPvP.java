@@ -112,7 +112,7 @@ public final class MergeClientPvP implements ClientModInitializer {
                 combo = COMBO_TRACKER.count();
                 if (client.options.keyAttack.isDown()
                         && !(client.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
-                        && hit.getEntity() instanceof Player)) {
+                        && hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity)) {
                     resetCombo();
                 }
             }
@@ -135,7 +135,7 @@ public final class MergeClientPvP implements ClientModInitializer {
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
             Minecraft client = Minecraft.getInstance();
             if (player == client.player && world == client.level
-                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof Player
+                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof net.minecraft.world.entity.LivingEntity
                     && COMBO_TRACKER.register(target, player.tickCount)) {
                 combo = COMBO_TRACKER.count();
                 lastHitAge = player.tickCount;

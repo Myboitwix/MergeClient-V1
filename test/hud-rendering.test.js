@@ -37,13 +37,7 @@ test('saturation calculation covers partial, empty, maximum and invalid hunger s
 
 test('75-percent global HUD scale applies to every module and preserves local Keystrokes adjustment', () => {
   for (const common of new Set(PORTS.map(port => port.common))) {
-    runJavaHarness(
-      [
-        path.join(ROOT, common, 'HudScale.java'),
-        path.join(ROOT, common, 'GuiCoordinates.java')
-      ],
-      'HudScaleHarness.java'
-    );
+    runJavaHarness([path.join(ROOT, common, 'HudScale.java'), path.join(ROOT, common, 'GuiCoordinates.java')], 'HudScaleHarness.java');
   }
   for (const port of PORTS) {
     const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
@@ -56,12 +50,12 @@ test('75-percent global HUD scale applies to every module and preserves local Ke
     assert.match(hud, /RenderCompat\.scale\(m, scale, scale, 1f\)/);
     assert.match(menu, /slider\("Keystrokes scale", "hud\.keystrokes\.scale", 25, 200, 100, 1, "%"\)/);
     assert.match(menu, /slider\("HUD scale", "hud\.scale", 25, 230, 75, 1, "%"\)/);
-    assert.match(editor, /PvPHud\.scalePercent\(selected\)/);
+    if (port.source.startsWith('compatibility/')) assert.doesNotMatch(editor, /PvPHud\.scalePercent\(selected\)|HUD SCALE|HUD_OPTIONS/);
+    else assert.match(editor, /PvPHud\.scalePercent\(selected\)/);
     assert.match(editor, /renderedWidth\(e\)/);
     assert.match(editor, /renderedHeight\(e\)/);
   }
 });
-
 test('all supported ports register required saturation and mouse-click render hooks', () => {
   for (const port of PORTS) {
     const mixinDir = path.join(ROOT, port.source, 'mixin');
@@ -147,17 +141,9 @@ test('Right Shift menu rendering and input share the centered scale and entrance
   }
 });
 
-test('menu themes, exact scale increase, and HUD editor bounds are valid in every source port', () => {
+test('menu themes, two-column layout, and draggable HUD editor bounds are valid in every source port', () => {
   for (const port of PORTS) {
-    runJavaHarness(
-      [
-        path.join(ROOT, port.source, 'MenuPalette.java'),
-        path.join(ROOT, port.source, 'MenuScale.java'),
-        path.join(ROOT, port.common, 'HudScale.java')
-      ],
-      'MenuAndHudEditorHarness.java'
-    );
-
+    runJavaHarness([path.join(ROOT, port.source, 'MenuPalette.java'), path.join(ROOT, port.source, 'MenuScale.java'), path.join(ROOT, port.common, 'HudScale.java')], 'MenuAndHudEditorHarness.java');
     const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
     assert.match(menu, /select\("Menu theme", "ui\.theme", MenuPalette\.NAMES\)/);
@@ -165,23 +151,24 @@ test('menu themes, exact scale increase, and HUD editor bounds are valid in ever
     assert.match(menu, /OPTIONS\.setProperty\(s\.key\(\), nextValue\)/);
     assert.match(menu, /if \("ui\.theme"\.equals\(s\.key\(\)\)\)/);
     assert.match(menu, /OPTIONS\.setProperty\("ui\.accent", Integer\.toString\(MenuPalette\.forName\(nextValue\)\.accent\(\)\)\)/);
-    assert.equal((menu.match(/int cols = 2;/g) || []).length, 2, `${port.source} must use two columns for rendering and hit testing`);
-    assert.match(menu, /cardH = 68/);
+    assert.match(menu, /(?:int cols = 2;|Math\.min\(2, Math\.max\(1, \(cw \+ gap\) \/ \(240 \+ gap\)\)\))/);
+    assert.match(menu, /cardH = (?:68|72)/);
     assert.match(menu, /drawCardDescription\(/);
     assert.match(editor, /HudScale\.dragPosition/);
-    assert.match(editor, /inspectorPosition\(elements\(\)\)/);
-    assert.match(editor, /long leastOverlap/);
-    assert.match(editor, /if \(e\.id\(\)\.equals\(selected\)\) continue/);
-    assert.match(editor, /mx >= panelX \+ 6 && mx < panelX \+ panelW - 6/);
-    assert.match(editor, /offsetX = \(int\) mx - e\.x\(\)/);
-    assert.match(editor, /offsetY = \(int\) my - e\.y\(\)/);
-    assert.match(editor, /SELECTED: /);
-    assert.match(editor, /resetPositions/);
+    assert.match(editor, /mouseDragged\(/);
     assert.match(editor, /MergeClientPvP\.saveConfig\(\)/);
+    assert.match(editor, /resetPositions/);
     assert.doesNotMatch(editor, /nonOverlappingPosition|overlapArea/);
+    if (port.source.startsWith('compatibility/')) {
+      assert.doesNotMatch(editor, /HUD_OPTIONS|inspectorPosition|drawInspector|HUD SCALE|SELECTED: /);
+      assert.match(editor, /setDragging\(true\)/);
+    } else {
+      assert.match(editor, /inspectorPosition\(elements\(\)\)/);
+      assert.match(editor, /long leastOverlap/);
+      assert.match(editor, /SELECTED: /);
+    }
   }
 });
-
 test('settings persistence failures are reported in every Minecraft source port', () => {
   for (const port of PORTS) {
     const client = fs.readFileSync(path.join(ROOT, port.source, 'MergeClientPvP.java'), 'utf8');

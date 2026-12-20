@@ -18,10 +18,15 @@ public final class SaturationMeter {
      * Pixel outline mask for the vanilla drumstick silhouette. The mask is clipped from the left
      * as the corresponding two saturation points are depleted, matching AppleSkin's gold overlay.
      */
+    /** True for pixels belonging to the visible, saturation-filled part of a food icon. */
+    public static boolean isFoodPixel(int x, int y, int visibleWidth) {
+        int clippedWidth = Math.max(0, Math.min(7, visibleWidth));
+        return x >= 0 && x < clippedWidth && y >= 0 && y < 7 && FOOD_MASK[y].charAt(x) == '1';
+    }
     public static boolean isOutlinePixel(int x, int y, int visibleWidth) {
         if (x < 0 || x >= 7 || y < 0 || y >= 7 || x >= Math.max(0, Math.min(7, visibleWidth))) return false;
         if (FOOD_MASK[y].charAt(x) != '1') return false;
-        return x == 0 || x == 6 || y == 0 || y == 6
+        return x == 0 || x == 6 || x == visibleWidth - 1 || y == 0 || y == 6
                 || FOOD_MASK[Math.max(0, y - 1)].charAt(x) == '0'
                 || FOOD_MASK[Math.min(6, y + 1)].charAt(x) == '0'
                 || FOOD_MASK[y].charAt(Math.max(0, x - 1)) == '0'

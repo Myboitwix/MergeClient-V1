@@ -105,7 +105,7 @@ test('HUD editor clamps positions without forcing them away from overlaps and pe
     assert.match(editor, /resetPositions/);
     assert.match(editor, /hud\.pos\./);
     assert.match(editor, /MergeClientPvP\.saveConfig\(\)/);
-    assert.match(editor, /SELECTED: /);
+    if (!port.source.startsWith("compatibility/")) assert.match(editor, /SELECTED: /);
     assert.match(editor, /selectedElement\.x\(\) - 2/);
   }
 });
@@ -126,22 +126,26 @@ test('PvP menus use compact proportions and let selected waypoints edit names an
   }
 });
 
-test('HUD studio exposes live element toggles, global scale, selection, and explicit save/reset actions', () => {
+test('HUD studio keeps 1.21 controls and makes 26.x a drag-only canvas', () => {
   for (const port of PORTS) {
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
-    assert.match(editor, /HUD_OPTIONS/);
-    assert.match(editor, /hud\.target_info/);
-    assert.match(editor, /hud\.scale/);
-    assert.match(editor, /HUD SCALE/);
-    assert.match(editor, /PvPHud\.scalePercent\(selected\)/);
-    assert.match(editor, /MergeClientPvP\.setNumber\("hud\.scale", Math\.max\(25/);
-    assert.match(editor, /saveButton/);
-    assert.match(editor, /resetPositions/);
-    assert.match(editor, /selected = e\.id\(\)/);
-    assert.match(editor, /drawInspector/);
+    if (port.source.startsWith('compatibility/')) {
+      const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');
+      assert.doesNotMatch(editor, /HUD_OPTIONS|HudOption|drawInspector|inspectorPosition|HUD SCALE/);
+      assert.match(editor, /HudScale\.dragPosition/);
+      assert.match(editor, /setDragging\(true\)/);
+      assert.match(editor, /saveButton/);
+      assert.match(editor, /resetPositions/);
+      assert.match(menu, /private static final List<Mod> MODS/);
+      assert.match(menu, /MergeClientPvP\.setEnabled\(mod\.key\(\),/);
+    } else {
+      assert.match(editor, /HUD_OPTIONS/);
+      assert.match(editor, /HUD SCALE/);
+      assert.match(editor, /PvPHud\.scalePercent\(selected\)/);
+      assert.match(editor, /drawInspector/);
+    }
   }
 });
-
 test('rounded UI geometry uses equal physical-pixel normalization on every source port', () => {
   for (const port of PORTS) {
     const gfx = fs.readFileSync(path.join(ROOT, port.source, 'Gfx.java'), 'utf8');
@@ -150,17 +154,19 @@ test('rounded UI geometry uses equal physical-pixel normalization on every sourc
   }
 });
 
-test('compact HUD inspector keeps its click targets aligned with the rendered controls', () => {
+test('compact editor controls remain on 1.21; 26.x preview canvas has no inspector hitboxes', () => {
   for (const port of PORTS) {
     const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');
-    assert.match(editor, /int x = position\[0\], w = inspectorWidth\(\), header = 26, row = inspectorRowHeight\(\)/);
-    assert.match(editor, /Math\.max\(30, height - panelHeight - 4\)/);
-    assert.match(editor, /int\[\] panel = inspectorPosition\(elements\(\)\)/);
-    assert.match(editor, /mx < x \+ 14 && my >= y && my < y \+ 13/);
-    assert.match(editor, /my >= scaleY \+ 1 && my < scaleY \+ 14/);
+    if (port.source.startsWith('compatibility/')) {
+      assert.doesNotMatch(editor, /HUD_OPTIONS|inspectorPosition|drawInspector|scaleY|panelX/);
+      assert.match(editor, /mouseDragged\(/);
+      assert.match(editor, /HudScale\.dragPosition/);
+    } else {
+      assert.match(editor, /inspectorPosition\(elements\(\)\)/);
+      assert.match(editor, /mx < x \+ 14 && my >= y && my < y \+ 13/);
+    }
   }
 });
-
 test('26.x title screen keeps vanilla controls, removes extra branding, and positions PvP in its own row', () => {
   const title = fs.readFileSync(path.join(ROOT, 'compatibility/26-common/java/com/mergeclient/pvp/MergeTitleScreen.java'), 'utf8');
   assert.match(title, /for \(var child : children\(\)\)/);

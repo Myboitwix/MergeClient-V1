@@ -18,6 +18,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class InGameHudMixin {
     private static boolean mergeclient$saturationInjectionReported;
 
+    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true, require = 0)
+    private void mergeclient$replaceVanillaCrosshair(GuiGraphicsExtractor context, DeltaTracker deltaTracker, CallbackInfo ci) {
+        if (MergeClientPvP.enabled("hud.custom_crosshair", false)) ci.cancel();
+    }
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
     private void mergeclient$hideVanillaEffects(GuiGraphicsExtractor context, DeltaTracker deltaTracker, CallbackInfo ci) {
         if (MergeClientPvP.enabled("hud.potions", true)) ci.cancel();
@@ -37,8 +41,11 @@ public class InGameHudMixin {
             int left = right - i * 8 - 9;
             for (int y = 0; y < 7; y++) {
                 for (int x = 0; x < 7; x++) {
-                    if (SaturationMeter.isOutlinePixel(x, y, width))
-                        context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, 0xD8E9B84B);
+                    if (SaturationMeter.isFoodPixel(x, y, width)) {
+                        int pixelColor = SaturationMeter.isOutlinePixel(x, y, width)
+                                ? 0xD8E9B84B : 0x52D8A83A;
+                        context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, pixelColor);
+                    }
                 }
             }
         }

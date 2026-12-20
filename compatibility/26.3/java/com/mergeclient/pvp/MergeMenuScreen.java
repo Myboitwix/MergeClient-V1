@@ -206,7 +206,6 @@ public final class MergeMenuScreen extends Screen {
             drawWaypointRow(c, wps.get(i), i, y, rowH, mx, my, top, bottom, mc);
         }
         c.disableScissor();
-        scrollbar(c, cx1 + 5, top, bottom, contentH);
         if (wps.isEmpty()) {
             ctext(c, "No waypoints yet.", (cx0 + cx1) / 2, top + 36, TXT, false);
             ctext(c, ellipsize("Name one above and press + ADD to save your position, or type XYZ.", cw - 20),
@@ -650,7 +649,6 @@ public final class MergeMenuScreen extends Screen {
             drawCard(c, list.get(i), cx, cy, cardW, cardH, mx, my, top, bottom);
         }
         c.disableScissor();
-        scrollbar(c, cx1 + 5, top, bottom, contentH);
 
         if (list.isEmpty()) ctext(c, "No modules match your search.", (cx0 + cx1) / 2, top + 40, DIM, false);
     }
@@ -765,7 +763,6 @@ public final class MergeMenuScreen extends Screen {
             else drawSelectRow(c, s, y, right, top, bottom);
         }
         c.disableScissor();
-        scrollbar(c, x1 + 5, top, bottom, contentH);
     }
 
     private boolean toggleValue(Setting s) { return MergeClientPvP.enabled(s.key(), s.def() == 1); }
@@ -811,7 +808,8 @@ public final class MergeMenuScreen extends Screen {
     private void drawColorRow(GuiGraphicsExtractor c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
         int[] pal = "ui.accent".equals(s.key()) ? THEME_ACCENTS
-                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE
+                : "hud.keystrokes.text_color".equals(s.key())
                 ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
                 : MergeClientPvP.PALETTE;
         int size = 10, gap = 3;
@@ -862,7 +860,6 @@ public final class MergeMenuScreen extends Screen {
             drawWaypointRow(c, wps.get(i), i, y, rowH, mx, my, top, bottom, mc);
         }
         c.disableScissor();
-        scrollbar(c, cx1 + 5, top, bottom, contentH);
         if (wps.isEmpty()) {
             ctext(c, "No waypoints yet.", (cx0 + cx1) / 2, top + 36, TXT, false);
             ctext(c, "Name one above and press + ADD to save your position, or type XYZ.", (cx0 + cx1) / 2, top + 50, DIM, false);
