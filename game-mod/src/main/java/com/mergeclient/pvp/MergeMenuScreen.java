@@ -538,7 +538,7 @@ public final class MergeMenuScreen extends Screen {
         int top = cy0 + chipRows * 18 + 2, bottom = cy1;
         List<Mod> list = filtered();
         int gap = 8;
-        int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
+        int cols = 2;
         int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
         int rows = (list.size() + cols - 1) / cols;
         int contentH = rows * (cardH + gap) - gap;
@@ -972,7 +972,7 @@ public final class MergeMenuScreen extends Screen {
             int top = cy0 + chipRows * 18 + 2, bottom = cy1;
             List<Mod> list = filtered();
             int gap = 8;
-            int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
+            int cols = 2;
             int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
             int off = Math.round(scrollAnim);
             for (int i = 0; i < list.size(); i++) {

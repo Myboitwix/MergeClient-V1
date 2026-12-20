@@ -128,8 +128,13 @@ test('Right Shift menu rendering and input share the centered scale and entrance
     const vanillaClick = menu.indexOf('super.mouseClicked', hitLoop);
     assert.ok(hitLoop >= 0, `${port.source} must have a custom hit loop`);
     assert.ok(vanillaClick > hitLoop, `${port.source} must route custom hits before vanilla child widgets`);
-    assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, 0'));
-    assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, 1'));
+    if (port.source.startsWith('compatibility/')) {
+      assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_LEFT'));
+      assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_RIGHT'));
+    } else {
+      assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, 0'));
+      assert.ok(menu.includes('hitClipButton(x, y, w, h, top, bottom, 1'));
+    }
     assert.ok(menu.includes('h.button() == -1 || h.button() == button'));
     if (port.source.startsWith('compatibility/')) {
       assert.ok(menu.includes('super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()), doubleClick)'));
@@ -160,7 +165,7 @@ test('menu themes, exact scale increase, and HUD editor bounds are valid in ever
     assert.match(menu, /OPTIONS\.setProperty\(s\.key\(\), nextValue\)/);
     assert.match(menu, /if \("ui\.theme"\.equals\(s\.key\(\)\)\)/);
     assert.match(menu, /OPTIONS\.setProperty\("ui\.accent", Integer\.toString\(MenuPalette\.forName\(nextValue\)\.accent\(\)\)\)/);
-    assert.match(menu, /Math\.min\(3, Math\.max\(1, \(cw \+ gap\) \/ \(208 \+ gap\)\)\)/);
+    assert.equal((menu.match(/int cols = 2;/g) || []).length, 2, `${port.source} must use two columns for rendering and hit testing`);
     assert.match(menu, /cardH = 68/);
     assert.match(menu, /drawCardDescription\(/);
     assert.match(editor, /HudScale\.dragPosition/);

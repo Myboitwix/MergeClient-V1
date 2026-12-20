@@ -257,3 +257,20 @@ footer{height:24px;flex:none;padding:0 18px;font-size:8px}
 .modpack-columns>div{min-width:0}
 @media(max-width:850px){.play-layout{grid-template-columns:minmax(220px,.9fr) minmax(260px,1.1fr)}.middle-stack .activity-card,.middle-stack .patch-notes-card{height:auto;min-height:170px;max-height:230px}.hero{grid-column:2;grid-row:1;min-height:0}.middle-stack{grid-column:1;grid-row:1}.avatar-stage{height:clamp(250px,40vh,330px)}}
 @media(max-width:600px){.play-layout{display:flex;flex-direction:column;align-items:stretch}.middle-stack,.hero{width:100%}.middle-stack .activity-card,.middle-stack .patch-notes-card{height:auto;min-height:150px;max-height:220px}.hero{min-height:0}.avatar-stage{height:300px}.modpacks-top{align-items:stretch;flex-direction:column}.modpack-columns{grid-template-columns:1fr}}
+
+
+/* Recent activity and patch notes remain wheel-scrollable without a visible scrollbar. */
+.activity-list,
+.patch-notes-content {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior: contain;
+}
+.activity-list::-webkit-scrollbar,
+.patch-notes-content::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}

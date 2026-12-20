@@ -3,9 +3,12 @@ package com.mergeclient.pvp;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -442,10 +445,11 @@ public final class MergeMenuScreen extends Screen {
 
     private void drawHeader(GuiGraphicsExtractor c, int mx, int my) {
         boolean compact = compactHeader();
-        // logo
-        rr(c, px + 12, py + 9, 16, 16, accent);
-        ctext(c, "M", px + 20, py + 13, MenuPalette.textOnAccent(accent), true);
-        text(c, compact ? "MERGE" : "MERGECLIENT", px + 34, py + 13, TXT, true);
+        // Use the same real MergeClient app icon as the desktop launcher.
+        rr(c, px + 12, py + 9, 18, 18, 0xFF101116);
+        c.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
+                px + 13, py + 10, 0f, 0f, 16, 16, 512, 512);
+        text(c, "MergeClient", px + 36, py + 13, TXT, true);
 
         // tabs
         String[] names = compact ? new String[]{"MODS", "WPS", "SETTINGS", "HUD"}
@@ -534,7 +538,7 @@ public final class MergeMenuScreen extends Screen {
         int top = cy0 + chipRows * 18 + 2, bottom = cy1;
         List<Mod> list = filtered();
         int gap = 8;
-        int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
+        int cols = 2;
         int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
         int rows = (list.size() + cols - 1) / cols;
         int contentH = rows * (cardH + gap) - gap;
@@ -564,10 +568,10 @@ public final class MergeMenuScreen extends Screen {
         if (hover) hoverDesc = mod.desc();
 
         rrBorder(c, x, y, w, h, mix(LINE, alpha(accent, 255), hv * 0.75f), mix(CARD, CARD_HOVER, hv));
-        hitClipButton(x, y, w, h, top, bottom, 0,
+        hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_LEFT,
                 (a, b) -> MergeClientPvP.setEnabled(mod.key(), !MergeClientPvP.enabled(mod.key(), mod.def())));
         if (!mod.settings().isEmpty()) {
-            hitClipButton(x, y, w, h, top, bottom, 1, (a, b) -> {
+            hitClipButton(x, y, w, h, top, bottom, InputConstants.MOUSE_BUTTON_RIGHT, (a, b) -> {
                 openMod = mod; scroll = 0; scrollAnim = 0; rebuild();
             });
         }
@@ -966,7 +970,7 @@ public final class MergeMenuScreen extends Screen {
             int top = cy0 + chipRows * 18 + 2, bottom = cy1;
             List<Mod> list = filtered();
             int gap = 8;
-            int cols = Math.min(3, Math.max(1, (cw + gap) / (208 + gap)));
+            int cols = 2;
             int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
             int off = Math.round(scrollAnim);
             for (int i = 0; i < list.size(); i++) {
@@ -1021,14 +1025,17 @@ public final class MergeMenuScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (closing) return true;
         double mx = toUiX(event.x()), my = toUiY(event.y());
-        int button = event.input();
-        if (button == 0 && handleDirectToggleClick(mx, my)) return true;
+        int button = event.button();
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && handleDirectToggleClick(mx, my)) return true;
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);
             if (h.button() == -1 || h.button() == button) {
                 if (mx >= h.x() && mx < h.x() + h.w() && my >= h.y() && my < h.y() + h.h()) {
                     h.click().accept(mx, my);
-                    if (h.drag() != null) activeDrag = h;
+                    if (h.drag() != null) {
+                        activeDrag = h;
+                        setDragging(true);
+                    }
                     return true;
                 }
             }
@@ -1052,9 +1059,11 @@ public final class MergeMenuScreen extends Screen {
                 new MouseButtonEvent(toUiX(event.x()), toUiY(event.y()), event.buttonInfo()));
         if (activeDrag != null) {
             activeDrag = null;
+            setDragging(false);
             MergeClientPvP.saveConfig();
             return true;
         }
+        setDragging(false);
         return consumed;
     }
 

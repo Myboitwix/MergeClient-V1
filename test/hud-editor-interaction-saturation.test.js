@@ -16,7 +16,10 @@ test('every HUD editor toggles modules when any part of the row is clicked', () 
     const source = fs.readFileSync(path.join(ROOT, relative), 'utf8');
     const click = source.slice(source.indexOf('mouseClicked('), source.indexOf('mouseDragged('));
     assert.match(click, /if \(mx >= panelX \+ 6 && mx < panelX \+ panelW - 6/);
-    if (relative.startsWith('compatibility/')) assert.match(click, /int button = event\.input\(\)/);
+    if (relative.startsWith('compatibility/')) {
+      assert.match(click, /int button = event\.button\(\)/);
+      assert.match(click, /button == InputConstants\.MOUSE_BUTTON_LEFT/);
+    }
     assert.match(click, /MergeClientPvP\.setEnabled\(option\.key\(\),\s*!MergeClientPvP\.enabled\(option\.key\(\), option\.enabledByDefault\(\)\)\)/);
     assert.doesNotMatch(click, /if \(mx >= panelX \+ panelW - 30\)/);
   }

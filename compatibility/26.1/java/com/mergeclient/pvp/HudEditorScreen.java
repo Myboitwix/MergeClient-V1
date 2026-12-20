@@ -3,7 +3,10 @@ package com.mergeclient.pvp;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.input.MouseButtonEvent;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -96,10 +99,11 @@ public final class HudEditorScreen extends Screen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
         c.fill(0, 0, width, height, 0xA00C0D12);
-        Gfx.round(c, 8, 8, 132, 22, 5, PANEL);
-        Gfx.round(c, 13, 12, 14, 14, 4, MergeClientPvP.accent());
-        Gfx.centered(c, "M", 20, 16, 0xFF111116, true);
-        Gfx.text(c, "HUD STUDIO", 34, 15, TEXT, true);
+        Gfx.round(c, 8, 8, 146, 22, 5, PANEL);
+        c.blit(RenderPipelines.GUI_TEXTURED,
+                Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
+                12, 11, 0f, 0f, 16, 16, 512, 512);
+        Gfx.text(c, "MERGECLIENT HUD STUDIO", 32, 15, TEXT, true);
         Gfx.text(c, "DRAG TO POSITION", 148, 16, DIM, false);
         List<PvPHud.Element> visibleElements = elements();
         for (PvPHud.Element e : visibleElements) {
@@ -174,8 +178,8 @@ public final class HudEditorScreen extends Screen {
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
-        int button = event.input();
-        if (button == 0) {
+        int button = event.button();
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             if (closeButton(mx, my)) {
                 Minecraft.getInstance().setScreen(null);
                 return true;
@@ -218,6 +222,9 @@ public final class HudEditorScreen extends Screen {
                 if (over(e, mx, my)) {
                     selected = e.id();
                     dragging = e.id();
+                    // A custom-drawn HUD preview is not a child widget. Capture the screen's
+                    // drag state explicitly so Minecraft keeps delivering mouseDragged events.
+                    setDragging(true);
                     offsetX = (int) mx - e.x();
                     offsetY = (int) my - e.y();
                     return true;
@@ -244,8 +251,13 @@ public final class HudEditorScreen extends Screen {
     }
 
     @Override public boolean mouseReleased(MouseButtonEvent event) {
+        boolean wasDragging = dragging != null;
         dragging = null;
-        MergeClientPvP.saveConfig();
+        setDragging(false);
+        if (wasDragging) {
+            MergeClientPvP.saveConfig();
+            return true;
+        }
         return super.mouseReleased(event);
     }
 

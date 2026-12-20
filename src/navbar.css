@@ -330,3 +330,30 @@ body * {
   .window-controls { grid-column: 4; width: 58px; min-width: 58px; flex-basis: 58px; gap: 3px; }
   .window-controls button { width: 27px; min-width: 27px; flex-basis: 27px; height: 27px; }
 }
+
+
+/* Do not reserve an empty update-button column when no update is available. */
+.topbar:has(.update-button[hidden]) {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+}
+.topbar:has(.update-button[hidden]) .window-controls {
+  grid-column: 3;
+}
+
+@media (max-width: 760px) {
+  .topbar:has(.update-button[hidden]) {
+    grid-template-columns: 32px minmax(0, 1fr) 64px;
+  }
+  .topbar:has(.update-button[hidden]) .window-controls {
+    grid-column: 3;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar:has(.update-button[hidden]) {
+    grid-template-columns: 26px minmax(0, 1fr) 58px;
+  }
+  .topbar:has(.update-button[hidden]) .window-controls {
+    grid-column: 3;
+  }
+}
