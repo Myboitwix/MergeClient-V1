@@ -40,10 +40,17 @@ test('armor layout and keystrokes controls are configurable on every port', () =
     assert.match(hud, /"hud\.armor\.layout", "horizontal"/);
     assert.match(hud, /int w = vertical \? 56 : 176, h = vertical \? pieces\.size\(\) \* 20 : 18/);
     assert.doesNotMatch(hud, /\b[CLB] --\b/);
-    assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 26, 3, 20/);
-    assert.match(hud, /drawKey\(mc, draw, "left", [^,]+, 3, 25, 20/);
-    assert.match(hud, /drawKey\(mc, draw, "back", [^,]+, 26, 25, 20/);
-    assert.match(hud, /drawKey\(mc, draw, "right", [^,]+, 49, 25, 20/);
+    if (port.source.startsWith('compatibility/')) {
+      assert.match(hud, /drawKey\(mc, draw, options\.keyUp, 25, 0, 22/);
+      assert.match(hud, /drawKey\(mc, draw, options\.keyLeft, 0, 25, 22/);
+      assert.match(hud, /drawKey\(mc, draw, options\.keyDown, 25, 25, 22/);
+      assert.match(hud, /drawKey\(mc, draw, options\.keyRight, 50, 25, 22/);
+    } else {
+      assert.match(hud, /drawKey\(draw, options\.forwardKey, 25, 0, 22/);
+      assert.match(hud, /drawKey\(draw, options\.leftKey, 0, 25, 22/);
+      assert.match(hud, /drawKey\(draw, options\.backKey, 25, 25, 22/);
+      assert.match(hud, /drawKey\(draw, options\.rightKey, 50, 25, 22/);
+    }
     assert.match(hud, /drawSpaceKey\(draw/);
     assert.match(hud, /"hud\.keystrokes\.cps", true/);
     assert.match(menu, /select\("Layout", "hud\.armor\.layout", "horizontal", "vertical"\)/);
@@ -175,22 +182,28 @@ test('26.x title screen keeps vanilla controls, removes extra branding, and posi
   assert.doesNotMatch(title, /Gfx\.centered|MERGECLIENT/);
 });
 
-test('the transparent keystrokes layout retains aligned keys and readable live mouse CPS', () => {
+test('the rebuilt Keystrokes HUD uses conventional WASD, SPACE and mouse buttons with readable CPS', () => {
   for (const port of PORTS) {
     const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
-    assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 26, 3, 20/);
-    assert.match(hud, /drawKey\(mc, draw, "left", [^,]+, 3, 25, 20/);
-    assert.match(hud, /drawKey\(mc, draw, "back", [^,]+, 26, 25, 20/);
-    assert.match(hud, /drawKey\(mc, draw, "right", [^,]+, 49, 25, 20/);
-    assert.match(hud, /drawSpaceKey\(draw/);
-    assert.match(hud, /String cps = MergeClientPvP\.cps\(button\) \+ " CPS"/);
-    assert.match(hud, /Gfx\.text\(draw, cps, x \+ 31, y \+ 8/);
-    assert.match(hud, /Gfx\.round\(draw, x, y, size, size, 4, border\)/);
-    assert.match(hud, /Gfx\.round\(draw, 3, 48, 66, 17, 4/);
-    assert.match(hud, /Gfx\.round\(draw, x, y, 64, 24, 4/);
-    assert.doesNotMatch(hud, /drawFlatKey/);
-    assert.doesNotMatch(hud, /"keycap"\.equals/);
-    assert.match(hud, /text_color", 0xFFE9E5EF/);
+    if (port.source.startsWith('compatibility/')) {
+      assert.match(hud, /drawKey\(mc, draw, options\.keyUp, 25, 0, 22/);
+      assert.match(hud, /drawKey\(mc, draw, options\.keyLeft, 0, 25, 22/);
+      assert.match(hud, /drawKey\(mc, draw, options\.keyDown, 25, 25, 22/);
+      assert.match(hud, /drawKey\(mc, draw, options\.keyRight, 50, 25, 22/);
+      assert.match(hud, /options\.keyJump/);
+    } else {
+      assert.match(hud, /drawKey\(draw, options\.forwardKey, 25, 0, 22/);
+      assert.match(hud, /drawKey\(draw, options\.leftKey, 0, 25, 22/);
+      assert.match(hud, /drawKey\(draw, options\.backKey, 25, 25, 22/);
+      assert.match(hud, /drawKey\(draw, options\.rightKey, 50, 25, 22/);
+      assert.match(hud, /options\.jumpKey/);
+    }
+    assert.match(hud, /drawSpaceKey/);
+    assert.match(hud, /drawMouseButton/);
+    assert.match(hud, /MergeClientPvP\.cps\(button\) \+ " CPS"/);
+    assert.match(hud, /draw\.fill\(x, y, x \+ size, y \+ size, border\)/);
+    assert.match(hud, /draw\.fill\(x, y, x \+ 64, y \+ 24, border\)/);
+    assert.doesNotMatch(hud, /drawFlatKey|keycap/);
   }
 });
 

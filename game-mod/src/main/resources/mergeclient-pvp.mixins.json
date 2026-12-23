@@ -5,6 +5,7 @@
   "client": [
     "CameraMixin",
     "EntityLookMixin",
+    "HitColorMixin",
     "GameRendererMixin",
     "InGameHudMixin",
     "LightmapMixin",

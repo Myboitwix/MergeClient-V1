@@ -15,6 +15,12 @@ public final class SaturationMeterHarness {
         check(SaturationMeter.indicatorWidth(21.0f, 9) == 7, "Saturation is clamped to the Minecraft maximum");
         check(SaturationMeter.indicatorWidth(20.0f, -1) == 0, "Negative icon index is ignored");
         check(SaturationMeter.indicatorWidth(20.0f, 10) == 0, "Out-of-range icon index is ignored");
+        check(SaturationMeter.predictSaturation(5.0f, 8, 2, 0.5f, false) == 7.0f,
+                "Food preview includes the held food saturation gain");
+        check(Math.abs(SaturationMeter.predictSaturation(15.0f, 18, 4, 0.6f, false) - 19.8f) < 0.001f,
+                "Food preview is capped by the resulting hunger level");
+        check(SaturationMeter.predictSaturation(4.0f, 20, 4, 0.8f, false) == 4.0f,
+                "Full hunger does not preview uneatable food");
         check(SaturationMeter.isOutlinePixel(3, 0, 7), "Full saturation draws the food-icon outline");
         check(!SaturationMeter.isOutlinePixel(3, 0, 0), "Empty saturation draws no gold outline");
         check(!SaturationMeter.isOutlinePixel(6, 3, 3), "Partial saturation clips the outline to its visible width");

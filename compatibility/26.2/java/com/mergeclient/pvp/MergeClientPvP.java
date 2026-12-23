@@ -11,6 +11,8 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.TitleScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import org.lwjgl.glfw.GLFW;
@@ -27,7 +29,7 @@ import net.minecraft.resources.Identifier;
 
 public final class MergeClientPvP implements ClientModInitializer {
     public static final String MOD_ID = "mergeclient_pvp";
-    public static final String VERSION = "1.1.14";
+    public static final String VERSION = "1.1.15";
     public static final int DEFAULT_ACCENT = 0xFFB36BFF;
 
     /** Color palette shared by the menu, waypoints and the accent picker. */
@@ -52,6 +54,8 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static Path configFile;
     private static int combo;
     private static int lastHitAge = -1000;
+    private static Entity lastHitEntity;
+    private static int lastHitEntityAge = -1000;
     private static final ComboTracker COMBO_TRACKER = new ComboTracker();
     private static boolean rightShiftDown;
     private static boolean wasAlive = true;
@@ -69,6 +73,7 @@ public final class MergeClientPvP implements ClientModInitializer {
     public void onInitializeClient() {
         configFile = Minecraft.getInstance().gameDirectory.toPath().resolve("config/mergeclient-pvp.properties");
         loadConfig();
+        migrateHudPositions();
         openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.mergeclient.open_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
                 KEY_CATEGORY));
@@ -136,10 +141,13 @@ public final class MergeClientPvP implements ClientModInitializer {
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
             Minecraft client = Minecraft.getInstance();
             if (player == client.player && world == client.level
-                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof net.minecraft.world.entity.LivingEntity
-                    && COMBO_TRACKER.register(target, player.tickCount)) {
-                combo = COMBO_TRACKER.count();
-                lastHitAge = player.tickCount;
+                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof LivingEntity living) {
+                lastHitEntity = living;
+                lastHitEntityAge = player.tickCount;
+                if (target instanceof Player && COMBO_TRACKER.register(target, player.tickCount)) {
+                    combo = COMBO_TRACKER.count();
+                    lastHitAge = player.tickCount;
+                }
             }
             return InteractionResult.PASS;
         });
@@ -151,6 +159,16 @@ public final class MergeClientPvP implements ClientModInitializer {
                         PvPHud.disableForSession(error);
                     }
                 });
+    }
+
+    /** One-time migration from old saved top-left widget positions to the separated default layout. */
+    private static void migrateHudPositions() {
+        if (Boolean.parseBoolean(OPTIONS.getProperty("hud.layout.migrated.1.1.15", "false"))) return;
+        for (String key : new ArrayList<>(OPTIONS.stringPropertyNames())) {
+            if (key.startsWith("hud.pos.")) OPTIONS.remove(key);
+        }
+        OPTIONS.setProperty("hud.layout.migrated.1.1.15", "true");
+        saveConfig();
     }
 
     // ------------------------------------------------------------------ options
@@ -179,6 +197,14 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static void pruneClicks(Deque<Long> q) { long cutoff = System.currentTimeMillis() - 1000; while (!q.isEmpty() && q.peekFirst() < cutoff) q.removeFirst(); }
     public static int combo() { return combo; }
     public static int lastHitAge() { return lastHitAge; }
+    /** Enables a real per-entity glow outline briefly after hitting any living mob, animal or player. */
+    public static boolean isHitColorTarget(Entity entity) {
+        Minecraft client = Minecraft.getInstance();
+        return entity != null && entity == lastHitEntity && client.player != null
+                && client.player.tickCount - lastHitEntityAge >= 0 && client.player.tickCount - lastHitEntityAge <= 8
+                && enabled("visual.hit_color", false);
+    }
+    public static int hitColor() { return number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF; }
     public static String sessionElapsed() {
         long seconds = Math.max(0L, (System.currentTimeMillis() - SESSION_STARTED_AT) / 1000L);
         long hours = seconds / 3600L, minutes = (seconds % 3600L) / 60L, secs = seconds % 60L;

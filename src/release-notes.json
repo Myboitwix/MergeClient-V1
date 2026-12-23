@@ -1,24 +1,14 @@
 {
-  "version": "1.1.14",
-  "title": "MergeClient 1.1.14",
-  "sections": [
-    {
-      "title": "Fixed",
-      "items": [
-        "Fixed Right Shift PvP menu click routing so tabs, cards, toggles, sliders, dropdowns, text fields, and HUD editor controls respond exactly where they are displayed.",
-        "Fixed 1.21.9–1.21.11 menu drag and mouse-coordinate handling at every supported GUI scale.",
-        "Improved launcher navigation alignment and clipping behavior at 1280x720, 1024x768, fullscreen, and smaller supported widths.",
-        "Kept the existing Play and PvP button designs unchanged."
-      ]
-    },
-    {
-      "title": "Added",
-      "items": [
-        "Added a JVM Memory Usage HUD module.",
-        "Added a Session Timer HUD module.",
-        "Added an in-game World Time HUD module.",
-        "Updated the Right Shift menu and HUD size exactly 15% larger while preserving layout and animation proportions."
-      ]
-    }
+  "version": "1.1.15",
+  "title": "MergeClient 1.1.15",
+  "date": "2026-12-23",
+  "notes": [
+    "PvP navigation section removed; MergeClient PvP now migrates to ON by default once while preserving later manual choices.",
+    "AppleSkin-style saturation prediction now previews the selected food and caps predicted saturation by resulting hunger.",
+    "Hit Color now applies the selected tint to the actual living entity outline briefly after a hit.",
+    "HUD positions are migrated away from the old top-left pile-up; new default elements stack down the left side, clear of the right-side editor controls, and remain draggable.",
+    "Keystrokes rebuilt as a conventional WASD, SPACE, LMB and RMB layout with transparent fill control.",
+    "Removed HUD Studio branding and added an in-game account selector that saves the account for the next launcher start.",
+    "Right Shift keeps the established two-column dark menu and DPI-matched font/icon rendering."
   ]
 }

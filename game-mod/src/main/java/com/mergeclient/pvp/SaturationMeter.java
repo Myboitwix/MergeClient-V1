@@ -6,12 +6,29 @@ public final class SaturationMeter {
 
     private SaturationMeter() {}
 
+    /** Predicts the post-food saturation using vanilla's hunger cap. */
+    public static float predictSaturation(float saturation, int foodLevel, int nutrition, float saturationModifier, boolean canAlwaysEat) {
+        float current = Math.max(0.0f, Math.min(20.0f, saturation));
+        int currentFood = Math.max(0, Math.min(20, foodLevel));
+        if (currentFood >= 20 && !canAlwaysEat) return current;
+        int gainedFood = Math.max(0, nutrition);
+        int resultingFood = Math.min(20, currentFood + gainedFood);
+        float gainedSaturation = Math.max(0.0f, nutrition) * Math.max(0.0f, saturationModifier) * 2.0f;
+        return Math.max(0.0f, Math.min(resultingFood, current + gainedSaturation));
+    }
+
     public static int indicatorWidth(float saturation, int iconIndex) {
         if (iconIndex < 0 || iconIndex >= 10) return 0;
         float clamped = Math.max(0.0f, Math.min(20.0f, saturation));
         // Icon zero is the rightmost food icon; each icon represents two saturation points.
         float points = Math.max(0.0f, Math.min(2.0f, clamped - iconIndex * 2.0f));
         return Math.min(7, Math.round(points * 3.5f));
+    }
+
+    /** True for pixels inside the vanilla drumstick silhouette up to the visible saturation width. */
+    public static boolean isFoodPixel(int x, int y, int visibleWidth) {
+        int clippedWidth = Math.max(0, Math.min(7, visibleWidth));
+        return x >= 0 && x < clippedWidth && y >= 0 && y < 7 && FOOD_MASK[y].charAt(x) == '1';
     }
 
     /**

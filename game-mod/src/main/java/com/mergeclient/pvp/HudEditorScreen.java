@@ -49,29 +49,12 @@ public final class HudEditorScreen extends Screen {
     private int inspectorHeight() { return 26 + HUD_OPTIONS.size() * inspectorRowHeight() + 48; }
 
     private int[] inspectorPosition(List<PvPHud.Element> elements) {
+        // Keep the inspector docked to the right so the common top-left HUD area stays
+        // visible and can always be selected/dragged instead of being covered by the panel.
         int panelWidth = inspectorWidth(), panelHeight = inspectorHeight();
-        int[] xs = {8, Math.max(8, (width - panelWidth) / 2), Math.max(8, width - panelWidth - 8)};
-        int[] ys = {30, Math.max(30, height - panelHeight - 4)};
-        int bestX = xs[0], bestY = ys[0];
-        long leastOverlap = Long.MAX_VALUE;
-        for (int candidateX : xs) {
-            for (int candidateY : ys) {
-                long overlap = 0;
-                for (PvPHud.Element element : elements) {
-                    int left = Math.max(candidateX, element.x());
-                    int top = Math.max(candidateY, element.y());
-                    int right = Math.min(candidateX + panelWidth, element.x() + PvPHud.renderedWidth(element));
-                    int bottom = Math.min(candidateY + panelHeight, element.y() + PvPHud.renderedHeight(element));
-                    if (right > left && bottom > top) overlap += (long) (right - left) * (bottom - top);
-                }
-                if (overlap < leastOverlap) {
-                    leastOverlap = overlap;
-                    bestX = candidateX;
-                    bestY = candidateY;
-                }
-            }
-        }
-        return new int[]{bestX, bestY};
+        int x = Math.max(8, width - panelWidth - 8);
+        int y = Math.max(30, Math.min(30, height - panelHeight - 4));
+        return new int[]{x, y};
     }
 
     private boolean resetButton(double mx, double my) {
@@ -113,11 +96,6 @@ public final class HudEditorScreen extends Screen {
                     MergeClientPvP.accent());
         }
         drawInspector(c, mx, my);
-        Gfx.round(c, 8, 8, 132, 22, 5, PANEL);
-        Gfx.round(c, 13, 12, 14, 14, 4, MergeClientPvP.accent());
-        Gfx.centered(c, "M", 20, 16, 0xFF111116, true);
-        Gfx.text(c, "HUD STUDIO", 34, 15, TEXT, true);
-        Gfx.text(c, "DRAG TO POSITION", 148, 16, DIM, false);
         drawTopButton(c, width - 140, "×", closeButton(mx, my), 18);
         drawTopButton(c, width - 118, "RESET", resetButton(mx, my), 56);
         drawTopButton(c, width - 58, "SAVE", saveButton(mx, my), 50);

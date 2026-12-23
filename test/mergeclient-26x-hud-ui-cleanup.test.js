@@ -22,7 +22,8 @@ test('26.x HUD editor is a drag-only canvas with save/reset and captured drag pe
     assert.match(editor, /resetButton\(/);
     assert.match(editor, /MergeClientPvP\.saveConfig\(\)/);
     assert.match(editor, /textures\/gui\/mergeclient-icon\.png/);
-    assert.match(editor, /MERGECLIENT HUD STUDIO/);
+    assert.match(editor, /MergeClient HUD Editor/);
+    assert.doesNotMatch(editor, /MERGECLIENT HUD STUDIO|HUD STUDIO/);
     assert.doesNotMatch(editor, /DRAG TO POSITION/);
   }
 });
@@ -57,7 +58,7 @@ test('custom crosshair replaces vanilla instead of drawing a second crosshair', 
 test('combo tracking includes players and other living entities', () => {
   for (const version of VERSIONS) {
     const mod = source(version, 'MergeClientPvP.java');
-    assert.match(mod, /target instanceof net\.minecraft\.world\.entity\.LivingEntity/);
+    assert.match(mod, /target instanceof LivingEntity/);
     assert.match(mod, /hit\.getEntity\(\) instanceof net\.minecraft\.world\.entity\.LivingEntity/);
   }
 });
@@ -82,4 +83,26 @@ test('Right Shift uses the launcher icon resource and keeps the MergeClient titl
   }
   assert.equal(fs.existsSync(path.join(ROOT,
     'game-mod/src/main/resources/assets/mergeclient_pvp/textures/gui/mergeclient-icon.png')), true);
+});
+
+test('26.x hit color outlines the last living entity with the selected RGB value', () => {
+  const mixin = fs.readFileSync(path.join(ROOT, 'compatibility/26-common/java/com/mergeclient/pvp/mixin/HitColorMixin.java'), 'utf8');
+  assert.match(mixin, /method = "isCurrentlyGlowing"[\s\S]*MergeClientPvP\.isHitColorTarget/);
+  assert.match(mixin, /method = "getTeamColor"[\s\S]*MergeClientPvP\.hitColor/);
+  for (const version of VERSIONS) {
+    const mod = source(version, 'MergeClientPvP.java');
+    assert.match(mod, /target instanceof LivingEntity living/);
+    assert.match(mod, /lastHitEntity = living/);
+    assert.match(mod, /lastHitEntityAge = player\.tickCount/);
+  }
+});
+
+test('26.x in-game account switcher writes a validated next-launch request', () => {
+  const screen = fs.readFileSync(path.join(ROOT, 'compatibility/26-common/java/com/mergeclient/pvp/AccountSwitcherScreen.java'), 'utf8');
+  assert.match(screen, /mergeclient-account-switch-request\.txt/);
+  assert.match(screen, /next launch/);
+  for (const version of VERSIONS) {
+    const menu = source(version, 'MergeMenuScreen.java');
+    assert.match(menu, /new AccountSwitcherScreen\(\)/);
+  }
 });

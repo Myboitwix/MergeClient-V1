@@ -49,11 +49,6 @@ public final class HudEditorScreen extends Screen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
         c.fill(0, 0, width, height, 0xA00C0D12);
-        Gfx.round(c, 8, 8, 238, 22, 5, PANEL);
-        c.blit(RenderPipelines.GUI_TEXTURED,
-                Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
-                12, 11, 0f, 0f, 16, 16, 512, 512);
-        Gfx.text(c, "MERGECLIENT HUD STUDIO", 32, 15, TEXT, true);
         List<PvPHud.Element> visibleElements = elements();
         for (PvPHud.Element e : visibleElements) {
             if (e.id().equals(selected)) continue;
@@ -74,6 +69,9 @@ public final class HudEditorScreen extends Screen {
         drawTopButton(c, width - 140, "×", closeButton(mx, my), 18);
         drawTopButton(c, width - 118, "RESET", resetButton(mx, my), 56);
         drawTopButton(c, width - 58, "SAVE", saveButton(mx, my), 50);
+        // Keep the real app mark in the lower corner; no banner or overlay covers top-left HUD widgets.
+        c.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
+                8, Math.max(8, height - 26), 0f, 0f, 18, 18, 512, 512);
     }
 
     private void drawTopButton(GuiGraphicsExtractor c, int x, String label, boolean hover, int w) {

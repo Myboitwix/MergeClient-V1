@@ -81,8 +81,14 @@ function targetAvailability(version, artifactExists) {
   };
 }
 
+function migratePvpDefault(settings) {
+  const current = settings && typeof settings === 'object' ? settings : {};
+  if (current.pvpDefaultMigrated === true) return current;
+  return { ...current, enablePvpMod: true, pvpDefaultMigrated: true };
+}
+
 function shouldEnablePvpLaunch(settings, status) {
-  return settings?.enablePvpMod === true
+  return settings?.enablePvpMod !== false
     && Boolean(status?.available)
     && status?.target?.loader === 'fabric';
 }
@@ -101,5 +107,6 @@ module.exports = {
   minimumJavaForVersion,
   targetAvailability,
   shouldEnablePvpLaunch,
+  migratePvpDefault,
   requirePvpTargetAvailable
 };

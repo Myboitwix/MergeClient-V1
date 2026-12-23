@@ -6,6 +6,17 @@ public final class SaturationMeter {
 
     private SaturationMeter() {}
 
+    /** Predicts the post-food saturation using vanilla's hunger cap. */
+    public static float predictSaturation(float saturation, int foodLevel, int nutrition, float saturationModifier, boolean canAlwaysEat) {
+        float current = Math.max(0.0f, Math.min(20.0f, saturation));
+        int currentFood = Math.max(0, Math.min(20, foodLevel));
+        if (currentFood >= 20 && !canAlwaysEat) return current;
+        int gainedFood = Math.max(0, nutrition);
+        int resultingFood = Math.min(20, currentFood + gainedFood);
+        float gainedSaturation = Math.max(0.0f, nutrition) * Math.max(0.0f, saturationModifier) * 2.0f;
+        return Math.max(0.0f, Math.min(resultingFood, current + gainedSaturation));
+    }
+
     public static int indicatorWidth(float saturation, int iconIndex) {
         if (iconIndex < 0 || iconIndex >= 10) return 0;
         float clamped = Math.max(0.0f, Math.min(20.0f, saturation));

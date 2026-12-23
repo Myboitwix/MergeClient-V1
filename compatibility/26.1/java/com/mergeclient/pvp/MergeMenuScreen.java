@@ -46,7 +46,7 @@ public final class MergeMenuScreen extends Screen {
             new Mod("Ping", "hud.ping", true, "HUD", 1, "Shows your server latency.", List.of()),
             new Mod("Coordinates", "hud.coords", true, "HUD", 2, "Shows your block position.", List.of()),
             new Mod("Direction", "hud.direction", true, "HUD", 3, "Shows the way you are facing.", List.of()),
-            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Animated movement keys and optional mouse CPS.", List.of(
+            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Standard WASD, SPACE, LMB and RMB key display with live CPS.", List.of(
                     toggle("Show mouse buttons", "hud.keystrokes.mouse", true),
                     toggle("Show click counters", "hud.keystrokes.cps", true),
                     color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
@@ -69,8 +69,8 @@ public final class MergeMenuScreen extends Screen {
             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
             new Mod("Reach Display", "hud.reach", false, "COMBAT", 9, "Distance to the entity you are aiming at.", List.of()),
             new Mod("Target Information", "hud.target_info", false, "COMBAT", 9, "Shows the aimed-at entity and its health when available.", List.of()),
-            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Screen-edge flash when you land a hit.",
-                    List.of(color("Flash color", "visual.hit_color_value", 0xFFFF4F72))),
+            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Outlines the last living entity you hit using your selected color.",
+                    List.of(color("Hit tint", "visual.hit_color_value", 0xFFFF4F72))),
             new Mod("Crosshair", "hud.custom_crosshair", false, "VISUAL", 11, "Fully custom crosshair.",
                     List.of(slider("Gap", "crosshair.gap", 0, 12, 4, 1, "px"),
                             slider("Length", "crosshair.length", 1, 16, 5, 1, "px"),
@@ -641,8 +641,11 @@ public final class MergeMenuScreen extends Screen {
 
     // ------------------------------------------------------------ SETTINGS tab
     private void drawSettingsTab(GuiGraphicsExtractor c, int mx, int my) {
-        text(c, "GENERAL", cx0, cy0 + 2, DIM, false);
-        settingsList(c, GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
+        rrBorder(c, cx0, cy0 + 2, cw, 34, LINE, CARD);
+        text(c, "ACCOUNT SWITCHER", cx0 + 10, cy0 + 8, TXT, true);
+        text(c, "Choose a saved account for the next launch", cx0 + 10, cy0 + 21, DIM, false);
+        text(c, "OPEN  ›", cx1 - 58, cy0 + 14, MergeClientPvP.accent(), true);
+        settingsList(c, GENERAL, cx0, cy0 + 46, cx1, cy1, mx, my);
     }
 
     /** Scrolling list of toggle / slider / color rows. Also registers the click and drag areas. */
@@ -999,7 +1002,13 @@ public final class MergeMenuScreen extends Screen {
             list.addAll(openMod.settings());
             return handleSettingToggleAt(list, cx0, cy0 + 22, cx1, cy1, mx, my);
         }
-        if (tab == Tab.SETTINGS) return handleSettingToggleAt(GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
+        if (tab == Tab.SETTINGS) {
+            if (in((int) mx, (int) my, cx0, cy0 + 2, cw, 34)) {
+                Minecraft.getInstance().gui.setScreen(new AccountSwitcherScreen());
+                return true;
+            }
+            return handleSettingToggleAt(GENERAL, cx0, cy0 + 46, cx1, cy1, mx, my);
+        }
         return false;
     }
 

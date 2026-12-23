@@ -1,4 +1,22 @@
-# MergeClient 1.1.14
+# MergeClient 1.1.15
+
+## 1.1.15 source update status — 2026-12-23
+
+This source package includes the December 23 HUD, saturation, Hit Color, Keystrokes,
+launcher navigation, PvP-default, Right Shift retention, and in-game account-selector
+changes. See [UPDATE-2026-12-23-FINAL.md](./UPDATE-2026-12-23-FINAL.md) for the complete
+change and verification record.
+
+`npm test` passes **114/114** and the launcher JavaScript syntax checks pass. The updated
+Minecraft Java sources have **not** been compiled in this environment: Gradle 9.8.2
+could not be downloaded because `services.gradle.org` was unreachable. The fourteen JARs
+currently in `pvp-mod/variants` are carried forward from the uploaded source and have not
+been regenerated from the 1.1.15 sources. No new Windows installer was built. Compile the
+updated JAR matrix and package the Windows installer through the project's GitHub Actions
+workflow before distributing this version. A graphical Minecraft smoke test is still
+required for visual/runtime confirmation.
+
+Existing launcher pages and user settings are retained unless called out in the update record.
 
 MergeClient launcher based on the supplied 0.9.0 source. Existing launcher pages and user settings are retained.
 
@@ -54,7 +72,7 @@ Expected results:
 - `node --version` prints `v20.x` or newer.
 - With npm 11, approving the pinned Electron install script allows Electron's postinstall to fetch the runtime that the launcher package needs.
 - `npm test` exits 0.
-- Electron Builder creates `release\MergeClient-Setup-1.1.14.exe` and `release\win-unpacked\`.
+- Electron Builder creates `release\MergeClient-Setup-1.1.15.exe` and `release\win-unpacked\`.
 - `release\win-unpacked\resources\pvp-mod\variants\` contains all fourteen exact-version JARs.
 
 `BUILD-WINDOWS.bat` performs the same clean install, preflight, tests, NSIS packaging, and output checks. It fails instead of building if an exact JAR or the project npm lockfile is missing. Do not run `BUILD-ALL.bat` for an installer-only rebuild: that script recompiles the mod matrix.
@@ -72,7 +90,7 @@ Expected: `Test-Path` is `True` and the total JAR count is `14` (eleven 1.21.x a
 
 Start the installed launcher with `Start-Process "$install\MergeClient.exe"`. Select each supported Minecraft version in the Versions page: the PvP page should report a matching build for all fourteen packaged versions. In a disposable game directory, click **Install PvP mod** for each version, then compare the installed JAR hash with the bundled file as shown in [RUNTIME-TEST-CHECKLIST.md](./docs/RUNTIME-TEST-CHECKLIST.md).
 
-The checked-in GitHub Actions workflow builds the NSIS installer on a Windows runner, verifies all fourteen rebuilt PvP JARs are packaged byte-for-byte, and uploads `MergeClient-Setup-1.1.14.exe` as the `mergeclient-windows-installer` artifact. The headless Linux development environment cannot perform in-game visual verification; successful builds do not replace the manual checks below.
+The checked-in GitHub Actions workflow builds the NSIS installer on a Windows runner, verifies all fourteen rebuilt PvP JARs are packaged byte-for-byte, and uploads `MergeClient-Setup-1.1.15.exe` as the `mergeclient-windows-installer` artifact. The headless Linux development environment cannot perform in-game visual verification; successful builds do not replace the manual checks below.
 
 #### Windows download warnings and code signing
 

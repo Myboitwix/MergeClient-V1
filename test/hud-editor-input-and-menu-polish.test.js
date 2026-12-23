@@ -84,7 +84,8 @@ test('26.x menu and HUD editor use the real launcher icon and MergeClient title'
     const editor = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/HudEditorScreen.java`), 'utf8');
     assert.match(menu, /MergeClientPvP\.MOD_ID \+ ":textures\/gui\/mergeclient-icon\.png"/);
     assert.match(menu, /text\(c, \"MergeClient\"/);
-    assert.match(editor, /MERGECLIENT HUD STUDIO/);
+    assert.match(editor, /MergeClient HUD Editor/);
+    assert.doesNotMatch(editor, /MERGECLIENT HUD STUDIO|HUD STUDIO/);
   }
   assert.equal(fs.existsSync(path.join(ROOT, 'game-mod/src/main/resources/assets/mergeclient_pvp/textures/gui/mergeclient-icon.png')), true);
 });

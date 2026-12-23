@@ -61,7 +61,7 @@ test('Modrinth loads popular results without a search term', () => {
 });
 
 test('patch notes and app version have safe local fallbacks', () => {
-  assert.match(renderer, /FALLBACK_APP_VERSION='1\.1\.14'/);
+  assert.match(renderer, /FALLBACK_APP_VERSION='1\.1\.15'/);
   assert.match(renderer, /renderPatchNotes\(fallbackNotes,FALLBACK_APP_VERSION\)/);
   assert.match(main, /require\('\.\.\/package\.json'\)\.version/);
 });
@@ -115,7 +115,7 @@ test('launcher navbar uses responsive SVG navigation and packaged Inter typograp
   assert.match(navbar, /font-family: Inter/);
   assert.match(navbar, /font-display: swap/);
   assert.match(navbar, /mask-image: url\("data:image\/svg\+xml/);
-  for (const page of ['play', 'pvp', 'mods', 'packs', 'versions', 'accounts', 'settings']) {
+  for (const page of ['play', 'mods', 'packs', 'versions', 'accounts', 'settings']) {
     assert.match(navbar, new RegExp(`\\.tab\\[data-page="${page}"\\]::before`));
   }
   assert.match(navbar, /@media \(max-width: 850px\)/);
@@ -126,7 +126,7 @@ test('launcher navbar uses responsive SVG navigation and packaged Inter typograp
   const nav = html.match(/<nav class="tabs"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
   assert.ok(nav, 'Main navigation must exist');
   const buttons = [...nav.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)];
-  assert.equal(buttons.length, 7, 'Each navigation page must have one button');
+  assert.equal(buttons.length, 6, 'Each remaining navigation page must have one button');
   for (const [, contents] of buttons) {
     assert.match(contents, /^<span>[^<]+<\/span>$/, 'Navigation item must contain only its text label; CSS supplies its sole icon');
   }

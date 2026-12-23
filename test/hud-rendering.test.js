@@ -164,7 +164,12 @@ test('menu themes, two-column layout, and draggable HUD editor bounds are valid 
       assert.match(editor, /setDragging\(true\)/);
     } else {
       assert.match(editor, /inspectorPosition\(elements\(\)\)/);
-      assert.match(editor, /long leastOverlap/);
+      const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
+      const client = fs.readFileSync(path.join(ROOT, port.source, 'MergeClientPvP.java'), 'utf8');
+      assert.match(hud, /defaultStackY\(out\)/);
+      assert.match(hud, /getScaledWidth\(\) - HudScale\.dimension/);
+      assert.match(client, /migrateHudPositions\(\)/);
+      assert.match(client, /hud\.layout\.migrated\.1\.1\.15/);
       assert.match(editor, /SELECTED: /);
     }
   }
