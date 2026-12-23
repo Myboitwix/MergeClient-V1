@@ -134,23 +134,28 @@ test('launcher captures Minecraft crash diagnostics when the Java child exits', 
   assert.match(source, /===== MINECRAFT EXIT DIAGNOSTICS =====/);
 });
 
-test('1.21 mouse mixin does not intercept button callbacks for CPS tracking', () => {
+test('1.21 mouse mixin records CPS on mouse press events', () => {
   const mouse = fs.readFileSync(path.join(__dirname, '../game-mod/src/main/java/com/mergeclient/pvp/mixin/MouseMixin.java'), 'utf8');
-  const initializer = fs.readFileSync(path.join(__dirname, '../game-mod/src/main/java/com/mergeclient/pvp/MergeClientPvP.java'), 'utf8');
-  assert.doesNotMatch(mouse, /onMouseButton/);
-  assert.doesNotMatch(mouse, /mergeclient\$leftWasDown|mergeclient\$rightWasDown/);
-  assert.match(initializer, /attackKey\.isPressed/);
-  assert.match(initializer, /useKey\.isPressed/);
-  assert.match(initializer, /recordClick\(0\)/);
-  assert.match(initializer, /recordClick\(1\)/);
+  assert.match(mouse, /@Inject\(method = "onMouseButton", at = @At\("HEAD"\), require = 1\)/);
+  assert.match(mouse, /action != GLFW\.GLFW_PRESS/);
+  assert.match(mouse, /button == GLFW\.GLFW_MOUSE_BUTTON_1\) MergeClientPvP\.recordClick\(0\)/);
+  assert.match(mouse, /button == GLFW\.GLFW_MOUSE_BUTTON_2\) MergeClientPvP\.recordClick\(1\)/);
 });
 
-test('26.x mouse mixins do not intercept mouse button callbacks', () => {
+test('26.x mouse mixins record CPS on mouse press events', () => {
   for (const version of ['26.1', '26.2', '26.3']) {
     const mouse = fs.readFileSync(path.join(__dirname, `../compatibility/${version}/java/com/mergeclient/pvp/mixin/MouseMixin.java`), 'utf8');
-    const initializer = fs.readFileSync(path.join(__dirname, `../compatibility/${version}/java/com/mergeclient/pvp/MergeClientPvP.java`), 'utf8');
-    assert.doesNotMatch(mouse, /@Inject\(method = "onButton"/);
-    assert.match(initializer, /keyAttack\.isDown/);
-    assert.match(initializer, /keyUse\.isDown/);
+    assert.match(mouse, /@Inject\(method = "onButton", at = @At\("HEAD"\), require = 1\)/);
+    if (version === '26.3') {
+      assert.match(mouse, /BUTTON_PRESS = 1/);
+      assert.match(mouse, /LEFT_BUTTON = 0/);
+      assert.match(mouse, /RIGHT_BUTTON = 1/);
+      assert.match(mouse, /input\.button\(\) == LEFT_BUTTON\) MergeClientPvP\.recordClick\(0\)/);
+      assert.match(mouse, /input\.button\(\) == RIGHT_BUTTON\) MergeClientPvP\.recordClick\(1\)/);
+    } else {
+      assert.match(mouse, /action != GLFW\.GLFW_PRESS/);
+      assert.match(mouse, /input\.button\(\) == GLFW\.GLFW_MOUSE_BUTTON_1\) MergeClientPvP\.recordClick\(0\)/);
+      assert.match(mouse, /input\.button\(\) == GLFW\.GLFW_MOUSE_BUTTON_2\) MergeClientPvP\.recordClick\(1\)/);
+    }
   }
 });

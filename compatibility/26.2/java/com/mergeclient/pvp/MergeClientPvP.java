@@ -11,6 +11,8 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.TitleScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import org.lwjgl.glfw.GLFW;
@@ -27,12 +29,13 @@ import net.minecraft.resources.Identifier;
 
 public final class MergeClientPvP implements ClientModInitializer {
     public static final String MOD_ID = "mergeclient_pvp";
-    public static final String VERSION = "0.7.0";
+    public static final String VERSION = "1.1.15";
+    public static final int DEFAULT_ACCENT = 0xFFB36BFF;
 
     /** Color palette shared by the menu, waypoints and the accent picker. */
     public static final int[] PALETTE = {
-            0xFF3D9BFF, 0xFF2DD4E6, 0xFF3DDC84, 0xFFFFD45C,
-            0xFFFF9F43, 0xFFFF5F6D, 0xFFFF6BC1, 0xFFB77BFF
+            0xFFFFD84A, 0xFFFFB52E, 0xFFFFE08A, 0xFFFF9F43,
+            0xFFFF6B3D, 0xFFFF5F6D, 0xFFFFC857, 0xFFF2F3F5
     };
 
     public static KeyMapping openMenu;
@@ -51,10 +54,12 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static Path configFile;
     private static int combo;
     private static int lastHitAge = -1000;
+    private static Entity lastHitEntity;
+    private static int lastHitEntityAge = -1000;
+    private static final ComboTracker COMBO_TRACKER = new ComboTracker();
     private static boolean rightShiftDown;
     private static boolean wasAlive = true;
-    private static boolean leftWasDown;
-    private static boolean rightWasDown;
+    private static final long SESSION_STARTED_AT = System.currentTimeMillis();
 
     // ---- zoom state (advanced every rendered frame, not every tick) ----
     private static double zoomLog = 0.0;          // ln(current magnification)
@@ -68,6 +73,7 @@ public final class MergeClientPvP implements ClientModInitializer {
     public void onInitializeClient() {
         configFile = Minecraft.getInstance().gameDirectory.toPath().resolve("config/mergeclient-pvp.properties");
         loadConfig();
+        migrateHudPositions();
         openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.mergeclient.open_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
                 KEY_CATEGORY));
@@ -84,13 +90,6 @@ public final class MergeClientPvP implements ClientModInitializer {
         System.out.println("[MergeClient PvP] " + VERSION + " loaded for Minecraft 26.2. Menu: Right Shift. Zoom: Z.");
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            boolean leftDown = client.options != null && client.options.keyAttack.isDown();
-            boolean rightDown = client.options != null && client.options.keyUse.isDown();
-            if (leftDown && !leftWasDown) recordClick(0);
-            if (rightDown && !rightWasDown) recordClick(1);
-            leftWasDown = leftDown;
-            rightWasDown = rightDown;
-
             if (client.gui.screen() instanceof TitleScreen && !(client.gui.screen() instanceof MergeTitleScreen)) {
                 client.gui.setScreen(new MergeTitleScreen());
             }
@@ -100,7 +99,7 @@ public final class MergeClientPvP implements ClientModInitializer {
                 client.gui.setScreen(new MergeMenuScreen());
             } else if (toggle && client.gui.screen() instanceof MergeMenuScreen menu) {
                 // Right Shift is also a typing key; never close the menu while the user is typing in a field.
-                if (!menu.isTyping()) client.gui.setScreen(null);
+                if (!menu.isTyping()) menu.onClose();
             } else if (toggle && client.gui.screen() instanceof HudEditorScreen) {
                 client.gui.setScreen(null);
             }
@@ -114,7 +113,15 @@ public final class MergeClientPvP implements ClientModInitializer {
 
             pruneClicks(LEFT_CLICKS);
             pruneClicks(RIGHT_CLICKS);
-            if (client.player != null && client.player.tickCount - lastHitAge > 40) combo = 0;
+            if (client.player != null) {
+                COMBO_TRACKER.expire(client.player.tickCount);
+                combo = COMBO_TRACKER.count();
+                if (client.options.keyAttack.isDown()
+                        && !(client.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                        && hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity)) {
+                    resetCombo();
+                }
+            }
 
             // Persist a scroll-adjusted zoom level once the zoom key is released (no disk writes while scrolling).
             boolean held = zoomHeld();
@@ -132,9 +139,15 @@ public final class MergeClientPvP implements ClientModInitializer {
             }
         });
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
-            if (player instanceof Player) {
-                if (player.tickCount - lastHitAge <= 40) combo++; else combo = 1;
-                lastHitAge = player.tickCount;
+            Minecraft client = Minecraft.getInstance();
+            if (player == client.player && world == client.level
+                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof LivingEntity living) {
+                lastHitEntity = living;
+                lastHitEntityAge = player.tickCount;
+                if (target instanceof Player && COMBO_TRACKER.register(target, player.tickCount)) {
+                    combo = COMBO_TRACKER.count();
+                    lastHitAge = player.tickCount;
+                }
             }
             return InteractionResult.PASS;
         });
@@ -146,6 +159,16 @@ public final class MergeClientPvP implements ClientModInitializer {
                         PvPHud.disableForSession(error);
                     }
                 });
+    }
+
+    /** One-time migration from old saved top-left widget positions to the separated default layout. */
+    private static void migrateHudPositions() {
+        if (Boolean.parseBoolean(OPTIONS.getProperty("hud.layout.migrated.1.1.15", "false"))) return;
+        for (String key : new ArrayList<>(OPTIONS.stringPropertyNames())) {
+            if (key.startsWith("hud.pos.")) OPTIONS.remove(key);
+        }
+        OPTIONS.setProperty("hud.layout.migrated.1.1.15", "true");
+        saveConfig();
     }
 
     // ------------------------------------------------------------------ options
@@ -162,7 +185,7 @@ public final class MergeClientPvP implements ClientModInitializer {
     /** Updates a value without touching the disk (used while dragging sliders). Call saveConfig() afterwards. */
     public static void setNumberQuiet(String key, int value) { OPTIONS.setProperty(key, Integer.toString(value)); }
     public static void toggleQuiet(String key, boolean value) { OPTIONS.setProperty(key, Boolean.toString(value)); }
-    public static int accent() { return 0xFF000000 | number("ui.accent", PALETTE[0]); }
+    public static int accent() { return 0xFF000000 | number("ui.accent", DEFAULT_ACCENT); }
     public static void openPvpMenu() { Minecraft.getInstance().gui.setScreen(new MergeMenuScreen()); }
 
     // ------------------------------------------------------------------ clicks / combo
@@ -174,6 +197,25 @@ public final class MergeClientPvP implements ClientModInitializer {
     private static void pruneClicks(Deque<Long> q) { long cutoff = System.currentTimeMillis() - 1000; while (!q.isEmpty() && q.peekFirst() < cutoff) q.removeFirst(); }
     public static int combo() { return combo; }
     public static int lastHitAge() { return lastHitAge; }
+    /** Enables a real per-entity glow outline briefly after hitting any living mob, animal or player. */
+    public static boolean isHitColorTarget(Entity entity) {
+        Minecraft client = Minecraft.getInstance();
+        return entity != null && entity == lastHitEntity && client.player != null
+                && client.player.tickCount - lastHitEntityAge >= 0 && client.player.tickCount - lastHitEntityAge <= 8
+                && enabled("visual.hit_color", false);
+    }
+    public static int hitColor() { return number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF; }
+    public static String sessionElapsed() {
+        long seconds = Math.max(0L, (System.currentTimeMillis() - SESSION_STARTED_AT) / 1000L);
+        long hours = seconds / 3600L, minutes = (seconds % 3600L) / 60L, secs = seconds % 60L;
+        return hours > 0 ? String.format("%d:%02d:%02d", hours, minutes, secs)
+                : String.format("%02d:%02d", minutes, secs);
+    }
+    private static void resetCombo() {
+        COMBO_TRACKER.reset();
+        combo = 0;
+        lastHitAge = -1000;
+    }
 
     // ------------------------------------------------------------------ zoom
     private static boolean zoomHeld() {
@@ -272,6 +314,14 @@ public final class MergeClientPvP implements ClientModInitializer {
         saveConfig();
     }
 
+    public static void updateWaypoint(int index, String name, double x, double y, double z) {
+        if (index < 0 || index >= WAYPOINTS.size()) return;
+        Waypoint waypoint = WAYPOINTS.get(index);
+        WAYPOINTS.set(index, new Waypoint(name, x, y, z, waypoint.dimension(), waypoint.color(),
+                waypoint.visible(), waypoint.death()));
+        saveConfig();
+    }
+
     public static void removeWaypoint(int index) {
         if (index >= 0 && index < WAYPOINTS.size()) { WAYPOINTS.remove(index); saveConfig(); }
     }
@@ -307,6 +357,7 @@ public final class MergeClientPvP implements ClientModInitializer {
         catch (IOException e) {
             System.err.println("[MergeClient PvP] Could not load settings from " + configFile + ": " + e.getMessage());
         }
+        HudScale.migrate(OPTIONS);
         WAYPOINTS.clear();
         int count = number("waypoint.count", 0);
         for (int i = 0; i < count; i++) {

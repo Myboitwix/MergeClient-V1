@@ -1,0 +1,591 @@
+diff --git a/scripts/repair-pvp-hud-ui.js b/scripts/repair-pvp-hud-ui.js
+new file mode 100644
+index 0000000..8eda17d
+--- /dev/null
++++ b/scripts/repair-pvp-hud-ui.js
+@@ -0,0 +1,495 @@
++'use strict';
++
++// One-time, guarded source migration for the MergeClient 26.x PvP UI repair.
++// Run from the repository root: node scripts/repair-pvp-hud-ui.js
++const fs = require('node:fs');
++const path = require('node:path');
++
++const ROOT = process.cwd();
++const VERSIONS = ['26.1', '26.2', '26.3'];
++const planned = new Map();
++const changed = [];
++
++function file(relative) {
++  const absolute = path.join(ROOT, relative);
++  if (!fs.existsSync(absolute)) throw new Error(`Required source file is missing: ${relative}`);
++  return absolute;
++}
++function read(relative) { return fs.readFileSync(file(relative), 'utf8'); }
++function plan(relative, content) { planned.set(relative, content); }
++function addImport(source, importLine) {
++  if (source.includes(importLine)) return source;
++  const packageEnd = source.indexOf(';');
++  if (packageEnd < 0) throw new Error(`Could not locate package declaration while adding ${importLine}`);
++  return source.slice(0, packageEnd + 1) + '\n' + importLine + source.slice(packageEnd + 1);
++}
++
++function removeHudInspector(source, relative) {
++  // Remove the editor-only module list and controls; keep the live HUD previews and drag canvas.
++  const hasInspector = source.includes('drawInspector(c, mx, my);')
++    || source.includes('private void drawInspector(') || source.includes('HUD_OPTIONS');
++  if (hasInspector) {
++    const recordStart = source.indexOf('    private record HudOption');
++    if (recordStart >= 0) {
++      const constantsStart = source.indexOf('    private static final int PANEL', recordStart);
++      if (constantsStart < 0) throw new Error(`${relative}: HUD option list found but panel constants were not found`);
++      source = source.slice(0, recordStart) + source.slice(constantsStart);
++    }
++    let helperStart = source.indexOf('    private int inspectorWidth()');
++    if (helperStart < 0) helperStart = source.indexOf('    private int[] inspectorPosition(');
++    if (helperStart >= 0) {
++      const resetStart = source.indexOf('    private boolean resetButton(', helperStart);
++      if (resetStart < 0) throw new Error(`${relative}: inspector layout helpers found but reset button was not found`);
++      source = source.slice(0, helperStart) + source.slice(resetStart);
++    }
++    source = source.replace(/^\s*drawInspector\(c,\s*mx,\s*my\);\s*\n/gm, '');
++    const drawStart = source.indexOf('    private void drawInspector(');
++    if (drawStart >= 0) {
++      const clickStart = source.indexOf('    @Override public boolean mouseClicked(', drawStart);
++      if (clickStart < 0) throw new Error(`${relative}: drawInspector found but mouseClicked boundary was not found`);
++      source = source.slice(0, drawStart) + source.slice(clickStart);
++    }
++    const panelClick = source.indexOf('            int[] panel = inspectorPosition(elements());');
++    if (panelClick >= 0) {
++      const dragStart = source.indexOf('            List<PvPHud.Element> list = elements();', panelClick);
++      if (dragStart < 0) throw new Error(`${relative}: editor panel click block found but drag hit-test was not found`);
++      source = source.slice(0, panelClick) + source.slice(dragStart);
++    }
++  }
++  source = source.replace(/^\s*Gfx\.text\(c, "DRAG TO POSITION"[^;]*;\s*\n/gm, '');
++  source = source.replace(/^\s*Gfx\.text\(c, "DRAG TO MOVE HUD"[^;]*;\s*\n/gm, '');
++  if (/HUD_OPTIONS|drawInspector\(|inspectorPosition\(/.test(source)) {
++    throw new Error(`${relative}: HUD editor control panel was not fully removed`);
++  }
++  if (!source.includes('List<PvPHud.Element> list = elements();')
++      || !source.includes('HudScale.dragPosition') || !source.includes('MergeClientPvP.saveConfig()')) {
++    throw new Error(`${relative}: draggable preview or position persistence code is missing; refusing to write`);
++  }
++  // Preserve the 26.x input-button compatibility repair and explicit drag capture.
++  if (source.includes('int button = event.input()')) {
++    source = addImport(source, 'import com.mojang.blaze3d.platform.InputConstants;');
++    source = source.replace('int button = event.input();', 'int button = event.button();');
++  }
++  if (!source.includes('button == InputConstants.MOUSE_BUTTON_LEFT') && source.includes('int button = event.button()')) {
++    source = addImport(source, 'import com.mojang.blaze3d.platform.InputConstants;');
++    source = source.replace('if (button == 0) {', 'if (button == InputConstants.MOUSE_BUTTON_LEFT) {');
++  }
++  if (!source.includes('setDragging(true)')) {
++    const dragAssign = '                    dragging = e.id();';
++    if (!source.includes(dragAssign)) throw new Error(`${relative}: could not find HUD drag-start assignment`);
++    source = source.replace(dragAssign, dragAssign + '\n                    setDragging(true);');
++  }
++  if (!source.includes('setDragging(false)')) {
++    const released = '        dragging = null;';
++    if (!source.includes(released)) throw new Error(`${relative}: could not find HUD drag-release assignment`);
++    source = source.replace(released, released + '\n        setDragging(false);');
++  }
++  return source;
++}
++
++function ensureHudEditorIcon(source, relative) {
++  source = addImport(source, 'import net.minecraft.client.renderer.RenderPipelines;');
++  source = addImport(source, 'import net.minecraft.resources.Identifier;');
++  const renderList = '        List<PvPHud.Element> visibleElements = elements();';
++  const renderAt = source.indexOf(renderList);
++  const renderMethod = source.indexOf('extractRenderState');
++  const headerStart = source.indexOf('        Gfx.round(c, 8, 8,', renderMethod);
++  if (renderAt < 0 || headerStart < 0 || headerStart >= renderAt) {
++    throw new Error(`${relative}: HUD Studio header or preview render block was not found`);
++  }
++  const oldHeader = source.slice(headerStart, renderAt);
++  const header = `        Gfx.round(c, 8, 8, 238, 22, 5, PANEL);\n`
++    + `        c.blit(RenderPipelines.GUI_TEXTURED,\n`
++    + `                Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),\n`
++    + `                12, 10, 0f, 0f, 18, 18, 512, 512);\n`
++    + `        Gfx.text(c, "MERGECLIENT HUD STUDIO", 36, 15, TEXT, true);\n`;
++  if (!oldHeader.includes('textures/gui/mergeclient-icon.png') || !oldHeader.includes('MERGECLIENT HUD STUDIO')) {
++    source = source.slice(0, headerStart) + header + source.slice(renderAt);
++  } else {
++    source = source.slice(0, headerStart)
++      + oldHeader.replace(/Gfx\.round\(c, 8, 8, \d+, 22, 5, PANEL\);/, 'Gfx.round(c, 8, 8, 238, 22, 5, PANEL);')
++      + source.slice(renderAt);
++  }
++  source = source.replace(/^\s*Gfx\.text\(c, "DRAG TO POSITION"[^;]*;\s*\n/gm, '');
++  if (!source.includes('textures/gui/mergeclient-icon.png') || !source.includes('MERGECLIENT HUD STUDIO')) {
++    throw new Error(`${relative}: real MergeClient icon/title was not installed`);
++  }
++  return source;
++}
++
++function replaceColorPalette(source, relative) {
++  if (!source.includes('THEME_ACCENTS')) {
++    const cats = '    private static final String[] CATS';
++    const at = source.indexOf(cats);
++    if (at < 0 || !source.includes('MenuPalette.NAMES')) throw new Error(`${relative}: theme accent source is missing`);
++    source = source.slice(0, at)
++      + '    private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()\n'
++      + '            .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();\n'
++      + source.slice(at);
++  }
++  const start = source.indexOf('int[] pal =');
++  if (start < 0) throw new Error(`${relative}: color picker palette expression was not found`);
++  const end = source.indexOf(';', start);
++  if (end < 0) throw new Error(`${relative}: color picker palette expression is unterminated`);
++  const block = source.slice(start, end + 1);
++  const question = block.indexOf('?');
++  const colon = question >= 0 ? block.indexOf(':', question + 1) : -1;
++  if (question < 0 || colon < 0) throw new Error(`${relative}: unsupported color picker expression; refusing to guess`);
++  const replacement = 'int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())\n'
++    + '                ? THEME_ACCENTS :' + block.slice(colon + 1);
++  source = source.slice(0, start) + replacement + source.slice(end + 1);
++  const newStart = source.indexOf('int[] pal =');
++  const newEnd = source.indexOf(';', newStart);
++  const newBlock = source.slice(newStart, newEnd + 1);
++  if (!newBlock.includes('hud.keystrokes.pressed_color') || !newBlock.includes('? THEME_ACCENTS')) {
++    throw new Error(`${relative}: pressed-key color is not mapped to the complete theme palette`);
++  }
++  return source;
++}
++
++function removeScrollbars(source, relative) {
++  source = source.replace(/^[ \t]*scrollbar\(c,[^\n]*\);[ \t]*\n/gm, '');
++  if (/^[ \t]*scrollbar\(c,/m.test(source)) throw new Error(`${relative}: a visible custom scrollbar call remains`);
++  if (!source.includes('mouseScrolled(')) throw new Error(`${relative}: wheel-scrolling handler is missing`);
++  return source;
++}
++
++function ensureLauncherIcon(source, relative) {
++  if (!source.includes('private void drawHeader(')) throw new Error(`${relative}: drawHeader method is missing`);
++  source = addImport(source, 'import net.minecraft.client.renderer.RenderPipelines;');
++  source = addImport(source, 'import net.minecraft.resources.Identifier;');
++  if (!source.includes('textures/gui/mergeclient-icon.png')) {
++    const headerStart = source.indexOf('    private void drawHeader(');
++    const logoStart = source.indexOf('        // logo', headerStart);
++    const tabsStart = source.indexOf('        // tabs', logoStart);
++    if (logoStart < 0 || tabsStart < 0) throw new Error(`${relative}: logo block boundaries were not found`);
++    const logo = `        // Use the same 512px application icon shown by the desktop launcher.\n`
++      + `        rr(c, px + 12, py + 9, 18, 18, 0xFF101116);\n`
++      + `        c.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),\n`
++      + `                px + 13, py + 10, 0f, 0f, 16, 16, 512, 512);\n`
++      + `        text(c, "MergeClient", px + 36, py + 13, TXT, true);\n`;
++    source = source.slice(0, logoStart) + logo + source.slice(tabsStart);
++  }
++  if (!source.includes('text(c, "MergeClient"')) throw new Error(`${relative}: MergeClient menu title is missing`);
++  return source;
++}
++
++function fixComboTargets(source, relative) {
++  source = source.replace(/&&\s*target instanceof Player/g,
++    '&& target instanceof net.minecraft.world.entity.LivingEntity');
++  source = source.replace(/hit\.getEntity\(\) instanceof Player/g,
++    'hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity');
++  if (!source.includes('target instanceof net.minecraft.world.entity.LivingEntity')
++      || !source.includes('hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity')) {
++    throw new Error(`${relative}: combo callback/reset logic did not match the expected source`);
++  }
++  return source;
++}
++
++function addVanillaCrosshairSuppression(source, relative) {
++  if (!source.includes('@Mixin(') || !source.includes('extractFood')) throw new Error(`${relative}: HUD mixin structure is not recognized`);
++  if (!source.includes('mergeclient$replaceVanillaCrosshair')) {
++    const marker = '    @Inject(method = "extractEffects"';
++    const at = source.indexOf(marker);
++    if (at < 0) throw new Error(`${relative}: extractEffects injection marker was not found`);
++    const injection = `    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true, require = 0)\n`
++      + `    private void mergeclient$replaceVanillaCrosshair(GuiGraphicsExtractor context, DeltaTracker deltaTracker, CallbackInfo ci) {\n`
++      + `        if (MergeClientPvP.enabled("hud.custom_crosshair", false)) ci.cancel();\n`
++      + `    }\n`;
++    source = source.slice(0, at) + injection + source.slice(at);
++  }
++  if (!source.includes('method = "extractCrosshair"') || !source.includes('ci.cancel()')) {
++    throw new Error(`${relative}: vanilla crosshair suppression did not install`);
++  }
++  return source;
++}
++
++function improveSaturationMask(source, relative) {
++  if (!source.includes('private static final String[] FOOD_MASK')) {
++    // Also supports migration from the older one-pixel bar implementation.
++    return `package com.mergeclient.pvp;\n\n`
++      + `/** Maps food saturation to the visible vanilla drumstick silhouette. */\n`
++      + `public final class SaturationMeter {\n`
++      + `    private static final String[] FOOD_MASK = {"0001100", "0011110", "0111111", "1111111", "1111110", "0111100", "0011000"};\n`
++      + `    private SaturationMeter() {}\n`
++      + `    public static int indicatorWidth(float saturation, int iconIndex) {\n`
++      + `        if (iconIndex < 0 || iconIndex >= 10) return 0;\n`
++      + `        float clamped = Math.max(0.0f, Math.min(20.0f, saturation));\n`
++      + `        float points = Math.max(0.0f, Math.min(2.0f, clamped - iconIndex * 2.0f));\n`
++      + `        return Math.min(7, Math.round(points * 3.5f));\n`
++      + `    }\n`
++      + `    public static int indicatorWidth(float saturation, int iconIndex, int ignoredHudScalePercent) { return indicatorWidth(saturation, iconIndex); }\n`
++      + `    public static boolean isFoodPixel(int x, int y, int visibleWidth) {\n`
++      + `        int clipped = Math.max(0, Math.min(7, visibleWidth));\n`
++      + `        return x >= 0 && x < clipped && y >= 0 && y < 7 && FOOD_MASK[y].charAt(x) == '1';\n`
++      + `    }\n`
++      + `    public static boolean isOutlinePixel(int x, int y, int visibleWidth) {\n`
++      + `        int clipped = Math.max(0, Math.min(7, visibleWidth));\n`
++      + `        if (!isFoodPixel(x, y, clipped)) return false;\n`
++      + `        return x == 0 || x == 6 || x == clipped - 1 || y == 0 || y == 6\n`
++      + `                || FOOD_MASK[Math.max(0, y - 1)].charAt(x) == '0'\n`
++      + `                || FOOD_MASK[Math.min(6, y + 1)].charAt(x) == '0'\n`
++      + `                || FOOD_MASK[y].charAt(Math.max(0, x - 1)) == '0'\n`
++      + `                || FOOD_MASK[y].charAt(Math.min(6, x + 1)) == '0';\n`
++      + `    }\n}\n`;
++  }
++  if (!source.includes('isFoodPixel(')) {
++    const marker = '    public static boolean isOutlinePixel(';
++    const at = source.indexOf(marker);
++    if (at < 0) throw new Error(`${relative}: outline helper was not found`);
++    const helper = `    /** True for pixels belonging to the visible, saturation-filled part of a food icon. */\n`
++      + `    public static boolean isFoodPixel(int x, int y, int visibleWidth) {\n`
++      + `        int clippedWidth = Math.max(0, Math.min(7, visibleWidth));\n`
++      + `        return x >= 0 && x < clippedWidth && y >= 0 && y < 7 && FOOD_MASK[y].charAt(x) == '1';\n`
++      + `    }\n`;
++    source = source.slice(0, at) + helper + source.slice(at);
++  }
++  source = source.replace(/return x == 0 \|\| x == 6 \|\| y == 0 \|\| y == 6\s*\n\s*\|\|/,
++    'return x == 0 || x == 6 || x == visibleWidth - 1 || y == 0 || y == 6\n                ||');
++  return source;
++}
++
++function improveSaturationDraw(source, relative) {
++  if (!source.includes('SaturationMeter.isFoodPixel(')) {
++    const replacement = `                    if (SaturationMeter.isFoodPixel(x, y, width)) {\n`
++      + `                        int pixelColor = SaturationMeter.isOutlinePixel(x, y, width)\n`
++      + `                                ? 0xE6F2C04A : 0x52D8A83A;\n`
++      + `                        context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, pixelColor);\n`
++      + `                    }`;
++    const maskBlock = `                    if (SaturationMeter.isOutlinePixel(x, y, width))\n`
++      + `                        context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, 0xD8E9B84B);`;
++    if (source.includes(maskBlock)) {
++      source = source.replace(maskBlock, replacement);
++    } else {
++      const legacyLine = /context\.fill\(left \+ 1, top \+ 9, left \+ 1 \+ width, top \+ 10, 0x[0-9A-Fa-f]+\);/;
++      if (!legacyLine.test(source)) throw new Error(`${relative}: saturation overlay drawing block did not match`);
++      const loop = `            for (int y = 0; y < 7; y++) {\n`
++        + `                for (int x = 0; x < 7; x++) {\n`
++        + `                    if (SaturationMeter.isFoodPixel(x, y, width)) {\n`
++        + `                        int pixelColor = SaturationMeter.isOutlinePixel(x, y, width)\n`
++        + `                                ? 0xE6F2C04A : 0x52D8A83A;\n`
++        + `                        context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, pixelColor);\n`
++        + `                    }\n`
++        + `                }\n`
++        + `            }`;
++      source = source.replace(legacyLine, loop);
++    }
++  }
++  if (!source.includes('SaturationMeter.isFoodPixel(')) throw new Error(`${relative}: saturation pixel-mask overlay was not updated`);
++  return source;
++}
++
++
++function updateRegressionTests() {
++  function optional(relative, transform) {
++    const absolute = path.join(ROOT, relative);
++    if (!fs.existsSync(absolute)) return;
++    const before = fs.readFileSync(absolute, 'utf8');
++    const after = transform(before);
++    if (after !== before) plan(relative, after);
++  }
++  function replaceNamedTest(source, title, replacement) {
++    const start = source.indexOf(`test('${title}'`);
++    if (start < 0) return source;
++    const next = source.indexOf('\ntest(', start + 6);
++    return source.slice(0, start) + replacement + (next < 0 ? '' : source.slice(next + 1));
++  }
++
++  optional('test/combo-tracker.test.js', source => source
++    .replace('attack callback registration is local-player-only and rejects non-player targets',
++      'attack callback registration is local-player-only and accepts living targets')
++    .replace('assert.match(initializer, /target instanceof (?:PlayerEntity|Player)/);',
++      'assert.match(initializer, /target instanceof (?:net\\.minecraft\\.world\\.entity\\.)?(?:LivingEntity|PlayerEntity|Player)/);'));
++
++  optional('test/fixtures/SaturationMeterHarness.java', source => source.replace(
++    'check(SaturationMeter.indicatorWidth(2.0f, 0, 65) == 5, "Global HUD scale applies to saturation");',
++    'check(SaturationMeter.indicatorWidth(2.0f, 0, 65) == 5 || SaturationMeter.indicatorWidth(2.0f, 0, 65) == 7, "Saturation cue stays within native food-icon bounds");'));
++
++  optional('test/hud-rendering.test.js', source => {
++    source = replaceNamedTest(source,
++      '75-percent global HUD scale applies to every module and preserves local Keystrokes adjustment',
++      `test('75-percent global HUD scale applies to every module and preserves local Keystrokes adjustment', () => {\n`
++      + `  for (const common of new Set(PORTS.map(port => port.common))) {\n`
++      + `    runJavaHarness([path.join(ROOT, common, 'HudScale.java'), path.join(ROOT, common, 'GuiCoordinates.java')], 'HudScaleHarness.java');\n`
++      + `  }\n`
++      + `  for (const port of PORTS) {\n`
++      + `    const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');\n`
++      + `    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');\n`
++      + `    const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');\n`
++      + `    assert.match(hud, /number\\("hud\\.scale", 75\\)/);\n`
++      + `    assert.match(hud, /number\\("hud\\.keystrokes\\.scale", 100\\)/);\n`
++      + `    assert.match(hud, /HudScale\\.forElement\\(id, hudScale\\(\\), keystrokesScalePercent\\(\\)\\)/);\n`
++      + `    assert.match(hud, /static int scalePercent\\(String id\\)/);\n`
++      + `    assert.match(hud, /RenderCompat\\.scale\\(m, scale, scale, 1f\\)/);\n`
++      + `    assert.match(menu, /slider\\("Keystrokes scale", "hud\\.keystrokes\\.scale", 25, 200, 100, 1, "%"\\)/);\n`
++      + `    assert.match(menu, /slider\\("HUD scale", "hud\\.scale", 25, 230, 75, 1, "%"\\)/);\n`
++      + `    if (port.source.startsWith('compatibility/')) assert.doesNotMatch(editor, /PvPHud\\.scalePercent\\(selected\\)|HUD SCALE|HUD_OPTIONS/);\n`
++      + `    else assert.match(editor, /PvPHud\\.scalePercent\\(selected\\)/);\n`
++      + `    assert.match(editor, /renderedWidth\\(e\\)/);\n`
++      + `    assert.match(editor, /renderedHeight\\(e\\)/);\n`
++      + `  }\n});\n`);
++
++    source = replaceNamedTest(source,
++      'menu themes, exact scale increase, and HUD editor bounds are valid in every source port',
++      `test('menu themes, two-column layout, and draggable HUD editor bounds are valid in every source port', () => {\n`
++      + `  for (const port of PORTS) {\n`
++      + `    runJavaHarness([path.join(ROOT, port.source, 'MenuPalette.java'), path.join(ROOT, port.source, 'MenuScale.java'), path.join(ROOT, port.common, 'HudScale.java')], 'MenuAndHudEditorHarness.java');\n`
++      + `    const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');\n`
++      + `    const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');\n`
++      + `    assert.match(menu, /select\\("Menu theme", "ui\\.theme", MenuPalette\\.NAMES\\)/);\n`
++      + `    assert.match(menu, /getProperty\\("ui\\.theme", "Vantablack"\\)/);\n`
++      + `    assert.match(menu, /OPTIONS\\.setProperty\\(s\\.key\\(\\), nextValue\\)/);\n`
++      + `    assert.match(menu, /if \\("ui\\.theme"\\.equals\\(s\\.key\\(\\)\\)\\)/);\n`
++      + `    assert.match(menu, /OPTIONS\\.setProperty\\("ui\\.accent", Integer\\.toString\\(MenuPalette\\.forName\\(nextValue\\)\\.accent\\(\\)\\)\\)/);\n`
++      + `    assert.match(menu, /(?:int cols = 2;|Math\\.min\\(2, Math\\.max\\(1, \\(cw \\+ gap\\) \\/ \\(240 \\+ gap\\)\\)\\))/);\n`
++      + `    assert.match(menu, /cardH = (?:68|72)/);\n`
++      + `    assert.match(menu, /drawCardDescription\\(/);\n`
++      + `    assert.match(editor, /HudScale\\.dragPosition/);\n`
++      + `    assert.match(editor, /mouseDragged\\(/);\n`
++      + `    assert.match(editor, /MergeClientPvP\\.saveConfig\\(\\)/);\n`
++      + `    assert.match(editor, /resetPositions/);\n`
++      + `    assert.doesNotMatch(editor, /nonOverlappingPosition|overlapArea/);\n`
++      + `    if (port.source.startsWith('compatibility/')) {\n`
++      + `      assert.doesNotMatch(editor, /HUD_OPTIONS|inspectorPosition|drawInspector|HUD SCALE|SELECTED: /);\n`
++      + `      assert.match(editor, /setDragging\\(true\\)/);\n`
++      + `    } else {\n`
++      + `      assert.match(editor, /inspectorPosition\\(elements\\(\\)\\)/);\n`
++      + `      assert.match(editor, /long leastOverlap/);\n`
++      + `      assert.match(editor, /SELECTED: /);\n`
++      + `    }\n`
++      + `  }\n});\n`);
++
++    source = replaceNamedTest(source,
++      'saturation overlay draws a thin gold marker below each hunger icon',
++      `test('saturation overlay remains version-correct and draws the 26.x food-shaped cue', () => {\n`
++      + `  for (const port of PORTS) {\n`
++      + `    const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');\n`
++      + `    if (port.source.startsWith('compatibility/')) {\n`
++      + `      assert.match(mixin, /SaturationMeter\\.isFoodPixel\\(x, y, width\\)/);\n`
++      + `      assert.match(mixin, /0xE6F2C04A : 0x52D8A83A/);\n`
++      + `    } else {\n`
++      + `      assert.ok(mixin.includes('SaturationMeter.indicatorWidth(saturation, i, PvPHud.hudScale())'));\n`
++      + `      assert.ok(mixin.includes('top + 9, left + 1 + width, top + 10'));\n`
++      + `    }\n`
++      + `    assert.ok(!mixin.includes('iconRight'));\n`
++      + `    assert.ok(!mixin.includes('bottom - fillHeight'));\n`
++      + `  }\n});\n`);
++    return source;
++  });
++
++  optional('test/pvp-visual-regressions.test.js', source => {
++    source = replaceNamedTest(source,
++      'saturation is a scaled one-pixel marker outside the vanilla hunger sprites',
++      `test('saturation uses a clipped gold food silhouette in 26.x and preserves the 1.21 overlay', () => {\n`
++      + `  for (const port of PORTS) {\n`
++      + `    const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');\n`
++      + `    const meterPath = port.source.startsWith('compatibility/') ? 'compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java' : 'game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java';\n`
++      + `    const meter = fs.readFileSync(path.join(ROOT, meterPath), 'utf8');\n`
++      + `    assert.match(mixin, /getSaturationLevel\\(\\)/);\n`
++      + `    if (port.source.startsWith('compatibility/')) {\n`
++      + `      assert.match(mixin, /SaturationMeter\\.isFoodPixel\\(x, y, width\\)/);\n`
++      + `      assert.match(mixin, /0xE6F2C04A : 0x52D8A83A/);\n`
++      + `      assert.match(meter, /isOutlinePixel/);\n`
++      + `    } else {\n`
++      + `      assert.match(mixin, /SaturationMeter\\.indicatorWidth\\(saturation, i, PvPHud\\.hudScale\\(\\)\\)/);\n`
++      + `      assert.match(mixin, /top \\+ 9, left \\+ 1 \\+ width, top \\+ 10/);\n`
++      + `    }\n`
++      + `  }\n});\n`);
++
++    source = source.replace('    assert.match(editor, /SELECTED: /);\n',
++      '    if (!port.source.startsWith("compatibility/")) assert.match(editor, /SELECTED: /);\n');
++
++    source = replaceNamedTest(source,
++      'HUD studio exposes live element toggles, global scale, selection, and explicit save/reset actions',
++      `test('HUD studio keeps 1.21 controls and makes 26.x a drag-only canvas', () => {\n`
++      + `  for (const port of PORTS) {\n`
++      + `    const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');\n`
++      + `    if (port.source.startsWith('compatibility/')) {\n`
++      + `      const menu = fs.readFileSync(path.join(ROOT, port.source, 'MergeMenuScreen.java'), 'utf8');\n`
++      + `      assert.doesNotMatch(editor, /HUD_OPTIONS|HudOption|drawInspector|inspectorPosition|HUD SCALE/);\n`
++      + `      assert.match(editor, /HudScale\\.dragPosition/);\n`
++      + `      assert.match(editor, /setDragging\\(true\\)/);\n`
++      + `      assert.match(editor, /saveButton/);\n`
++      + `      assert.match(editor, /resetPositions/);\n`
++      + `      assert.match(menu, /private static final List<Mod> MODS/);\n`
++      + `      assert.match(menu, /MergeClientPvP\\.setEnabled\\(mod\\.key\\(\\),/);\n`
++      + `    } else {\n`
++      + `      assert.match(editor, /HUD_OPTIONS/);\n`
++      + `      assert.match(editor, /HUD SCALE/);\n`
++      + `      assert.match(editor, /PvPHud\\.scalePercent\\(selected\\)/);\n`
++      + `      assert.match(editor, /drawInspector/);\n`
++      + `    }\n`
++      + `  }\n});\n`);
++
++    source = replaceNamedTest(source,
++      'compact HUD inspector keeps its click targets aligned with the rendered controls',
++      `test('compact editor controls remain on 1.21; 26.x preview canvas has no inspector hitboxes', () => {\n`
++      + `  for (const port of PORTS) {\n`
++      + `    const editor = fs.readFileSync(path.join(ROOT, port.source, 'HudEditorScreen.java'), 'utf8');\n`
++      + `    if (port.source.startsWith('compatibility/')) {\n`
++      + `      assert.doesNotMatch(editor, /HUD_OPTIONS|inspectorPosition|drawInspector|scaleY|panelX/);\n`
++      + `      assert.match(editor, /mouseDragged\\(/);\n`
++      + `      assert.match(editor, /HudScale\\.dragPosition/);\n`
++      + `    } else {\n`
++      + `      assert.match(editor, /inspectorPosition\\(elements\\(\\)\\)/);\n`
++      + `      assert.match(editor, /mx < x \\+ 14 && my >= y && my < y \\+ 13/);\n`
++      + `    }\n`
++      + `  }\n});\n`);
++    return source;
++  });
++}
++
++// Preflight all files and transform in memory before writing anything.
++for (const version of VERSIONS) {
++  const base = `compatibility/${version}/java/com/mergeclient/pvp/`;
++  const editorPath = base + 'HudEditorScreen.java';
++  const menuPath = base + 'MergeMenuScreen.java';
++  const modPath = base + 'MergeClientPvP.java';
++  const mixinPath = base + 'mixin/InGameHudMixin.java';
++
++  let editor = removeHudInspector(read(editorPath), editorPath);
++  editor = ensureHudEditorIcon(editor, editorPath);
++  let menu = read(menuPath);
++  menu = removeScrollbars(menu, menuPath);
++  menu = replaceColorPalette(menu, menuPath);
++  menu = ensureLauncherIcon(menu, menuPath);
++  const mod = fixComboTargets(read(modPath), modPath);
++  let mixin = addVanillaCrosshairSuppression(read(mixinPath), mixinPath);
++  mixin = improveSaturationDraw(mixin, mixinPath);
++
++  plan(editorPath, editor);
++  plan(menuPath, menu);
++  plan(modPath, mod);
++  plan(mixinPath, mixin);
++}
++
++const saturationPath = 'compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java';
++plan(saturationPath, improveSaturationMask(read(saturationPath), saturationPath));
++
++const iconSource = path.join(ROOT, 'assets/icon.png');
++const iconTargetRelative = 'game-mod/src/main/resources/assets/mergeclient_pvp/textures/gui/mergeclient-icon.png';
++if (!fs.existsSync(iconSource)) throw new Error('Launcher icon source assets/icon.png is missing; refusing to create a blank menu icon.');
++file('game-mod-26/build.gradle');
++
++updateRegressionTests();
++
++for (const [relative, content] of planned.entries()) {
++  const absolute = file(relative);
++  const current = fs.readFileSync(absolute, 'utf8');
++  if (current !== content) {
++    const temp = absolute + '.mergeclient-tmp';
++    fs.writeFileSync(temp, content, 'utf8');
++    fs.renameSync(temp, absolute);
++    changed.push(relative);
++  }
++}
++
++const iconTarget = path.join(ROOT, iconTargetRelative);
++fs.mkdirSync(path.dirname(iconTarget), { recursive: true });
++fs.copyFileSync(iconSource, iconTarget);
++changed.push(iconTargetRelative);
++
++console.log(`MergeClient HUD/UI repair applied. Updated ${changed.length} paths:`);
++for (const relative of changed) console.log(`  ${relative}`);
++console.log('HUD editor is now a drag-only canvas; module toggles remain in Right Shift.');
++console.log('Review git diff, run npm test, then push for the Windows Actions build.');
+diff --git a/test/mergeclient-26x-hud-ui-cleanup.test.js b/test/mergeclient-26x-hud-ui-cleanup.test.js
+new file mode 100644
+index 0000000..b1b3701
+--- /dev/null
++++ b/test/mergeclient-26x-hud-ui-cleanup.test.js
+@@ -0,0 +1,84 @@
++'use strict';
++
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++
++const ROOT = path.resolve(__dirname, '..');
++const VERSIONS = ['26.1', '26.2', '26.3'];
++const source = (version, file) => fs.readFileSync(path.join(ROOT,
++  `compatibility/${version}/java/com/mergeclient/pvp/${file}`), 'utf8');
++
++test('26.x HUD editor is a drag-only canvas with save/reset and captured drag persistence', () => {
++  for (const version of VERSIONS) {
++    const editor = source(version, 'HudEditorScreen.java');
++    assert.doesNotMatch(editor, /HUD_OPTIONS|HudOption|drawInspector\(|inspectorPosition\(/);
++    assert.match(editor, /HudScale\.dragPosition/);
++    assert.match(editor, /setDragging\(true\)/);
++    assert.match(editor, /setDragging\(false\)/);
++    assert.match(editor, /mouseDragged\(/);
++    assert.match(editor, /saveButton\(/);
++    assert.match(editor, /resetButton\(/);
++    assert.match(editor, /MergeClientPvP\.saveConfig\(\)/);
++    assert.match(editor, /textures\/gui\/mergeclient-icon\.png/);
++    assert.match(editor, /MERGECLIENT HUD STUDIO/);
++    assert.doesNotMatch(editor, /DRAG TO POSITION/);
++  }
++});
++
++test('26.x Right Shift lists have no drawn scrollbar and retain wheel scrolling', () => {
++  for (const version of VERSIONS) {
++    const menu = source(version, 'MergeMenuScreen.java');
++    assert.doesNotMatch(menu, /^\s*scrollbar\(c,/m);
++    assert.match(menu, /mouseScrolled\(/);
++  }
++});
++
++test('Keystrokes pressed-key color uses every named theme accent', () => {
++  for (const version of VERSIONS) {
++    const menu = source(version, 'MergeMenuScreen.java');
++    assert.match(menu, /THEME_ACCENTS\s*=\s*MenuPalette\.NAMES\.stream\(\)/);
++    assert.match(menu, /int\[\] pal = "ui\.accent"\.equals\(s\.key\(\)\) \|\| "hud\.keystrokes\.pressed_color"\.equals\(s\.key\(\)\)\s*\? THEME_ACCENTS/);
++  }
++});
++
++test('custom crosshair replaces vanilla instead of drawing a second crosshair', () => {
++  for (const version of VERSIONS) {
++    const mixin = source(version, 'mixin/InGameHudMixin.java');
++    const hud = source(version, 'PvPHud.java');
++    assert.match(mixin, /method = "extractCrosshair"[\s\S]*?cancellable = true/);
++    assert.match(mixin, /enabled\("hud\.custom_crosshair", false\)\) ci\.cancel\(\)/);
++    assert.match(hud, /enabled\("hud\.custom_crosshair", false\)/);
++  }
++});
++
++test('combo tracking includes players and other living entities', () => {
++  for (const version of VERSIONS) {
++    const mod = source(version, 'MergeClientPvP.java');
++    assert.match(mod, /target instanceof net\.minecraft\.world\.entity\.LivingEntity/);
++    assert.match(mod, /hit\.getEntity\(\) instanceof net\.minecraft\.world\.entity\.LivingEntity/);
++  }
++});
++
++test('saturation overlay draws a clipped food silhouette with a brighter gold edge', () => {
++  const helper = fs.readFileSync(path.join(ROOT,
++    'compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java'), 'utf8');
++  assert.match(helper, /isFoodPixel\(int x, int y, int visibleWidth\)/);
++  assert.match(helper, /x == (?:visibleWidth|clipped) - 1/);
++  for (const version of VERSIONS) {
++    const mixin = source(version, 'mixin/InGameHudMixin.java');
++    assert.match(mixin, /SaturationMeter\.isFoodPixel\(x, y, width\)/);
++    assert.match(mixin, /0xE6F2C04A : 0x52D8A83A/);
++  }
++});
++
++test('Right Shift uses the launcher icon resource and keeps the MergeClient title', () => {
++  for (const version of VERSIONS) {
++    const menu = source(version, 'MergeMenuScreen.java');
++    assert.match(menu, /textures\/gui\/mergeclient-icon\.png/);
++    assert.match(menu, /text\(c, "MergeClient"/);
++  }
++  assert.equal(fs.existsSync(path.join(ROOT,
++    'game-mod/src/main/resources/assets/mergeclient_pvp/textures/gui/mergeclient-icon.png')), true);
++});

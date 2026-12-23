@@ -1,0 +1,1360 @@
+--- /dev/null
++++ b/UI-REDESIGN-RESULTS.md
+@@ -0,0 +1,32 @@
++# MergeClient in-game UI repair — source changes
++
++## Confirmed cause
++
++`Gfx.round()` rasterizes rounded rectangles at GUI-scaled pixel resolution (`w * scale`, `h * scale`) and then applies a matrix scale of `1/scale` on X but not Y. That makes the generated rectangle `scale` times too tall. Because the same helper draws menu tabs, cards, toggles, logos, HUD-editor controls and other rounded UI, the error appears throughout the in-game interface. The fix normalizes both axes.
++
++## Changes made
++
++Applied consistently to the 1.21.x source and the three separate 26.x compatibility source trees:
++
++- Fixed rounded-rectangle matrix normalization on both X and Y.
++- Replaced the old rounded/keycap-style Keystrokes drawing with flat 2D square WASD tiles, a wide SPACE tile, stacked LMB/RMB panels, live CPS text, pressed-state accents and a thin bottom baseline.
++- Removed the 3D-style `keycap` style option; retained a flat and flat-outline choice.
++- Connected the existing key-label color setting to the actual Keystrokes text renderer.
++- Replaced horizontal yellow saturation bars with a gold 9×9 food-icon outline overlay whose opacity reflects saturation remaining per food icon. This is an AppleSkin-inspired visual treatment, not a copy of AppleSkin's texture assets.
++- Reduced module-card height from 68 to 60 logical pixels.
++- Tightened the HUD editor's inspector rows and header and made its vertical placement adapt to the available screen height; click regions were updated with the drawn controls.
++- Updated/add regression tests for these rendering contracts.
++
++## Build and verification
++
++- `npm test`: **69 passed, 0 failed**.
++- Fabric/Gradle Java compilation: **not completed**. The Gradle wrapper attempted to download Gradle 9.8.2 from `services.gradle.org`, but DNS/network access was unavailable (`UnknownHostException`).
++- Minecraft runtime / in-game visual verification: **not performed**.
++- 26.x compile additionally requires the project's Java 25 toolchain; this environment has Java 21 only.
++
++## Source mapping
++
++- Minecraft 1.21.1–1.21.11: `game-mod/src/main/java`.
++- Minecraft 26.1, 26.2 and 26.3: their matching `compatibility/26.x/java` source trees.
++
++The uploaded source archive did not contain `.git` metadata. Therefore no branch was created, no existing branch or commit was changed, and nothing was pushed. Apply these source changes on a fresh `claude/full-ui-redesign` branch in the repository after confirming the patch applies cleanly to that branch's current base.
+
+--- a/compatibility/26.1/java/com/mergeclient/pvp/Gfx.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/Gfx.java
+@@ -57,7 +57,7 @@
+         draw(c, Component.literal(String.valueOf((char) 0xE100)).setStyle(style("gear")), x, y, color);
+     }
+ 
+-    /** Rounded rectangle with anti-aliased corners, rasterized at real screen resolution. */
++    /** Rounded rectangle rasterized at physical resolution, then normalized equally on both axes. */
+     static void round(GuiGraphicsExtractor c, int x, int y, int w, int h, int radius, int color) {
+         if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
+         int k = scale();
+@@ -67,7 +67,7 @@
+         RenderCompat.push(m);
+         try {
+             RenderCompat.translate(m, (float) x, (float) y, 0f);
+-            RenderCompat.scale(m, 1f / k, 1f, 1f);
++            RenderCompat.scale(m, 1f / k, 1f / k, 1f);
+             c.fill(0, r, pw, ph - r, color);
+             int a = color >>> 24, rgb = color & 0xFFFFFF;
+             for (int i = 0; i < r; i++) {
+
+--- a/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -153,13 +153,14 @@
+     }
+ 
+     private void drawInspector(GuiGraphicsExtractor c, int mx, int my) {
+-        int x = 8, y = 38, w = 166, header = 31, row = 16;
++        int x = 8, w = 166, header = 26, row = 12;
+         int listHeight = HUD_OPTIONS.size() * row;
+-        int scaleY = y + header + listHeight + 8;
+-        int panelHeight = header + listHeight + 46;
++        int panelHeight = header + listHeight + 40;
++        int y = Math.max(30, Math.min(38, height - panelHeight - 4));
++        int scaleY = y + header + listHeight + 6;
+         Gfx.round(c, x, y, w, panelHeight, 7, PANEL);
+-        Gfx.text(c, "HUD ELEMENTS", x + 10, y + 9, TEXT, true);
+-        Gfx.text(c, "LIVE PREVIEW", x + 10, y + 21, DIM, false);
++        Gfx.text(c, "HUD ELEMENTS", x + 10, y + 5, TEXT, true);
++        Gfx.text(c, "LIVE PREVIEW", x + 10, y + 15, DIM, false);
+         c.fill(x + 8, y + header - 1, x + w - 8, y + header, LINE);
+         for (int i = 0; i < HUD_OPTIONS.size(); i++) {
+             HudOption option = HUD_OPTIONS.get(i);
+@@ -169,28 +170,28 @@
+             boolean focused = option.id().equals(selected);
+             if (hover || focused) Gfx.round(c, x + 5, ry + 1, w - 10, row - 1, 3,
+                     focused ? 0x603B2A4D : CARD);
+-            Gfx.text(c, option.label(), x + 11, ry + 4, active ? TEXT : DIM, false);
+-            Gfx.round(c, x + w - 23, ry + 4, 11, 9, 3,
++            Gfx.text(c, option.label(), x + 11, ry + 2, active ? TEXT : DIM, false);
++            Gfx.round(c, x + w - 23, ry + 2, 11, 8, 3,
+                     active ? MergeClientPvP.accent() : 0xFF3A3B44);
+-            Gfx.round(c, x + w - (active ? 16 : 22), ry + 6, 5, 5, 2, 0xFFF5F5F7);
++            Gfx.round(c, x + w - (active ? 16 : 22), ry + 4, 5, 5, 2, 0xFFF5F5F7);
+         }
+         c.fill(x + 8, scaleY - 2, x + w - 8, scaleY - 1, LINE);
+-        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 6, DIM, true);
++        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 4, DIM, true);
+         int scale = PvPHud.hudScale();
+-        Gfx.centered(c, scale + "x", x + 99, scaleY + 6, TEXT, true);
+-        drawScaleButton(c, x + 124, scaleY + 2, "−", mx, my);
+-        drawScaleButton(c, x + 143, scaleY + 2, "+", mx, my);
++        Gfx.centered(c, scale + "x", x + 99, scaleY + 4, TEXT, true);
++        drawScaleButton(c, x + 124, scaleY + 1, "−", mx, my);
++        drawScaleButton(c, x + 143, scaleY + 1, "+", mx, my);
+         PvPHud.Element element = elements().stream().filter(e -> e.id().equals(selected)).findFirst().orElse(null);
+         if (element != null)
+-            Gfx.text(c, "X " + element.x() + "   Y " + element.y(), x + 10, scaleY + 23, DIM, false);
++            Gfx.text(c, "X " + element.x() + "   Y " + element.y(), x + 10, scaleY + 19, DIM, false);
+         else
+-            Gfx.text(c, "Select a visible element", x + 10, scaleY + 23, DIM, false);
++            Gfx.text(c, "Select a visible element", x + 10, scaleY + 19, DIM, false);
+     }
+ 
+     private void drawScaleButton(GuiGraphicsExtractor c, int x, int y, String label, int mx, int my) {
+-        boolean hover = mx >= x && mx < x + 16 && my >= y && my < y + 15;
+-        Gfx.round(c, x, y, 16, 15, 3, hover ? MergeClientPvP.accent() : CARD);
+-        Gfx.centered(c, label, x + 8, y + 3, hover ? 0xFF111116 : TEXT, true);
++        boolean hover = mx >= x && mx < x + 14 && my >= y && my < y + 13;
++        Gfx.round(c, x, y, 14, 13, 3, hover ? MergeClientPvP.accent() : CARD);
++        Gfx.centered(c, label, x + 7, y + 2, hover ? 0xFF111116 : TEXT, true);
+     }
+ 
+     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+@@ -209,7 +210,7 @@
+                 MergeClientPvP.saveConfig();
+                 return true;
+             }
+-            int panelX = 8, panelY = 38, panelW = 166, header = 31, rowH = 16;
++            int panelX = 8, panelY = Math.max(30, Math.min(38, height - (26 + HUD_OPTIONS.size() * 12 + 40) - 4)), panelW = 166, header = 26, rowH = 12;
+             if (mx >= panelX + 6 && mx < panelX + panelW - 6
+                     && my >= panelY + header && my < panelY + header + HUD_OPTIONS.size() * rowH) {
+                 int index = (int) (my - panelY - header) / rowH;
+@@ -220,11 +221,11 @@
+                             !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                 return true;
+             }
+-            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 8;
+-            if (my >= scaleY + 2 && my < scaleY + 17) {
+-                if (mx >= panelX + 124 && mx < panelX + 140)
++            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
++            if (my >= scaleY + 1 && my < scaleY + 14) {
++                if (mx >= panelX + 124 && mx < panelX + 138)
+                     MergeClientPvP.setNumber("hud.scale", Math.max(1, PvPHud.hudScale() - 1));
+-                else if (mx >= panelX + 143 && mx < panelX + 159)
++                else if (mx >= panelX + 143 && mx < panelX + 157)
+                     MergeClientPvP.setNumber("hud.scale", Math.min(3, PvPHud.hudScale() + 1));
+                 return true;
+             }
+
+--- a/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -48,11 +48,11 @@
+                     color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
+                     color("Key label color", "hud.keystrokes.text_color", 0xFFD5D0DB),
+                     slider("Background opacity", "hud.keystrokes.opacity", 15, 100, 92, 1, "%"),
+-                    select("Key style", "hud.keystrokes.style", "flat", "keycap"))),
++                    select("Key style", "hud.keystrokes.style", "flat", "flat outline"))),
+             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
+                     select("Layout", "hud.armor.layout", "horizontal", "vertical"))),
+             new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
+-            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows saturation as small gold meters inside hunger icons.", List.of()),
++            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows remaining saturation as a golden outline over each food icon.", List.of()),
+             new Mod("Clock Display", "hud.clock", false, "HUD", 12, "Shows the current local time.", List.of()),
+             new Mod("CPS Counter", "hud.cps", true, "COMBAT", 7, "Left and right clicks per second.", List.of()),
+             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
+@@ -465,7 +465,7 @@
+         List<Mod> list = filtered();
+         int gap = 8;
+         int cols = Math.min(3, Math.max(1, (cw + gap) / (180 + gap)));
+-        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
++        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 60;
+         int rows = (list.size() + cols - 1) / cols;
+         int contentH = rows * (cardH + gap) - gap;
+         maxScroll = Math.max(0, contentH - (bottom - top));
+
+--- a/compatibility/26.1/java/com/mergeclient/pvp/PvPHud.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/PvPHud.java
+@@ -222,69 +222,82 @@
+         RenderCompat.pop(m);
+     }
+ 
+-    /** Compact, animated movement keys with optional click counters. */
++    /** Flat 2D PvP keystrokes: square WASD tiles, SPACE, mouse buttons and live CPS. */
+     private static void drawKeystrokes(Minecraft mc, GuiGraphicsExtractor draw) {
+         int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
+         var options = mc.options;
+         long now = System.nanoTime();
+         float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
+         keyAnimationNanos = now;
+-        drawKey(mc, draw, "forward", options.keyUp, 24, 1, 20, accent, delta);
+-        drawKey(mc, draw, "left", options.keyLeft, 1, 23, 20, accent, delta);
+-        drawKey(mc, draw, "back", options.keyDown, 24, 23, 20, accent, delta);
+-        drawKey(mc, draw, "right", options.keyRight, 47, 23, 20, accent, delta);
+-        drawSpaceKey(mc, draw, options.keyJump, accent, delta);
++
++        drawFlatKey(mc, draw, "forward", options.keyUp, 24, 1, 20, accent, delta);
++        drawFlatKey(mc, draw, "left", options.keyLeft, 1, 23, 20, accent, delta);
++        drawFlatKey(mc, draw, "back", options.keyDown, 24, 23, 20, accent, delta);
++        drawFlatKey(mc, draw, "right", options.keyRight, 47, 23, 20, accent, delta);
++        drawFlatSpace(mc, draw, options.keyJump, accent, delta);
++
+         if (MergeClientPvP.enabled("hud.keystrokes.mouse", true)) {
+-            draw.fill(72, 4, 73, 63, 0xFF302D38);
++            draw.fill(72, 5, 73, 60, 0xFF252831);
+             boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
+-            drawMouseButton(draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, showCps);
+-            drawMouseButton(draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, showCps);
+-        }
+-    }
+-
+-    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw,
+-                                String id,
+-                                net.minecraft.client.KeyMapping binding,
+-                                int x, int y, int size, int accent, float delta) {
++            drawFlatMouse(mc, draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, showCps);
++            drawFlatMouse(mc, draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, showCps);
++        }
++        draw.fill(1, 66, 67, 67, 0xFF55515F);
++    }
++
++    private static void drawFlatKey(Minecraft mc, GuiGraphicsExtractor draw, String id,
++                                    net.minecraft.client.KeyMapping binding,
++                                    int x, int y, int size, int accent, float delta) {
+         float press = keyProgress(id, binding.isDown(), delta);
+         int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
+-        Gfx.round(draw, x, y, size, size, 3, blend(0xFF302A38, accent, press));
+-        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 2,
+-                withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
+-        if ("keycap".equals(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat")))
+-            draw.fill(x + 3, y + size - 3, x + size - 3, y + size - 2, 0xFF4A4352);
++        boolean outlined = "flat outline".equalsIgnoreCase(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat"));
++        int border = outlined ? 0xFF696275 : 0xFF171A20;
++        int face = withOpacity(blend(0xFF343740, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(x, y, x + size, y + size, border);
++        draw.fill(x + 1, y + 1, x + size - 1, y + size - 1, face);
++        draw.fill(x + 2, y + size - 2, x + size - 2, y + size - 1,
++                press > 0.08f ? accent : 0xFF555963);
+         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+         if (label.codePointCount(0, label.length()) > 3)
+             label = label.substring(0, label.offsetByCodePoints(0, 3));
+-        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
+-        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawSpaceKey(Minecraft mc, GuiGraphicsExtractor draw,
+-                                     net.minecraft.client.KeyMapping binding, int accent, float delta) {
++        int baseText = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
++        int color = blend(baseText, 0xFFFFFFFF, press);
++        int textWidth = mc.font.width(label);
++        draw.text(mc.font, Component.literal(label), x + (size - textWidth) / 2, y + 6, color, false);
++    }
++
++    private static void drawFlatSpace(Minecraft mc, GuiGraphicsExtractor draw,
++                                      net.minecraft.client.KeyMapping binding, int accent, float delta) {
+         float press = keyProgress("jump", binding.isDown(), delta);
+         int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
+-        Gfx.round(draw, 1, 45, 66, 20, 3, blend(0xFF302A38, accent, press));
+-        Gfx.round(draw, 2, 46, 64, 18, 2,
+-                withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
++        int face = withOpacity(blend(0xFF343740, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(1, 45, 67, 65, 0xFF171A20);
++        draw.fill(2, 46, 66, 64, face);
++        draw.fill(3, 62, 65, 63, press > 0.08f ? accent : 0xFF555963);
+         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+         if (label.length() > 8) label = label.substring(0, 8);
+-        Gfx.centered(draw, label, 34, 51,
+-                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawMouseButton(GuiGraphicsExtractor draw, String id, String label, int button,
+-                                        boolean pressed, int accent, float delta, boolean showCps) {
+-        float progress = keyProgress(id, pressed, delta);
+-        int x = 78, y = button == 0 ? 13 : 39;
+-        Gfx.round(draw, x, y, 42, 17, 3, blend(0xFF302A38, accent, progress));
+-        int fill = withOpacity(blend(0xFF09080B, 0xFF251A32, progress),
+-                Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92))));
+-        Gfx.round(draw, x + 1, y + 1, 40, 15, 2, fill);
+-        Gfx.text(draw, label, x + 4, y + 5, 0xFFAAA2B5, false);
+-        if (showCps)
+-            Gfx.text(draw, Integer.toString(MergeClientPvP.cps(button)), x + 27, y + 5,
+-                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), true);
++        int textWidth = mc.font.width(label);
++        draw.text(mc.font, Component.literal(label), 34 - textWidth / 2, 51,
++                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), 0xFFFFFFFF, press), false);
++    }
++
++    private static void drawFlatMouse(Minecraft mc, GuiGraphicsExtractor draw, String id, String label, int button,
++                                      boolean pressed, int accent, float delta, boolean showCps) {
++        float press = keyProgress(id, pressed, delta);
++        int x = 78, y = button == 0 ? 8 : 36, w = 42, h = 23;
++        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
++        int face = withOpacity(blend(0xFF30333B, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(x, y, x + w, y + h, 0xFF171A20);
++        draw.fill(x + 1, y + 1, x + w - 1, y + h - 1, face);
++        draw.fill(x + 2, y + h - 2, x + w - 2, y + h - 1,
++                press > 0.08f ? accent : 0xFF555963);
++        int labelColor = press > 0.08f ? 0xFFFFFFFF : MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
++        draw.text(mc.font, Component.literal(label), x + 4, y + 7, labelColor, false);
++        if (showCps) {
++            String count = Integer.toString(MergeClientPvP.cps(button));
++            int countWidth = mc.font.width(count);
++            draw.text(mc.font, Component.literal(count), x + w - 4 - countWidth, y + 7, 0xFFFFFFFF, false);
++        }
+     }
+ 
+     private static int withOpacity(int color, int opacity) {
+
+--- a/compatibility/26.1/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+@@ -19,17 +19,35 @@
+         if (MergeClientPvP.enabled("hud.potions", true)) ci.cancel();
+     }
+ 
+-    /** Adds a small saturation meter inside each vanilla hunger icon, after the vanilla bar is drawn. */
++    /** AppleSkin-style saturation overlay: golden food-icon outlines, segmented by two saturation points. */
++    private static final int[] SATURATION_LEFT = {4, 3, 2, 1, 1, 2, 3, 4, 3};
++    private static final int[] SATURATION_RIGHT = {5, 6, 7, 8, 8, 7, 6, 5, 5};
++
+     @Inject(method = "extractFood", at = @At("TAIL"))
+     private void mergeclient$drawSaturationOverlay(GuiGraphicsExtractor context, Player player, int top, int right, CallbackInfo ci) {
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
+         for (int i = 0; i < 10; i++) {
+-            float iconSaturation = Math.max(0.0f, Math.min(2.0f, saturation - i * 2.0f));
+-            int meterWidth = (int) Math.ceil(iconSaturation * 2.0f);
+-            if (meterWidth == 0) continue;
+-            int left = right - i * 8 - 9;
+-            context.fill(left + 2, top + 6, left + 2 + meterWidth, top + 8, 0xFFFFD84A);
++            float amount = Math.max(0.0f, Math.min(1.0f, saturation / 2.0f - i));
++            if (amount <= 0.25f) continue;
++            int alpha = amount >= 1.0f ? 255 : amount > 0.5f ? 210 : 150;
++            int gold = (alpha << 24) | 0x00FFD04A;
++            int x = right - i * 8 - 9;
++            drawSaturationFoodOutline(context, x, top, gold);
+         }
+     }
++
++    private static void drawSaturationFoodOutline(GuiGraphicsExtractor context, int x, int y, int color) {
++        for (int row = 0; row < 9; row++) {
++            int left = SATURATION_LEFT[row];
++            int right = SATURATION_RIGHT[row];
++            if (row == 0 || row == 8) {
++                context.fill(x + left, y + row, x + right + 1, y + row + 1, color);
++            } else {
++                context.fill(x + left, y + row, x + left + 1, y + row + 1, color);
++                context.fill(x + right, y + row, x + right + 1, y + row + 1, color);
++            }
++        }
++    }
++
+ }
+
+--- a/compatibility/26.2/java/com/mergeclient/pvp/Gfx.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/Gfx.java
+@@ -57,7 +57,7 @@
+         draw(c, Component.literal(String.valueOf((char) 0xE100)).setStyle(style("gear")), x, y, color);
+     }
+ 
+-    /** Rounded rectangle with anti-aliased corners, rasterized at real screen resolution. */
++    /** Rounded rectangle rasterized at physical resolution, then normalized equally on both axes. */
+     static void round(GuiGraphicsExtractor c, int x, int y, int w, int h, int radius, int color) {
+         if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
+         int k = scale();
+@@ -67,7 +67,7 @@
+         RenderCompat.push(m);
+         try {
+             RenderCompat.translate(m, (float) x, (float) y, 0f);
+-            RenderCompat.scale(m, 1f / k, 1f, 1f);
++            RenderCompat.scale(m, 1f / k, 1f / k, 1f);
+             c.fill(0, r, pw, ph - r, color);
+             int a = color >>> 24, rgb = color & 0xFFFFFF;
+             for (int i = 0; i < r; i++) {
+
+--- a/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -153,13 +153,14 @@
+     }
+ 
+     private void drawInspector(GuiGraphicsExtractor c, int mx, int my) {
+-        int x = 8, y = 38, w = 166, header = 31, row = 16;
++        int x = 8, w = 166, header = 26, row = 12;
+         int listHeight = HUD_OPTIONS.size() * row;
+-        int scaleY = y + header + listHeight + 8;
+-        int panelHeight = header + listHeight + 46;
++        int panelHeight = header + listHeight + 40;
++        int y = Math.max(30, Math.min(38, height - panelHeight - 4));
++        int scaleY = y + header + listHeight + 6;
+         Gfx.round(c, x, y, w, panelHeight, 7, PANEL);
+-        Gfx.text(c, "HUD ELEMENTS", x + 10, y + 9, TEXT, true);
+-        Gfx.text(c, "LIVE PREVIEW", x + 10, y + 21, DIM, false);
++        Gfx.text(c, "HUD ELEMENTS", x + 10, y + 5, TEXT, true);
++        Gfx.text(c, "LIVE PREVIEW", x + 10, y + 15, DIM, false);
+         c.fill(x + 8, y + header - 1, x + w - 8, y + header, LINE);
+         for (int i = 0; i < HUD_OPTIONS.size(); i++) {
+             HudOption option = HUD_OPTIONS.get(i);
+@@ -169,28 +170,28 @@
+             boolean focused = option.id().equals(selected);
+             if (hover || focused) Gfx.round(c, x + 5, ry + 1, w - 10, row - 1, 3,
+                     focused ? 0x603B2A4D : CARD);
+-            Gfx.text(c, option.label(), x + 11, ry + 4, active ? TEXT : DIM, false);
+-            Gfx.round(c, x + w - 23, ry + 4, 11, 9, 3,
++            Gfx.text(c, option.label(), x + 11, ry + 2, active ? TEXT : DIM, false);
++            Gfx.round(c, x + w - 23, ry + 2, 11, 8, 3,
+                     active ? MergeClientPvP.accent() : 0xFF3A3B44);
+-            Gfx.round(c, x + w - (active ? 16 : 22), ry + 6, 5, 5, 2, 0xFFF5F5F7);
++            Gfx.round(c, x + w - (active ? 16 : 22), ry + 4, 5, 5, 2, 0xFFF5F5F7);
+         }
+         c.fill(x + 8, scaleY - 2, x + w - 8, scaleY - 1, LINE);
+-        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 6, DIM, true);
++        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 4, DIM, true);
+         int scale = PvPHud.hudScale();
+-        Gfx.centered(c, scale + "x", x + 99, scaleY + 6, TEXT, true);
+-        drawScaleButton(c, x + 124, scaleY + 2, "−", mx, my);
+-        drawScaleButton(c, x + 143, scaleY + 2, "+", mx, my);
++        Gfx.centered(c, scale + "x", x + 99, scaleY + 4, TEXT, true);
++        drawScaleButton(c, x + 124, scaleY + 1, "−", mx, my);
++        drawScaleButton(c, x + 143, scaleY + 1, "+", mx, my);
+         PvPHud.Element element = elements().stream().filter(e -> e.id().equals(selected)).findFirst().orElse(null);
+         if (element != null)
+-            Gfx.text(c, "X " + element.x() + "   Y " + element.y(), x + 10, scaleY + 23, DIM, false);
++            Gfx.text(c, "X " + element.x() + "   Y " + element.y(), x + 10, scaleY + 19, DIM, false);
+         else
+-            Gfx.text(c, "Select a visible element", x + 10, scaleY + 23, DIM, false);
++            Gfx.text(c, "Select a visible element", x + 10, scaleY + 19, DIM, false);
+     }
+ 
+     private void drawScaleButton(GuiGraphicsExtractor c, int x, int y, String label, int mx, int my) {
+-        boolean hover = mx >= x && mx < x + 16 && my >= y && my < y + 15;
+-        Gfx.round(c, x, y, 16, 15, 3, hover ? MergeClientPvP.accent() : CARD);
+-        Gfx.centered(c, label, x + 8, y + 3, hover ? 0xFF111116 : TEXT, true);
++        boolean hover = mx >= x && mx < x + 14 && my >= y && my < y + 13;
++        Gfx.round(c, x, y, 14, 13, 3, hover ? MergeClientPvP.accent() : CARD);
++        Gfx.centered(c, label, x + 7, y + 2, hover ? 0xFF111116 : TEXT, true);
+     }
+ 
+     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+@@ -209,7 +210,7 @@
+                 MergeClientPvP.saveConfig();
+                 return true;
+             }
+-            int panelX = 8, panelY = 38, panelW = 166, header = 31, rowH = 16;
++            int panelX = 8, panelY = Math.max(30, Math.min(38, height - (26 + HUD_OPTIONS.size() * 12 + 40) - 4)), panelW = 166, header = 26, rowH = 12;
+             if (mx >= panelX + 6 && mx < panelX + panelW - 6
+                     && my >= panelY + header && my < panelY + header + HUD_OPTIONS.size() * rowH) {
+                 int index = (int) (my - panelY - header) / rowH;
+@@ -220,11 +221,11 @@
+                             !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                 return true;
+             }
+-            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 8;
+-            if (my >= scaleY + 2 && my < scaleY + 17) {
+-                if (mx >= panelX + 124 && mx < panelX + 140)
++            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
++            if (my >= scaleY + 1 && my < scaleY + 14) {
++                if (mx >= panelX + 124 && mx < panelX + 138)
+                     MergeClientPvP.setNumber("hud.scale", Math.max(1, PvPHud.hudScale() - 1));
+-                else if (mx >= panelX + 143 && mx < panelX + 159)
++                else if (mx >= panelX + 143 && mx < panelX + 157)
+                     MergeClientPvP.setNumber("hud.scale", Math.min(3, PvPHud.hudScale() + 1));
+                 return true;
+             }
+
+--- a/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -48,11 +48,11 @@
+                     color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
+                     color("Key label color", "hud.keystrokes.text_color", 0xFFD5D0DB),
+                     slider("Background opacity", "hud.keystrokes.opacity", 15, 100, 92, 1, "%"),
+-                    select("Key style", "hud.keystrokes.style", "flat", "keycap"))),
++                    select("Key style", "hud.keystrokes.style", "flat", "flat outline"))),
+             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
+                     select("Layout", "hud.armor.layout", "horizontal", "vertical"))),
+             new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
+-            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows saturation as small gold meters inside hunger icons.", List.of()),
++            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows remaining saturation as a golden outline over each food icon.", List.of()),
+             new Mod("Clock Display", "hud.clock", false, "HUD", 12, "Shows the current local time.", List.of()),
+             new Mod("CPS Counter", "hud.cps", true, "COMBAT", 7, "Left and right clicks per second.", List.of()),
+             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
+@@ -479,7 +479,7 @@
+         List<Mod> list = filtered();
+         int gap = 8;
+         int cols = Math.min(3, Math.max(1, (cw + gap) / (180 + gap)));
+-        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
++        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 60;
+         int rows = (list.size() + cols - 1) / cols;
+         int contentH = rows * (cardH + gap) - gap;
+         maxScroll = Math.max(0, contentH - (bottom - top));
+
+--- a/compatibility/26.2/java/com/mergeclient/pvp/PvPHud.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/PvPHud.java
+@@ -222,69 +222,82 @@
+         RenderCompat.pop(m);
+     }
+ 
+-    /** Compact, animated movement keys with optional click counters. */
++    /** Flat 2D PvP keystrokes: square WASD tiles, SPACE, mouse buttons and live CPS. */
+     private static void drawKeystrokes(Minecraft mc, GuiGraphicsExtractor draw) {
+         int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
+         var options = mc.options;
+         long now = System.nanoTime();
+         float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
+         keyAnimationNanos = now;
+-        drawKey(mc, draw, "forward", options.keyUp, 24, 1, 20, accent, delta);
+-        drawKey(mc, draw, "left", options.keyLeft, 1, 23, 20, accent, delta);
+-        drawKey(mc, draw, "back", options.keyDown, 24, 23, 20, accent, delta);
+-        drawKey(mc, draw, "right", options.keyRight, 47, 23, 20, accent, delta);
+-        drawSpaceKey(mc, draw, options.keyJump, accent, delta);
++
++        drawFlatKey(mc, draw, "forward", options.keyUp, 24, 1, 20, accent, delta);
++        drawFlatKey(mc, draw, "left", options.keyLeft, 1, 23, 20, accent, delta);
++        drawFlatKey(mc, draw, "back", options.keyDown, 24, 23, 20, accent, delta);
++        drawFlatKey(mc, draw, "right", options.keyRight, 47, 23, 20, accent, delta);
++        drawFlatSpace(mc, draw, options.keyJump, accent, delta);
++
+         if (MergeClientPvP.enabled("hud.keystrokes.mouse", true)) {
+-            draw.fill(72, 4, 73, 63, 0xFF302D38);
++            draw.fill(72, 5, 73, 60, 0xFF252831);
+             boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
+-            drawMouseButton(draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, showCps);
+-            drawMouseButton(draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, showCps);
+-        }
+-    }
+-
+-    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw,
+-                                String id,
+-                                net.minecraft.client.KeyMapping binding,
+-                                int x, int y, int size, int accent, float delta) {
++            drawFlatMouse(mc, draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, showCps);
++            drawFlatMouse(mc, draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, showCps);
++        }
++        draw.fill(1, 66, 67, 67, 0xFF55515F);
++    }
++
++    private static void drawFlatKey(Minecraft mc, GuiGraphicsExtractor draw, String id,
++                                    net.minecraft.client.KeyMapping binding,
++                                    int x, int y, int size, int accent, float delta) {
+         float press = keyProgress(id, binding.isDown(), delta);
+         int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
+-        Gfx.round(draw, x, y, size, size, 3, blend(0xFF302A38, accent, press));
+-        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 2,
+-                withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
+-        if ("keycap".equals(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat")))
+-            draw.fill(x + 3, y + size - 3, x + size - 3, y + size - 2, 0xFF4A4352);
++        boolean outlined = "flat outline".equalsIgnoreCase(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat"));
++        int border = outlined ? 0xFF696275 : 0xFF171A20;
++        int face = withOpacity(blend(0xFF343740, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(x, y, x + size, y + size, border);
++        draw.fill(x + 1, y + 1, x + size - 1, y + size - 1, face);
++        draw.fill(x + 2, y + size - 2, x + size - 2, y + size - 1,
++                press > 0.08f ? accent : 0xFF555963);
+         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+         if (label.codePointCount(0, label.length()) > 3)
+             label = label.substring(0, label.offsetByCodePoints(0, 3));
+-        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
+-        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawSpaceKey(Minecraft mc, GuiGraphicsExtractor draw,
+-                                     net.minecraft.client.KeyMapping binding, int accent, float delta) {
++        int baseText = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
++        int color = blend(baseText, 0xFFFFFFFF, press);
++        int textWidth = mc.font.width(label);
++        draw.text(mc.font, Component.literal(label), x + (size - textWidth) / 2, y + 6, color, false);
++    }
++
++    private static void drawFlatSpace(Minecraft mc, GuiGraphicsExtractor draw,
++                                      net.minecraft.client.KeyMapping binding, int accent, float delta) {
+         float press = keyProgress("jump", binding.isDown(), delta);
+         int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
+-        Gfx.round(draw, 1, 45, 66, 20, 3, blend(0xFF302A38, accent, press));
+-        Gfx.round(draw, 2, 46, 64, 18, 2,
+-                withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
++        int face = withOpacity(blend(0xFF343740, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(1, 45, 67, 65, 0xFF171A20);
++        draw.fill(2, 46, 66, 64, face);
++        draw.fill(3, 62, 65, 63, press > 0.08f ? accent : 0xFF555963);
+         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+         if (label.length() > 8) label = label.substring(0, 8);
+-        Gfx.centered(draw, label, 34, 51,
+-                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawMouseButton(GuiGraphicsExtractor draw, String id, String label, int button,
+-                                        boolean pressed, int accent, float delta, boolean showCps) {
+-        float progress = keyProgress(id, pressed, delta);
+-        int x = 78, y = button == 0 ? 13 : 39;
+-        Gfx.round(draw, x, y, 42, 17, 3, blend(0xFF302A38, accent, progress));
+-        int fill = withOpacity(blend(0xFF09080B, 0xFF251A32, progress),
+-                Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92))));
+-        Gfx.round(draw, x + 1, y + 1, 40, 15, 2, fill);
+-        Gfx.text(draw, label, x + 4, y + 5, 0xFFAAA2B5, false);
+-        if (showCps)
+-            Gfx.text(draw, Integer.toString(MergeClientPvP.cps(button)), x + 27, y + 5,
+-                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), true);
++        int textWidth = mc.font.width(label);
++        draw.text(mc.font, Component.literal(label), 34 - textWidth / 2, 51,
++                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), 0xFFFFFFFF, press), false);
++    }
++
++    private static void drawFlatMouse(Minecraft mc, GuiGraphicsExtractor draw, String id, String label, int button,
++                                      boolean pressed, int accent, float delta, boolean showCps) {
++        float press = keyProgress(id, pressed, delta);
++        int x = 78, y = button == 0 ? 8 : 36, w = 42, h = 23;
++        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
++        int face = withOpacity(blend(0xFF30333B, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(x, y, x + w, y + h, 0xFF171A20);
++        draw.fill(x + 1, y + 1, x + w - 1, y + h - 1, face);
++        draw.fill(x + 2, y + h - 2, x + w - 2, y + h - 1,
++                press > 0.08f ? accent : 0xFF555963);
++        int labelColor = press > 0.08f ? 0xFFFFFFFF : MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
++        draw.text(mc.font, Component.literal(label), x + 4, y + 7, labelColor, false);
++        if (showCps) {
++            String count = Integer.toString(MergeClientPvP.cps(button));
++            int countWidth = mc.font.width(count);
++            draw.text(mc.font, Component.literal(count), x + w - 4 - countWidth, y + 7, 0xFFFFFFFF, false);
++        }
+     }
+ 
+     private static int withOpacity(int color, int opacity) {
+
+--- a/compatibility/26.2/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+@@ -19,17 +19,35 @@
+         if (MergeClientPvP.enabled("hud.potions", true)) ci.cancel();
+     }
+ 
+-    /** Adds a small saturation meter inside each vanilla hunger icon, after the vanilla bar is drawn. */
++    /** AppleSkin-style saturation overlay: golden food-icon outlines, segmented by two saturation points. */
++    private static final int[] SATURATION_LEFT = {4, 3, 2, 1, 1, 2, 3, 4, 3};
++    private static final int[] SATURATION_RIGHT = {5, 6, 7, 8, 8, 7, 6, 5, 5};
++
+     @Inject(method = "extractFood", at = @At("TAIL"))
+     private void mergeclient$drawSaturationOverlay(GuiGraphicsExtractor context, Player player, int top, int right, CallbackInfo ci) {
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
+         for (int i = 0; i < 10; i++) {
+-            float iconSaturation = Math.max(0.0f, Math.min(2.0f, saturation - i * 2.0f));
+-            int meterWidth = (int) Math.ceil(iconSaturation * 2.0f);
+-            if (meterWidth == 0) continue;
+-            int left = right - i * 8 - 9;
+-            context.fill(left + 2, top + 6, left + 2 + meterWidth, top + 8, 0xFFFFD84A);
++            float amount = Math.max(0.0f, Math.min(1.0f, saturation / 2.0f - i));
++            if (amount <= 0.25f) continue;
++            int alpha = amount >= 1.0f ? 255 : amount > 0.5f ? 210 : 150;
++            int gold = (alpha << 24) | 0x00FFD04A;
++            int x = right - i * 8 - 9;
++            drawSaturationFoodOutline(context, x, top, gold);
+         }
+     }
++
++    private static void drawSaturationFoodOutline(GuiGraphicsExtractor context, int x, int y, int color) {
++        for (int row = 0; row < 9; row++) {
++            int left = SATURATION_LEFT[row];
++            int right = SATURATION_RIGHT[row];
++            if (row == 0 || row == 8) {
++                context.fill(x + left, y + row, x + right + 1, y + row + 1, color);
++            } else {
++                context.fill(x + left, y + row, x + left + 1, y + row + 1, color);
++                context.fill(x + right, y + row, x + right + 1, y + row + 1, color);
++            }
++        }
++    }
++
+ }
+
+--- a/compatibility/26.3/java/com/mergeclient/pvp/Gfx.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/Gfx.java
+@@ -57,7 +57,7 @@
+         draw(c, Component.literal(String.valueOf((char) 0xE100)).setStyle(style("gear")), x, y, color);
+     }
+ 
+-    /** Rounded rectangle with anti-aliased corners, rasterized at real screen resolution. */
++    /** Rounded rectangle rasterized at physical resolution, then normalized equally on both axes. */
+     static void round(GuiGraphicsExtractor c, int x, int y, int w, int h, int radius, int color) {
+         if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
+         int k = scale();
+@@ -67,7 +67,7 @@
+         RenderCompat.push(m);
+         try {
+             RenderCompat.translate(m, (float) x, (float) y, 0f);
+-            RenderCompat.scale(m, 1f / k, 1f, 1f);
++            RenderCompat.scale(m, 1f / k, 1f / k, 1f);
+             c.fill(0, r, pw, ph - r, color);
+             int a = color >>> 24, rgb = color & 0xFFFFFF;
+             for (int i = 0; i < r; i++) {
+
+--- a/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -153,13 +153,14 @@
+     }
+ 
+     private void drawInspector(GuiGraphicsExtractor c, int mx, int my) {
+-        int x = 8, y = 38, w = 166, header = 31, row = 16;
++        int x = 8, w = 166, header = 26, row = 12;
+         int listHeight = HUD_OPTIONS.size() * row;
+-        int scaleY = y + header + listHeight + 8;
+-        int panelHeight = header + listHeight + 46;
++        int panelHeight = header + listHeight + 40;
++        int y = Math.max(30, Math.min(38, height - panelHeight - 4));
++        int scaleY = y + header + listHeight + 6;
+         Gfx.round(c, x, y, w, panelHeight, 7, PANEL);
+-        Gfx.text(c, "HUD ELEMENTS", x + 10, y + 9, TEXT, true);
+-        Gfx.text(c, "LIVE PREVIEW", x + 10, y + 21, DIM, false);
++        Gfx.text(c, "HUD ELEMENTS", x + 10, y + 5, TEXT, true);
++        Gfx.text(c, "LIVE PREVIEW", x + 10, y + 15, DIM, false);
+         c.fill(x + 8, y + header - 1, x + w - 8, y + header, LINE);
+         for (int i = 0; i < HUD_OPTIONS.size(); i++) {
+             HudOption option = HUD_OPTIONS.get(i);
+@@ -169,28 +170,28 @@
+             boolean focused = option.id().equals(selected);
+             if (hover || focused) Gfx.round(c, x + 5, ry + 1, w - 10, row - 1, 3,
+                     focused ? 0x603B2A4D : CARD);
+-            Gfx.text(c, option.label(), x + 11, ry + 4, active ? TEXT : DIM, false);
+-            Gfx.round(c, x + w - 23, ry + 4, 11, 9, 3,
++            Gfx.text(c, option.label(), x + 11, ry + 2, active ? TEXT : DIM, false);
++            Gfx.round(c, x + w - 23, ry + 2, 11, 8, 3,
+                     active ? MergeClientPvP.accent() : 0xFF3A3B44);
+-            Gfx.round(c, x + w - (active ? 16 : 22), ry + 6, 5, 5, 2, 0xFFF5F5F7);
++            Gfx.round(c, x + w - (active ? 16 : 22), ry + 4, 5, 5, 2, 0xFFF5F5F7);
+         }
+         c.fill(x + 8, scaleY - 2, x + w - 8, scaleY - 1, LINE);
+-        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 6, DIM, true);
++        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 4, DIM, true);
+         int scale = PvPHud.hudScale();
+-        Gfx.centered(c, scale + "x", x + 99, scaleY + 6, TEXT, true);
+-        drawScaleButton(c, x + 124, scaleY + 2, "−", mx, my);
+-        drawScaleButton(c, x + 143, scaleY + 2, "+", mx, my);
++        Gfx.centered(c, scale + "x", x + 99, scaleY + 4, TEXT, true);
++        drawScaleButton(c, x + 124, scaleY + 1, "−", mx, my);
++        drawScaleButton(c, x + 143, scaleY + 1, "+", mx, my);
+         PvPHud.Element element = elements().stream().filter(e -> e.id().equals(selected)).findFirst().orElse(null);
+         if (element != null)
+-            Gfx.text(c, "X " + element.x() + "   Y " + element.y(), x + 10, scaleY + 23, DIM, false);
++            Gfx.text(c, "X " + element.x() + "   Y " + element.y(), x + 10, scaleY + 19, DIM, false);
+         else
+-            Gfx.text(c, "Select a visible element", x + 10, scaleY + 23, DIM, false);
++            Gfx.text(c, "Select a visible element", x + 10, scaleY + 19, DIM, false);
+     }
+ 
+     private void drawScaleButton(GuiGraphicsExtractor c, int x, int y, String label, int mx, int my) {
+-        boolean hover = mx >= x && mx < x + 16 && my >= y && my < y + 15;
+-        Gfx.round(c, x, y, 16, 15, 3, hover ? MergeClientPvP.accent() : CARD);
+-        Gfx.centered(c, label, x + 8, y + 3, hover ? 0xFF111116 : TEXT, true);
++        boolean hover = mx >= x && mx < x + 14 && my >= y && my < y + 13;
++        Gfx.round(c, x, y, 14, 13, 3, hover ? MergeClientPvP.accent() : CARD);
++        Gfx.centered(c, label, x + 7, y + 2, hover ? 0xFF111116 : TEXT, true);
+     }
+ 
+     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+@@ -209,7 +210,7 @@
+                 MergeClientPvP.saveConfig();
+                 return true;
+             }
+-            int panelX = 8, panelY = 38, panelW = 166, header = 31, rowH = 16;
++            int panelX = 8, panelY = Math.max(30, Math.min(38, height - (26 + HUD_OPTIONS.size() * 12 + 40) - 4)), panelW = 166, header = 26, rowH = 12;
+             if (mx >= panelX + 6 && mx < panelX + panelW - 6
+                     && my >= panelY + header && my < panelY + header + HUD_OPTIONS.size() * rowH) {
+                 int index = (int) (my - panelY - header) / rowH;
+@@ -220,11 +221,11 @@
+                             !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                 return true;
+             }
+-            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 8;
+-            if (my >= scaleY + 2 && my < scaleY + 17) {
+-                if (mx >= panelX + 124 && mx < panelX + 140)
++            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
++            if (my >= scaleY + 1 && my < scaleY + 14) {
++                if (mx >= panelX + 124 && mx < panelX + 138)
+                     MergeClientPvP.setNumber("hud.scale", Math.max(1, PvPHud.hudScale() - 1));
+-                else if (mx >= panelX + 143 && mx < panelX + 159)
++                else if (mx >= panelX + 143 && mx < panelX + 157)
+                     MergeClientPvP.setNumber("hud.scale", Math.min(3, PvPHud.hudScale() + 1));
+                 return true;
+             }
+
+--- a/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -48,11 +48,11 @@
+                     color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
+                     color("Key label color", "hud.keystrokes.text_color", 0xFFD5D0DB),
+                     slider("Background opacity", "hud.keystrokes.opacity", 15, 100, 92, 1, "%"),
+-                    select("Key style", "hud.keystrokes.style", "flat", "keycap"))),
++                    select("Key style", "hud.keystrokes.style", "flat", "flat outline"))),
+             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
+                     select("Layout", "hud.armor.layout", "horizontal", "vertical"))),
+             new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
+-            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows saturation as small gold meters inside hunger icons.", List.of()),
++            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows remaining saturation as a golden outline over each food icon.", List.of()),
+             new Mod("Clock Display", "hud.clock", false, "HUD", 12, "Shows the current local time.", List.of()),
+             new Mod("CPS Counter", "hud.cps", true, "COMBAT", 7, "Left and right clicks per second.", List.of()),
+             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
+@@ -557,7 +557,7 @@
+         List<Mod> list = filtered();
+         int gap = 8;
+         int cols = Math.min(3, Math.max(1, (cw + gap) / (180 + gap)));
+-        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
++        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 60;
+         int rows = (list.size() + cols - 1) / cols;
+         int contentH = rows * (cardH + gap) - gap;
+         maxScroll = Math.max(0, contentH - (bottom - top));
+
+--- a/compatibility/26.3/java/com/mergeclient/pvp/PvPHud.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/PvPHud.java
+@@ -222,69 +222,82 @@
+         RenderCompat.pop(m);
+     }
+ 
+-    /** Compact, animated movement keys with optional click counters. */
++    /** Flat 2D PvP keystrokes: square WASD tiles, SPACE, mouse buttons and live CPS. */
+     private static void drawKeystrokes(Minecraft mc, GuiGraphicsExtractor draw) {
+         int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
+         var options = mc.options;
+         long now = System.nanoTime();
+         float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
+         keyAnimationNanos = now;
+-        drawKey(mc, draw, "forward", options.keyUp, 24, 1, 20, accent, delta);
+-        drawKey(mc, draw, "left", options.keyLeft, 1, 23, 20, accent, delta);
+-        drawKey(mc, draw, "back", options.keyDown, 24, 23, 20, accent, delta);
+-        drawKey(mc, draw, "right", options.keyRight, 47, 23, 20, accent, delta);
+-        drawSpaceKey(mc, draw, options.keyJump, accent, delta);
++
++        drawFlatKey(mc, draw, "forward", options.keyUp, 24, 1, 20, accent, delta);
++        drawFlatKey(mc, draw, "left", options.keyLeft, 1, 23, 20, accent, delta);
++        drawFlatKey(mc, draw, "back", options.keyDown, 24, 23, 20, accent, delta);
++        drawFlatKey(mc, draw, "right", options.keyRight, 47, 23, 20, accent, delta);
++        drawFlatSpace(mc, draw, options.keyJump, accent, delta);
++
+         if (MergeClientPvP.enabled("hud.keystrokes.mouse", true)) {
+-            draw.fill(72, 4, 73, 63, 0xFF302D38);
++            draw.fill(72, 5, 73, 60, 0xFF252831);
+             boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
+-            drawMouseButton(draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, showCps);
+-            drawMouseButton(draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, showCps);
+-        }
+-    }
+-
+-    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw,
+-                                String id,
+-                                net.minecraft.client.KeyMapping binding,
+-                                int x, int y, int size, int accent, float delta) {
++            drawFlatMouse(mc, draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, showCps);
++            drawFlatMouse(mc, draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, showCps);
++        }
++        draw.fill(1, 66, 67, 67, 0xFF55515F);
++    }
++
++    private static void drawFlatKey(Minecraft mc, GuiGraphicsExtractor draw, String id,
++                                    net.minecraft.client.KeyMapping binding,
++                                    int x, int y, int size, int accent, float delta) {
+         float press = keyProgress(id, binding.isDown(), delta);
+         int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
+-        Gfx.round(draw, x, y, size, size, 3, blend(0xFF302A38, accent, press));
+-        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 2,
+-                withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
+-        if ("keycap".equals(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat")))
+-            draw.fill(x + 3, y + size - 3, x + size - 3, y + size - 2, 0xFF4A4352);
++        boolean outlined = "flat outline".equalsIgnoreCase(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat"));
++        int border = outlined ? 0xFF696275 : 0xFF171A20;
++        int face = withOpacity(blend(0xFF343740, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(x, y, x + size, y + size, border);
++        draw.fill(x + 1, y + 1, x + size - 1, y + size - 1, face);
++        draw.fill(x + 2, y + size - 2, x + size - 2, y + size - 1,
++                press > 0.08f ? accent : 0xFF555963);
+         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+         if (label.codePointCount(0, label.length()) > 3)
+             label = label.substring(0, label.offsetByCodePoints(0, 3));
+-        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
+-        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawSpaceKey(Minecraft mc, GuiGraphicsExtractor draw,
+-                                     net.minecraft.client.KeyMapping binding, int accent, float delta) {
++        int baseText = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
++        int color = blend(baseText, 0xFFFFFFFF, press);
++        int textWidth = mc.font.width(label);
++        draw.text(mc.font, Component.literal(label), x + (size - textWidth) / 2, y + 6, color, false);
++    }
++
++    private static void drawFlatSpace(Minecraft mc, GuiGraphicsExtractor draw,
++                                      net.minecraft.client.KeyMapping binding, int accent, float delta) {
+         float press = keyProgress("jump", binding.isDown(), delta);
+         int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
+-        Gfx.round(draw, 1, 45, 66, 20, 3, blend(0xFF302A38, accent, press));
+-        Gfx.round(draw, 2, 46, 64, 18, 2,
+-                withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
++        int face = withOpacity(blend(0xFF343740, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(1, 45, 67, 65, 0xFF171A20);
++        draw.fill(2, 46, 66, 64, face);
++        draw.fill(3, 62, 65, 63, press > 0.08f ? accent : 0xFF555963);
+         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+         if (label.length() > 8) label = label.substring(0, 8);
+-        Gfx.centered(draw, label, 34, 51,
+-                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawMouseButton(GuiGraphicsExtractor draw, String id, String label, int button,
+-                                        boolean pressed, int accent, float delta, boolean showCps) {
+-        float progress = keyProgress(id, pressed, delta);
+-        int x = 78, y = button == 0 ? 13 : 39;
+-        Gfx.round(draw, x, y, 42, 17, 3, blend(0xFF302A38, accent, progress));
+-        int fill = withOpacity(blend(0xFF09080B, 0xFF251A32, progress),
+-                Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92))));
+-        Gfx.round(draw, x + 1, y + 1, 40, 15, 2, fill);
+-        Gfx.text(draw, label, x + 4, y + 5, 0xFFAAA2B5, false);
+-        if (showCps)
+-            Gfx.text(draw, Integer.toString(MergeClientPvP.cps(button)), x + 27, y + 5,
+-                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), true);
++        int textWidth = mc.font.width(label);
++        draw.text(mc.font, Component.literal(label), 34 - textWidth / 2, 51,
++                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), 0xFFFFFFFF, press), false);
++    }
++
++    private static void drawFlatMouse(Minecraft mc, GuiGraphicsExtractor draw, String id, String label, int button,
++                                      boolean pressed, int accent, float delta, boolean showCps) {
++        float press = keyProgress(id, pressed, delta);
++        int x = 78, y = button == 0 ? 8 : 36, w = 42, h = 23;
++        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
++        int face = withOpacity(blend(0xFF30333B, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(x, y, x + w, y + h, 0xFF171A20);
++        draw.fill(x + 1, y + 1, x + w - 1, y + h - 1, face);
++        draw.fill(x + 2, y + h - 2, x + w - 2, y + h - 1,
++                press > 0.08f ? accent : 0xFF555963);
++        int labelColor = press > 0.08f ? 0xFFFFFFFF : MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
++        draw.text(mc.font, Component.literal(label), x + 4, y + 7, labelColor, false);
++        if (showCps) {
++            String count = Integer.toString(MergeClientPvP.cps(button));
++            int countWidth = mc.font.width(count);
++            draw.text(mc.font, Component.literal(count), x + w - 4 - countWidth, y + 7, 0xFFFFFFFF, false);
++        }
+     }
+ 
+     private static int withOpacity(int color, int opacity) {
+
+--- a/compatibility/26.3/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+@@ -19,17 +19,35 @@
+         if (MergeClientPvP.enabled("hud.potions", true)) ci.cancel();
+     }
+ 
+-    /** Adds a small saturation meter inside each vanilla hunger icon, after the vanilla bar is drawn. */
++    /** AppleSkin-style saturation overlay: golden food-icon outlines, segmented by two saturation points. */
++    private static final int[] SATURATION_LEFT = {4, 3, 2, 1, 1, 2, 3, 4, 3};
++    private static final int[] SATURATION_RIGHT = {5, 6, 7, 8, 8, 7, 6, 5, 5};
++
+     @Inject(method = "extractFood", at = @At("TAIL"))
+     private void mergeclient$drawSaturationOverlay(GuiGraphicsExtractor context, Player player, int top, int right, CallbackInfo ci) {
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
+         for (int i = 0; i < 10; i++) {
+-            float iconSaturation = Math.max(0.0f, Math.min(2.0f, saturation - i * 2.0f));
+-            int meterWidth = (int) Math.ceil(iconSaturation * 2.0f);
+-            if (meterWidth == 0) continue;
+-            int left = right - i * 8 - 9;
+-            context.fill(left + 2, top + 6, left + 2 + meterWidth, top + 8, 0xFFFFD84A);
++            float amount = Math.max(0.0f, Math.min(1.0f, saturation / 2.0f - i));
++            if (amount <= 0.25f) continue;
++            int alpha = amount >= 1.0f ? 255 : amount > 0.5f ? 210 : 150;
++            int gold = (alpha << 24) | 0x00FFD04A;
++            int x = right - i * 8 - 9;
++            drawSaturationFoodOutline(context, x, top, gold);
+         }
+     }
++
++    private static void drawSaturationFoodOutline(GuiGraphicsExtractor context, int x, int y, int color) {
++        for (int row = 0; row < 9; row++) {
++            int left = SATURATION_LEFT[row];
++            int right = SATURATION_RIGHT[row];
++            if (row == 0 || row == 8) {
++                context.fill(x + left, y + row, x + right + 1, y + row + 1, color);
++            } else {
++                context.fill(x + left, y + row, x + left + 1, y + row + 1, color);
++                context.fill(x + right, y + row, x + right + 1, y + row + 1, color);
++            }
++        }
++    }
++
+ }
+
+--- a/game-mod/src/main/java/com/mergeclient/pvp/Gfx.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/Gfx.java
+@@ -55,7 +55,7 @@
+         draw(c, Text.literal(String.valueOf((char) 0xE100)).setStyle(style("gear")), x, y, color);
+     }
+ 
+-    /** Rounded rectangle with anti-aliased corners, rasterized at real screen resolution. */
++    /** Rounded rectangle rasterized at physical resolution, then normalized equally on both axes. */
+     static void round(DrawContext c, int x, int y, int w, int h, int radius, int color) {
+         if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
+         int k = scale();
+@@ -65,7 +65,7 @@
+         RenderCompat.push(m);
+         try {
+             RenderCompat.translate(m, (float) x, (float) y, 0f);
+-            RenderCompat.scale(m, 1f / k, 1f, 1f);
++            RenderCompat.scale(m, 1f / k, 1f / k, 1f);
+             c.fill(0, r, pw, ph - r, color);
+             int a = color >>> 24, rgb = color & 0xFFFFFF;
+             for (int i = 0; i < r; i++) {
+
+--- a/game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -151,13 +151,14 @@
+     }
+ 
+     private void drawInspector(DrawContext c, int mx, int my) {
+-        int x = 8, y = 38, w = 166, header = 31, row = 16;
++        int x = 8, w = 166, header = 26, row = 12;
+         int listHeight = HUD_OPTIONS.size() * row;
+-        int scaleY = y + header + listHeight + 8;
+-        int panelHeight = header + listHeight + 46;
++        int panelHeight = header + listHeight + 40;
++        int y = Math.max(30, Math.min(38, height - panelHeight - 4));
++        int scaleY = y + header + listHeight + 6;
+         Gfx.round(c, x, y, w, panelHeight, 7, PANEL);
+-        Gfx.text(c, "HUD ELEMENTS", x + 10, y + 9, TEXT, true);
+-        Gfx.text(c, "LIVE PREVIEW", x + 10, y + 21, DIM, false);
++        Gfx.text(c, "HUD ELEMENTS", x + 10, y + 5, TEXT, true);
++        Gfx.text(c, "LIVE PREVIEW", x + 10, y + 15, DIM, false);
+         c.fill(x + 8, y + header - 1, x + w - 8, y + header, LINE);
+         for (int i = 0; i < HUD_OPTIONS.size(); i++) {
+             HudOption option = HUD_OPTIONS.get(i);
+@@ -167,28 +168,28 @@
+             boolean focused = option.id().equals(selected);
+             if (hover || focused) Gfx.round(c, x + 5, ry + 1, w - 10, row - 1, 3,
+                     focused ? 0x603B2A4D : CARD);
+-            Gfx.text(c, option.label(), x + 11, ry + 4, active ? TEXT : DIM, false);
+-            Gfx.round(c, x + w - 23, ry + 4, 11, 9, 3,
++            Gfx.text(c, option.label(), x + 11, ry + 2, active ? TEXT : DIM, false);
++            Gfx.round(c, x + w - 23, ry + 2, 11, 8, 3,
+                     active ? MergeClientPvP.accent() : 0xFF3A3B44);
+-            Gfx.round(c, x + w - (active ? 16 : 22), ry + 6, 5, 5, 2, 0xFFF5F5F7);
++            Gfx.round(c, x + w - (active ? 16 : 22), ry + 4, 5, 5, 2, 0xFFF5F5F7);
+         }
+         c.fill(x + 8, scaleY - 2, x + w - 8, scaleY - 1, LINE);
+-        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 6, DIM, true);
++        Gfx.text(c, "HUD SCALE", x + 10, scaleY + 4, DIM, true);
+         int scale = PvPHud.hudScale();
+-        Gfx.centered(c, scale + "x", x + 99, scaleY + 6, TEXT, true);
+-        drawScaleButton(c, x + 124, scaleY + 2, "−", mx, my);
+-        drawScaleButton(c, x + 143, scaleY + 2, "+", mx, my);
++        Gfx.centered(c, scale + "x", x + 99, scaleY + 4, TEXT, true);
++        drawScaleButton(c, x + 124, scaleY + 1, "−", mx, my);
++        drawScaleButton(c, x + 143, scaleY + 1, "+", mx, my);
+         PvPHud.Element element = elements().stream().filter(e -> e.id().equals(selected)).findFirst().orElse(null);
+         if (element != null)
+-            Gfx.text(c, "X " + element.x() + "   Y " + element.y(), x + 10, scaleY + 23, DIM, false);
++            Gfx.text(c, "X " + element.x() + "   Y " + element.y(), x + 10, scaleY + 19, DIM, false);
+         else
+-            Gfx.text(c, "Select a visible element", x + 10, scaleY + 23, DIM, false);
++            Gfx.text(c, "Select a visible element", x + 10, scaleY + 19, DIM, false);
+     }
+ 
+     private void drawScaleButton(DrawContext c, int x, int y, String label, int mx, int my) {
+-        boolean hover = mx >= x && mx < x + 16 && my >= y && my < y + 15;
+-        Gfx.round(c, x, y, 16, 15, 3, hover ? MergeClientPvP.accent() : CARD);
+-        Gfx.centered(c, label, x + 8, y + 3, hover ? 0xFF111116 : TEXT, true);
++        boolean hover = mx >= x && mx < x + 14 && my >= y && my < y + 13;
++        Gfx.round(c, x, y, 14, 13, 3, hover ? MergeClientPvP.accent() : CARD);
++        Gfx.centered(c, label, x + 7, y + 2, hover ? 0xFF111116 : TEXT, true);
+     }
+ 
+     @Override public boolean mouseClicked(double mx, double my, int button) {
+@@ -205,7 +206,7 @@
+                 MergeClientPvP.saveConfig();
+                 return true;
+             }
+-            int panelX = 8, panelY = 38, panelW = 166, header = 31, rowH = 16;
++            int panelX = 8, panelY = Math.max(30, Math.min(38, height - (26 + HUD_OPTIONS.size() * 12 + 40) - 4)), panelW = 166, header = 26, rowH = 12;
+             if (mx >= panelX + 6 && mx < panelX + panelW - 6
+                     && my >= panelY + header && my < panelY + header + HUD_OPTIONS.size() * rowH) {
+                 int index = (int) (my - panelY - header) / rowH;
+@@ -216,11 +217,11 @@
+                             !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                 return true;
+             }
+-            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 8;
+-            if (my >= scaleY + 2 && my < scaleY + 17) {
+-                if (mx >= panelX + 124 && mx < panelX + 140)
++            int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
++            if (my >= scaleY + 1 && my < scaleY + 14) {
++                if (mx >= panelX + 124 && mx < panelX + 138)
+                     MergeClientPvP.setNumber("hud.scale", Math.max(1, PvPHud.hudScale() - 1));
+-                else if (mx >= panelX + 143 && mx < panelX + 159)
++                else if (mx >= panelX + 143 && mx < panelX + 157)
+                     MergeClientPvP.setNumber("hud.scale", Math.min(3, PvPHud.hudScale() + 1));
+                 return true;
+             }
+
+--- a/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -46,11 +46,11 @@
+                             color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
+                             color("Key label color", "hud.keystrokes.text_color", 0xFFD5D0DB),
+                             slider("Background opacity", "hud.keystrokes.opacity", 15, 100, 92, 1, "%"),
+-                            select("Key style", "hud.keystrokes.style", "flat", "keycap"))),
++                            select("Key style", "hud.keystrokes.style", "flat", "flat outline"))),
+             new Mod("Armor Status", "hud.armor", true, "HUD", 5, "Equipped armor icons with individual durability.", List.of(
+                     select("Layout", "hud.armor.layout", "horizontal", "vertical"))),
+             new Mod("Potion Effects", "hud.potions", true, "HUD", 6, "Icon grid of active effects with level and time.", List.of()),
+-            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows saturation as small gold meters inside hunger icons.", List.of()),
++            new Mod("Saturation Indicator", "hud.saturation", true, "HUD", 17, "Shows remaining saturation as a golden outline over each food icon.", List.of()),
+             new Mod("Clock Display", "hud.clock", false, "HUD", 12, "Shows the current local time.", List.of()),
+             new Mod("CPS Counter", "hud.cps", true, "COMBAT", 7, "Left and right clicks per second.", List.of()),
+             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
+@@ -467,7 +467,7 @@
+         List<Mod> list = filtered();
+         int gap = 8;
+         int cols = Math.min(3, Math.max(1, (cw + gap) / (180 + gap)));
+-        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 68;
++        int cardW = (cw - gap * (cols - 1)) / cols, cardH = 60;
+         int rows = (list.size() + cols - 1) / cols;
+         int contentH = rows * (cardH + gap) - gap;
+         maxScroll = Math.max(0, contentH - (bottom - top));
+
+--- a/game-mod/src/main/java/com/mergeclient/pvp/PvPHud.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/PvPHud.java
+@@ -224,68 +224,84 @@
+         }
+     }
+ 
+-    /** Compact, animated movement keys with optional click counters. */
++    /** Flat 2D PvP keystrokes: square WASD tiles, SPACE, mouse buttons and live CPS. */
+     private static void drawKeystrokes(MinecraftClient mc, DrawContext draw) {
+         int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
+         var options = mc.options;
+         long now = System.nanoTime();
+         float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
+         keyAnimationNanos = now;
+-        drawKey(mc, draw, "forward", options.forwardKey, 24, 1, 20, accent, delta);
+-        drawKey(mc, draw, "left", options.leftKey, 1, 23, 20, accent, delta);
+-        drawKey(mc, draw, "back", options.backKey, 24, 23, 20, accent, delta);
+-        drawKey(mc, draw, "right", options.rightKey, 47, 23, 20, accent, delta);
+-        drawSpaceKey(mc, draw, options.jumpKey, accent, delta);
++
++        drawFlatKey(mc, draw, "forward", options.forwardKey, 24, 1, 20, accent, delta);
++        drawFlatKey(mc, draw, "left", options.leftKey, 1, 23, 20, accent, delta);
++        drawFlatKey(mc, draw, "back", options.backKey, 24, 23, 20, accent, delta);
++        drawFlatKey(mc, draw, "right", options.rightKey, 47, 23, 20, accent, delta);
++        drawFlatSpace(mc, draw, options.jumpKey, accent, delta);
++
+         if (MergeClientPvP.enabled("hud.keystrokes.mouse", true)) {
+-            draw.fill(72, 4, 73, 63, 0xFF302D38);
++            draw.fill(72, 5, 73, 60, 0xFF252831);
+             boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
+-            drawMouseButton(draw, "mouse-left", "LMB", 0, options.attackKey.isPressed(), accent, delta, showCps);
+-            drawMouseButton(draw, "mouse-right", "RMB", 1, options.useKey.isPressed(), accent, delta, showCps);
+-        }
+-    }
+-
+-    private static void drawKey(MinecraftClient mc, DrawContext draw, String id,
+-                                net.minecraft.client.option.KeyBinding binding,
+-                                int x, int y, int size, int accent, float delta) {
++            drawFlatMouse(mc, draw, "mouse-left", "LMB", 0, options.attackKey.isPressed(), accent, delta, showCps);
++            drawFlatMouse(mc, draw, "mouse-right", "RMB", 1, options.useKey.isPressed(), accent, delta, showCps);
++        }
++        // A single one-pixel baseline keeps the whole widget visually anchored.
++        draw.fill(1, 66, 67, 67, 0xFF55515F);
++    }
++
++    private static void drawFlatKey(MinecraftClient mc, DrawContext draw, String id,
++                                    net.minecraft.client.option.KeyBinding binding,
++                                    int x, int y, int size, int accent, float delta) {
+         float press = keyProgress(id, binding.isPressed(), delta);
+         int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
+-        int border = blend(0xFF302A38, accent, press);
+-        int fill = withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity);
+-        Gfx.round(draw, x, y, size, size, 3, border);
+-        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 2, fill);
+-        if ("keycap".equals(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat")))
+-            draw.fill(x + 3, y + size - 3, x + size - 3, y + size - 2, 0xFF4A4352);
++        boolean outlined = "flat outline".equalsIgnoreCase(MergeClientPvP.OPTIONS.getProperty("hud.keystrokes.style", "flat"));
++        int border = outlined ? 0xFF696275 : 0xFF171A20;
++        int face = withOpacity(blend(0xFF343740, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(x, y, x + size, y + size, border);
++        draw.fill(x + 1, y + 1, x + size - 1, y + size - 1, face);
++        draw.fill(x + 2, y + size - 2, x + size - 2, y + size - 1,
++                press > 0.08f ? accent : 0xFF555963);
+         String label = binding.getBoundKeyLocalizedText().getString().toUpperCase(java.util.Locale.ROOT);
+         if (label.codePointCount(0, label.length()) > 3)
+             label = label.substring(0, label.offsetByCodePoints(0, 3));
+-        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
+-        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawSpaceKey(MinecraftClient mc, DrawContext draw,
+-                                     net.minecraft.client.option.KeyBinding binding, int accent, float delta) {
++        int baseText = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
++        int color = blend(baseText, 0xFFFFFFFF, press);
++        int textWidth = mc.textRenderer.getWidth(label);
++        draw.drawText(mc.textRenderer, Text.literal(label), x + (size - textWidth) / 2, y + 6, color, false);
++    }
++
++    private static void drawFlatSpace(MinecraftClient mc, DrawContext draw,
++                                      net.minecraft.client.option.KeyBinding binding, int accent, float delta) {
+         float press = keyProgress("jump", binding.isPressed(), delta);
+         int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
+-        Gfx.round(draw, 1, 45, 66, 20, 3, blend(0xFF302A38, accent, press));
+-        Gfx.round(draw, 2, 46, 64, 18, 2, withOpacity(blend(0xFF09080B, 0xFF251A32, press), opacity));
++        int face = withOpacity(blend(0xFF343740, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(1, 45, 67, 65, 0xFF171A20);
++        draw.fill(2, 46, 66, 64, face);
++        draw.fill(3, 62, 65, 63, press > 0.08f ? accent : 0xFF555963);
+         String label = binding.getBoundKeyLocalizedText().getString().toUpperCase(java.util.Locale.ROOT);
+         if (label.length() > 8) label = label.substring(0, 8);
+-        Gfx.centered(draw, label, 34, 51,
+-                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawMouseButton(DrawContext draw, String id, String label, int button,
+-                                        boolean pressed, int accent, float delta, boolean showCps) {
+-        float progress = keyProgress(id, pressed, delta);
+-        int x = 78, y = button == 0 ? 13 : 39;
+-        Gfx.round(draw, x, y, 42, 17, 3, blend(0xFF302A38, accent, progress));
+-        int fill = withOpacity(blend(0xFF09080B, 0xFF251A32, progress),
+-                Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92))));
+-        Gfx.round(draw, x + 1, y + 1, 40, 15, 2, fill);
+-        Gfx.text(draw, label, x + 4, y + 5, 0xFFAAA2B5, false);
+-        if (showCps)
+-            Gfx.text(draw, Integer.toString(MergeClientPvP.cps(button)), x + 27, y + 5,
+-                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), true);
++        int textWidth = mc.textRenderer.getWidth(label);
++        draw.drawText(mc.textRenderer, Text.literal(label), 34 - textWidth / 2, 51,
++                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB), 0xFFFFFFFF, press), false);
++    }
++
++    private static void drawFlatMouse(MinecraftClient mc, DrawContext draw, String id, String label, int button,
++                                      boolean pressed, int accent, float delta, boolean showCps) {
++        float press = keyProgress(id, pressed, delta);
++        int x = 78, y = button == 0 ? 8 : 36, w = 42, h = 23;
++        int opacity = Math.max(15, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 92)));
++        int face = withOpacity(blend(0xFF30333B, blend(0xFF463451, accent, 0.28f), press), opacity);
++        draw.fill(x, y, x + w, y + h, 0xFF171A20);
++        draw.fill(x + 1, y + 1, x + w - 1, y + h - 1, face);
++        draw.fill(x + 2, y + h - 2, x + w - 2, y + h - 1,
++                press > 0.08f ? accent : 0xFF555963);
++        int labelColor = press > 0.08f ? 0xFFFFFFFF : MergeClientPvP.number("hud.keystrokes.text_color", 0xFFD5D0DB);
++        draw.drawText(mc.textRenderer, Text.literal(label), x + 4, y + 7, labelColor, false);
++        if (showCps) {
++            String count = Integer.toString(MergeClientPvP.cps(button));
++            int countWidth = mc.textRenderer.getWidth(count);
++            draw.drawText(mc.textRenderer, Text.literal(count), x + w - 4 - countWidth, y + 7,
++                    0xFFFFFFFF, false);
++        }
+     }
+ 
+     private static int withOpacity(int color, int opacity) {
+
+--- a/game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+@@ -18,17 +18,35 @@
+         if (MergeClientPvP.enabled("hud.potions", true)) ci.cancel();
+     }
+ 
+-    /** Adds a small saturation meter inside each vanilla hunger icon, after the vanilla bar is drawn. */
++    /** AppleSkin-style saturation overlay: golden food-icon outlines, segmented by two saturation points. */
++    private static final int[] SATURATION_LEFT = {4, 3, 2, 1, 1, 2, 3, 4, 3};
++    private static final int[] SATURATION_RIGHT = {5, 6, 7, 8, 8, 7, 6, 5, 5};
++
+     @Inject(method = "renderFood", at = @At("TAIL"), require = 0)
+     private void mergeclient$drawSaturationOverlay(DrawContext context, PlayerEntity player, int top, int right, CallbackInfo ci) {
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getHungerManager().getSaturationLevel()));
+         for (int i = 0; i < 10; i++) {
+-            float iconSaturation = Math.max(0.0f, Math.min(2.0f, saturation - i * 2.0f));
+-            int meterWidth = (int) Math.ceil(iconSaturation * 2.0f);
+-            if (meterWidth == 0) continue;
+-            int left = right - i * 8 - 9;
+-            context.fill(left + 2, top + 6, left + 2 + meterWidth, top + 8, 0xFFFFD84A);
++            float amount = Math.max(0.0f, Math.min(1.0f, saturation / 2.0f - i));
++            if (amount <= 0.25f) continue;
++            int alpha = amount >= 1.0f ? 255 : amount > 0.5f ? 210 : 150;
++            int gold = (alpha << 24) | 0x00FFD04A;
++            int x = right - i * 8 - 9;
++            drawSaturationFoodOutline(context, x, top, gold);
+         }
+     }
++
++    private static void drawSaturationFoodOutline(DrawContext context, int x, int y, int color) {
++        for (int row = 0; row < 9; row++) {
++            int left = SATURATION_LEFT[row];
++            int right = SATURATION_RIGHT[row];
++            if (row == 0 || row == 8) {
++                context.fill(x + left, y + row, x + right + 1, y + row + 1, color);
++            } else {
++                context.fill(x + left, y + row, x + left + 1, y + row + 1, color);
++                context.fill(x + right, y + row, x + right + 1, y + row + 1, color);
++            }
++        }
++    }
++
+ }
+
+--- a/test/pvp-visual-regressions.test.js
++++ b/test/pvp-visual-regressions.test.js
+@@ -38,11 +38,11 @@
+     assert.match(hud, /"hud\.armor\.layout", "horizontal"/);
+     assert.match(hud, /int w = vertical \? 56 : 176, h = vertical \? pieces\.size\(\) \* 20 : 18/);
+     assert.doesNotMatch(hud, /\b[CLB] --\b/);
+-    assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 24, 1, 20/);
+-    assert.match(hud, /drawKey\(mc, draw, "left", [^,]+, 1, 23, 20/);
+-    assert.match(hud, /drawKey\(mc, draw, "back", [^,]+, 24, 23, 20/);
+-    assert.match(hud, /drawKey\(mc, draw, "right", [^,]+, 47, 23, 20/);
+-    assert.match(hud, /drawSpaceKey\(mc, draw/);
++    assert.match(hud, /drawFlatKey\(mc, draw, "forward", [^,]+, 24, 1, 20/);
++    assert.match(hud, /drawFlatKey\(mc, draw, "left", [^,]+, 1, 23, 20/);
++    assert.match(hud, /drawFlatKey\(mc, draw, "back", [^,]+, 24, 23, 20/);
++    assert.match(hud, /drawFlatKey\(mc, draw, "right", [^,]+, 47, 23, 20/);
++    assert.match(hud, /drawFlatSpace\(mc, draw/);
+     assert.match(hud, /"hud\.keystrokes\.cps", true/);
+     assert.match(menu, /select\("Layout", "hud\.armor\.layout", "horizontal", "vertical"\)/);
+     assert.match(menu, /toggle\("Show mouse buttons", "hud\.keystrokes\.mouse", true\)/);
+@@ -58,9 +58,13 @@
+   for (const port of PORTS) {
+     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
+     assert.match(mixin, /getSaturationLevel\(\)/);
+-    assert.match(mixin, /meterWidth = \(int\) Math\.ceil\(iconSaturation \* 2\.0f\)/);
+-    assert.match(mixin, /left \+ 2,\s*top \+ 6,\s*left \+ 2 \+ meterWidth,\s*top \+ 8/);
+-    assert.doesNotMatch(mixin, /left \+ 9|top \+ 9/);
++    assert.match(mixin, /SATURATION_LEFT = \{4, 3, 2, 1, 1, 2, 3, 4, 3\}/);
++    assert.match(mixin, /SATURATION_RIGHT = \{5, 6, 7, 8, 8, 7, 6, 5, 5\}/);
++    assert.match(mixin, /saturation \/ 2\.0f - i/);
++    assert.match(mixin, /amount <= 0\.25f/);
++    assert.match(mixin, /drawSaturationFoodOutline/);
++    assert.match(mixin, /row < 9/);
++    assert.doesNotMatch(mixin, /meterWidth/);
+   }
+ });
+ 
+@@ -96,7 +100,7 @@
+     const client = fs.readFileSync(path.join(ROOT, port.source, 'MergeClientPvP.java'), 'utf8');
+     assert.match(menu, /Math\.min\(width - 28, 720\)/);
+     assert.match(menu, /Math\.min\(height - 24, 420\)/);
+-    assert.match(menu, /cardH = 68/);
++    assert.match(menu, /cardH = 60/);
+     assert.match(menu, /CUSTOMIZE HUD/);
+     assert.match(menu, /hit\(saveX, sy, saveW, 16, \(a, b\) -> saveWaypointFromFields\(mc\)\)/);
+     assert.match(menu, /wpX\.set(?:Text|Value)\(Double\.toString\(waypoint\.x\(\)\)\)/);
+@@ -130,3 +134,24 @@
+     assert.match(entries, /com\/mergeclient\/pvp\/ComboTracker\.class/, `${version} is missing the combo guard`);
+   }
+ });
++
++
++test('rounded UI geometry is corrected equally on X and Y for every compiled port', () => {
++  for (const port of PORTS) {
++    const gfx = fs.readFileSync(path.join(ROOT, port.source, 'Gfx.java'), 'utf8');
++    assert.match(gfx, /RenderCompat\.scale\(m,\s*1f \/ k,\s*1f \/ k,\s*1f\)/);
++    assert.doesNotMatch(gfx, /RenderCompat\.scale\(m,\s*1f \/ k,\s*1f,\s*1f\)/);
++  }
++});
++
++test('keystrokes are flat 2D tiles with a dedicated space bar and mouse CPS panels', () => {
++  for (const port of PORTS) {
++    const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
++    assert.match(hud, /drawFlatKey/);
++    assert.match(hud, /drawFlatSpace/);
++    assert.match(hud, /drawFlatMouse/);
++    assert.match(hud, /hud\.keystrokes\.text_color/);
++    assert.match(hud, /draw\.fill\(1, 66, 67, 67/);
++    assert.doesNotMatch(hud, /Gfx\.round\(draw, x, y, size, size/);
++  }
++});
+

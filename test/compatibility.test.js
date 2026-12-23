@@ -6,6 +6,7 @@ const {
   minimumJavaForVersion,
   targetAvailability,
   shouldEnablePvpLaunch,
+  migratePvpDefault,
   requirePvpTargetAvailable
 } = require('../src/compatibility');
 
@@ -89,9 +90,17 @@ test('launcher version cards advertise the built 26.x PvP targets instead of pen
   assert.doesNotMatch(renderer, /PvP port pending · Java 25/);
 });
 
-test('PvP mod is opt-in and disabled for normal launches by default', () => {
+test('the first update migrates the old saved OFF default to ON exactly once', () => {
+  const migrated = migratePvpDefault({ enablePvpMod: false, accounts: [] });
+  assert.equal(migrated.enablePvpMod, true);
+  assert.equal(migrated.pvpDefaultMigrated, true);
+  const laterChoice = migratePvpDefault({ enablePvpMod: false, pvpDefaultMigrated: true });
+  assert.equal(laterChoice.enablePvpMod, false, 'a later manual OFF choice is respected');
+});
+
+test('MergeClient PvP is enabled by default and can be explicitly disabled', () => {
   const available = targetAvailability('1.21.11', true);
-  assert.equal(shouldEnablePvpLaunch({}, available), false);
+  assert.equal(shouldEnablePvpLaunch({}, available), true);
   assert.equal(shouldEnablePvpLaunch({ enablePvpMod: false }, available), false);
   assert.equal(shouldEnablePvpLaunch({ enablePvpMod: true }, available), true);
   assert.equal(shouldEnablePvpLaunch({ enablePvpMod: true }, targetAvailability('1.21.11', false)), false);

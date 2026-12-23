@@ -4,7 +4,7 @@ const toast = msg => { const el=$('toast'); el.textContent=msg; el.classList.add
 const save = () => window.merge.saveSettings(settings);
 const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-const FALLBACK_APP_VERSION='1.1.7';
+const FALLBACK_APP_VERSION='1.1.15';
 const shaderWallpapers=[
  'https://cdn.modrinth.com/data/9CqVayvc/images/ed4a3fd9fdd48f2fba5dbde56b87668a8425884d.png',
  'https://cdn.modrinth.com/data/Q1vvjJYV/images/6196a455f84be3071fd99b4dc182694be0e30343.jpeg',
@@ -71,7 +71,7 @@ async function loadPatchNotes(){
   else renderPatchNotes({sections:[{title:'Release notes',items:['No bundled patch notes were found for this build.']}]},appVersion);
   try{
    const release=await window.merge.getLatestReleaseInfo();
-   if(release?.tag_name&&compareVersions(release.tag_name,info.version)>0&&release.body){
+   if(release?.tag_name&&compareVersions(release.tag_name,appVersion)===0&&release.body){
     renderPatchNotes({body:release.body},release.tag_name);
    }
   }catch(error){console.info('Using bundled patch notes; latest GitHub notes unavailable:',error.message);}
@@ -203,12 +203,11 @@ function updateVersion(){
 async function refreshPvpStatus(){
  try{
   const status=await window.merge.pvpStatus(settings.version);
-  $('pvp-status').textContent=status.reason;
-  $('install-pvp').disabled=!status.available;
-  $('install-pvp').title=status.reason;
+  if($('pvp-status')) $('pvp-status').textContent=status.reason;
+  if($('install-pvp')) { $('install-pvp').disabled=!status.available; $('install-pvp').title=status.reason; }
  }catch(error){
-  $('pvp-status').textContent=`Could not check PvP build: ${error.message||error}`;
-  $('install-pvp').disabled=true;
+  if($('pvp-status')) $('pvp-status').textContent=`Could not check PvP build: ${error.message||error}`;
+  if($('install-pvp')) $('install-pvp').disabled=true;
  }
 }
 function renderAccounts(){
@@ -301,6 +300,7 @@ async function handleGameLog(line){
   await finishServerSession('session ended');
  }
 }
+window.merge.onAccountSelected?.(account=>{if(!account?.name)return;settings.selectedAccount=account.name;refreshAccount();toast(`${account.name} selected for next launch`)});
 window.merge.onLog(handleGameLog);
 window.merge.onClosed(async code=>{await finishServerSession('game closed');$('launch-status').textContent=`Minecraft closed · exit code ${code}`});
 document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast('Server address copied')}catch{toast(b.dataset.copy)}});
@@ -309,7 +309,7 @@ $('choose-dir').onclick=async()=>{const p=await window.merge.chooseFolder();if(p
 $('min-ram').oninput=e=>{$('min-ram-val').textContent=`${e.target.value} GB`};$('max-ram').oninput=e=>{$('max-ram-val').textContent=`${e.target.value} GB`};
 document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{settings.accent=b.dataset.color;applyTheme();document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));save();toast('Accent colour applied')});function applyTheme(){const accent=settings.accent||'#4ca8ff';document.documentElement.style.setProperty('--accent',accent);document.documentElement.style.setProperty('--accent-soft',`color-mix(in srgb,${accent} 22%,transparent)`);document.documentElement.style.setProperty('--accent-glow',`color-mix(in srgb,${accent} 42%,transparent)`);document.body.classList.toggle('theme-deep',settings.theme==='deep')}
 $('save-settings').onclick=async()=>{settings.minRam=+$('min-ram').value;settings.maxRam=+$('max-ram').value;settings.width=+$('game-width').value;settings.height=+$('game-height').value;settings.theme=$('theme').value;settings.gameDir=$('game-dir').value;settings.javaPath=$('java-path').value;await save();applyTheme();$('ram-label').textContent=`${settings.maxRam} GB RAM`;toast('Settings saved')};
-(async()=>{settings=await window.merge.getSettings();settings.accounts=settings.accounts||[{name:'Player',type:'offline'}];settings.mods=settings.mods||[];settings.packs=settings.packs||[];settings.friends=settings.friends||[];settings.activity=Array.isArray(settings.activity)?settings.activity.filter(item=>item&&item.sessionId&&item.startedAt):[];settings.modpacks=Array.isArray(settings.modpacks)?settings.modpacks:[];$('pvp-launch-toggle').checked=settings.enablePvpMod===true;const previousWallpaper=Number(settings.shaderWallpaperIndex);let nextWallpaper=Math.floor(Math.random()*shaderWallpapers.length);if(shaderWallpapers.length>1&&nextWallpaper===previousWallpaper)nextWallpaper=(nextWallpaper+1)%shaderWallpapers.length;settings.shaderWallpaperIndex=nextWallpaper;applyShaderWallpaper(nextWallpaper);refreshAccount();renderActivity();loadMinecraftVersions();updateVersion();renderInstalled();$('game-dir').value=settings.gameDir||'';$('java-path').value=settings.javaPath||'';$('min-ram').value=settings.minRam||2;$('max-ram').value=settings.maxRam||4;$('min-ram-val').textContent=`${$('min-ram').value} GB`;$('max-ram-val').textContent=`${$('max-ram').value} GB`;$('game-width').value=settings.width||1280;$('game-height').value=settings.height||720;$('theme').value=settings.theme||'midnight';$('ram-label').textContent=`${settings.maxRam||4} GB RAM`;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===(settings.accent||'#4ca8ff')));applyTheme();loadPatchNotes();search('mod');search('resourcepack');await save()})();
+(async()=>{settings=await window.merge.getSettings();settings.accounts=settings.accounts||[{name:'Player',type:'offline'}];settings.mods=settings.mods||[];settings.packs=settings.packs||[];settings.friends=settings.friends||[];settings.activity=Array.isArray(settings.activity)?settings.activity.filter(item=>item&&item.sessionId&&item.startedAt):[];settings.modpacks=Array.isArray(settings.modpacks)?settings.modpacks:[];if($('pvp-launch-toggle')) $('pvp-launch-toggle').checked=settings.enablePvpMod!==false;const previousWallpaper=Number(settings.shaderWallpaperIndex);let nextWallpaper=Math.floor(Math.random()*shaderWallpapers.length);if(shaderWallpapers.length>1&&nextWallpaper===previousWallpaper)nextWallpaper=(nextWallpaper+1)%shaderWallpapers.length;settings.shaderWallpaperIndex=nextWallpaper;applyShaderWallpaper(nextWallpaper);refreshAccount();renderActivity();loadMinecraftVersions();updateVersion();renderInstalled();$('game-dir').value=settings.gameDir||'';$('java-path').value=settings.javaPath||'';$('min-ram').value=settings.minRam||2;$('max-ram').value=settings.maxRam||4;$('min-ram-val').textContent=`${$('min-ram').value} GB`;$('max-ram-val').textContent=`${$('max-ram').value} GB`;$('game-width').value=settings.width||1280;$('game-height').value=settings.height||720;$('theme').value=settings.theme||'midnight';$('ram-label').textContent=`${settings.maxRam||4} GB RAM`;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===(settings.accent||'#4ca8ff')));applyTheme();loadPatchNotes();search('mod');search('resourcepack');await save()})();
 
 $('save-profile-name')?.addEventListener('click',async()=>{
  const account=settings.accounts.find(item=>item.name===settings.selectedAccount);

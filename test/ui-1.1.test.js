@@ -8,7 +8,9 @@ const root = path.resolve(__dirname, '..');
 const renderer = fs.readFileSync(path.join(root, 'src/renderer.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
+const navbar = fs.readFileSync(path.join(root, 'src/navbar.css'), 'utf8');
 const main = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 
 test('1.21.x and 26.x versions are expandable families with exact patch entries', () => {
   assert.match(renderer, /familyMarkup\('1\.21\.x'/);
@@ -59,7 +61,7 @@ test('Modrinth loads popular results without a search term', () => {
 });
 
 test('patch notes and app version have safe local fallbacks', () => {
-  assert.match(renderer, /FALLBACK_APP_VERSION='1\.1\.7'/);
+  assert.match(renderer, /FALLBACK_APP_VERSION='1\.1\.15'/);
   assert.match(renderer, /renderPatchNotes\(fallbackNotes,FALLBACK_APP_VERSION\)/);
   assert.match(main, /require\('\.\.\/package\.json'\)\.version/);
 });
@@ -98,6 +100,49 @@ test('version footer is runtime-driven and patch notes have a dynamic container'
 test('home layout remains responsive at smaller launcher widths', () => {
   assert.match(css, /@media\(max-width:850px\)/);
   assert.match(css, /\.middle-stack/);
+});
+
+test('small launcher navbar reserves a full window-control column even when updates are hidden', () => {
+  assert.match(navbar, /@media \(max-width: 760px\)[\s\S]*?\.update-button \{\s*grid-column: 3;/);
+  assert.match(navbar, /@media \(max-width: 760px\)[\s\S]*?\.window-controls \{\s*grid-column: 4;/);
+  assert.match(navbar, /@media \(max-width: 420px\)[\s\S]*?\.update-button \{ grid-column: 3;/);
+  assert.match(navbar, /@media \(max-width: 420px\)[\s\S]*?\.window-controls \{ grid-column: 4;/);
+  assert.match(navbar, /\.window-controls button \{[\s\S]*?flex: 0 0 28px/);
+});
+
+test('launcher navbar uses responsive SVG navigation and packaged Inter typography', () => {
+  assert.match(html, /href="navbar\.css"/);
+  assert.match(navbar, /font-family: Inter/);
+  assert.match(navbar, /font-display: swap/);
+  assert.match(navbar, /mask-image: url\("data:image\/svg\+xml/);
+  for (const page of ['play', 'mods', 'packs', 'versions', 'accounts', 'settings']) {
+    assert.match(navbar, new RegExp(`\\.tab\\[data-page="${page}"\\]::before`));
+  }
+  assert.match(navbar, /@media \(max-width: 850px\)/);
+  assert.match(navbar, /grid-template-columns: minmax\(120px, auto\) minmax\(0, 1fr\) 34px auto/);
+  assert.match(navbar, /grid-template-columns: minmax\(0, auto\) minmax\(0, 1fr\) auto auto/);
+  assert.match(navbar, /\.tab\.active::after/);
+  assert.match(navbar, /\.tab:focus-visible/);
+  const nav = html.match(/<nav class="tabs"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(nav, 'Main navigation must exist');
+  const buttons = [...nav.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)];
+  assert.equal(buttons.length, 6, 'Each remaining navigation page must have one button');
+  for (const [, contents] of buttons) {
+    assert.match(contents, /^<span>[^<]+<\/span>$/, 'Navigation item must contain only its text label; CSS supplies its sole icon');
+  }
+  assert.doesNotMatch(nav, /[◈⚔▦▧⬡♙⚙]/, 'Unicode glyphs must not duplicate the SVG icons');
+  assert.match(navbar, /grid-template-columns: minmax\(120px, auto\) minmax\(0, 1fr\) 34px auto/);
+  assert.match(navbar, /@media \(max-width: 640px\)/);
+  assert.doesNotMatch(navbar, /\.tab\s*\{[^}]*font-size:\s*11px/s, 'Parent tab font-size must not expose direct icon text nodes');
+  assert.doesNotMatch(css, /@import url\('https:\/\/fonts\.googleapis\.com/);
+  for (const asset of [
+    'game-mod/src/main/resources/assets/mergeclient_pvp/font/inter_medium.ttf',
+    'game-mod/src/main/resources/assets/mergeclient_pvp/font/inter_bold.ttf',
+    'game-mod/src/main/resources/assets/mergeclient_pvp/font/INTER-LICENSE.txt'
+  ]) {
+    assert.ok(packageJson.build.files.includes(asset), `${asset} must ship with the launcher`);
+    assert.ok(fs.existsSync(path.join(root, asset)), `${asset} must exist`);
+  }
 });
 
 test('1.1.10 retains the top-right update button wired to verified update installation', () => {

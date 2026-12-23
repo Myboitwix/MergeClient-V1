@@ -1,0 +1,2797 @@
+diff -ruN mcbase/README.md mcwork/README.md
+--- mcbase/README.md	2026-12-23 14:52:41.669514379 +0000
++++ mcwork/README.md	2026-12-23 15:13:08.199886990 +0000
+@@ -1,4 +1,22 @@
+-# MergeClient 1.1.14
++# MergeClient 1.1.15
++
++## 1.1.15 source update status — 2026-12-23
++
++This source package includes the December 23 HUD, saturation, Hit Color, Keystrokes,
++launcher navigation, PvP-default, Right Shift retention, and in-game account-selector
++changes. See [UPDATE-2026-12-23-FINAL.md](./UPDATE-2026-12-23-FINAL.md) for the complete
++change and verification record.
++
++`npm test` passes **114/114** and the launcher JavaScript syntax checks pass. The updated
++Minecraft Java sources have **not** been compiled in this environment: Gradle 9.8.2
++could not be downloaded because `services.gradle.org` was unreachable. The fourteen JARs
++currently in `pvp-mod/variants` are carried forward from the uploaded source and have not
++been regenerated from the 1.1.15 sources. No new Windows installer was built. Compile the
++updated JAR matrix and package the Windows installer through the project's GitHub Actions
++workflow before distributing this version. A graphical Minecraft smoke test is still
++required for visual/runtime confirmation.
++
++Existing launcher pages and user settings are retained unless called out in the update record.
+ 
+ MergeClient launcher based on the supplied 0.9.0 source. Existing launcher pages and user settings are retained.
+ 
+@@ -54,7 +72,7 @@
+ - `node --version` prints `v20.x` or newer.
+ - With npm 11, approving the pinned Electron install script allows Electron's postinstall to fetch the runtime that the launcher package needs.
+ - `npm test` exits 0.
+-- Electron Builder creates `release\MergeClient-Setup-1.1.14.exe` and `release\win-unpacked\`.
++- Electron Builder creates `release\MergeClient-Setup-1.1.15.exe` and `release\win-unpacked\`.
+ - `release\win-unpacked\resources\pvp-mod\variants\` contains all fourteen exact-version JARs.
+ 
+ `BUILD-WINDOWS.bat` performs the same clean install, preflight, tests, NSIS packaging, and output checks. It fails instead of building if an exact JAR or the project npm lockfile is missing. Do not run `BUILD-ALL.bat` for an installer-only rebuild: that script recompiles the mod matrix.
+@@ -72,7 +90,7 @@
+ 
+ Start the installed launcher with `Start-Process "$install\MergeClient.exe"`. Select each supported Minecraft version in the Versions page: the PvP page should report a matching build for all fourteen packaged versions. In a disposable game directory, click **Install PvP mod** for each version, then compare the installed JAR hash with the bundled file as shown in [RUNTIME-TEST-CHECKLIST.md](./docs/RUNTIME-TEST-CHECKLIST.md).
+ 
+-The checked-in GitHub Actions workflow builds the NSIS installer on a Windows runner, verifies all fourteen rebuilt PvP JARs are packaged byte-for-byte, and uploads `MergeClient-Setup-1.1.14.exe` as the `mergeclient-windows-installer` artifact. The headless Linux development environment cannot perform in-game visual verification; successful builds do not replace the manual checks below.
++The checked-in GitHub Actions workflow builds the NSIS installer on a Windows runner, verifies all fourteen rebuilt PvP JARs are packaged byte-for-byte, and uploads `MergeClient-Setup-1.1.15.exe` as the `mergeclient-windows-installer` artifact. The headless Linux development environment cannot perform in-game visual verification; successful builds do not replace the manual checks below.
+ 
+ #### Windows download warnings and code signing
+ 
+diff -ruN mcbase/UPDATE-2026-12-23-FINAL.md mcwork/UPDATE-2026-12-23-FINAL.md
+--- mcbase/UPDATE-2026-12-23-FINAL.md	1970-01-01 00:00:00.000000000 +0000
++++ mcwork/UPDATE-2026-12-23-FINAL.md	2026-12-23 15:13:08.199252818 +0000
+@@ -0,0 +1,31 @@
++# MergeClient 1.1.15 — source update
++
++Date: 2026-12-23  
++Base: user-supplied `MergeClient-latest.zip` (December 20 source)
++
++## Changes in this source package
++
++- Removed the dedicated PvP page from the launcher navigation. The existing Play button and its launch handler were left in place.
++- Added a one-time settings migration that enables the MergeClient PvP mod for existing installs and first-run defaults. Later manual OFF choices are preserved.
++- Added held-food saturation prediction for the main-hand or off-hand food item. The prediction applies vanilla hunger/saturation caps and renders the gold food-icon overlay in all supported source ports.
++- Replaced the old screen-wide Hit Color flash with a mixin that temporarily tints the actual last-hit living entity outline using the selected color.
++- Removed the `HUD STUDIO` label. The 1.21 editor keeps its inspector docked right; HUD elements default to a separate left-side column and stack vertically, including newly enabled elements. A one-time position migration removes old saved positions that caused the top-left pile-up. Dragging, pointer offset, bounds clamping and persistence remain wired.
++- Rebuilt the Keystrokes HUD to the conventional WASD / SPACE / LMB / RMB arrangement, with live pressed states and CPS counters.
++- Retained the established dark two-column Right Shift menu, theme picker, and DPI-matched text/icon rendering; the account switcher is available from Settings.
++- Added an in-game account selector for all supported Minecraft source ports. It selects a saved launcher account for the **next launch**. The launcher validates the request against saved accounts; Microsoft tokens remain in Electron safe storage and are never copied into the game directory. A running Microsoft session is not hot-swapped.
++- Bumped launcher/mod source version to 1.1.15.
++
++## Verification
++
++- `npm test`: **114 passed, 0 failed**.
++- `node --check` passed for `src/main.js`, `src/preload.js`, `src/renderer.js`, and `src/in-game-account-bridge.js`.
++- Added regression tests for entity Hit Color wiring, all-port account-switcher wiring, non-overlapping HUD defaults, launcher PvP navigation removal, and preservation of the Play action.
++- Confirmed the launcher Play button markup and `window.merge.launch(...)` action were not changed by the navigation removal.
++
++## Not built or runtime-verified here
++
++- The Minecraft Gradle build could not download Gradle 9.8.2 because this environment could not resolve `services.gradle.org`. Therefore this source update does **not** include newly compiled Minecraft JARs or a new Windows installer.
++- The fourteen existing JARs under `pvp-mod/variants` are the artifacts inherited from the uploaded source archive; they have **not** been regenerated from these 1.1.15 Java sources.
++- The visual behavior still needs a real graphical Minecraft test, especially the saturation overlay appearance, outline tint on mobs/players, HUD drag/save after relaunch, Right Shift readability, and account selection through a full launcher relaunch.
++
++This is an updated source package and patch, not a verified Windows release. Build the updated JAR matrix and Windows installer through the project's Windows/GitHub Actions build workflow before distributing it.
+diff -ruN mcbase/compatibility/26-common/java/com/mergeclient/pvp/AccountSwitcherScreen.java mcwork/compatibility/26-common/java/com/mergeclient/pvp/AccountSwitcherScreen.java
+--- mcbase/compatibility/26-common/java/com/mergeclient/pvp/AccountSwitcherScreen.java	1970-01-01 00:00:00.000000000 +0000
++++ mcwork/compatibility/26-common/java/com/mergeclient/pvp/AccountSwitcherScreen.java	2026-12-23 15:04:59.726913944 +0000
+@@ -0,0 +1,84 @@
++package com.mergeclient.pvp;
++
++import net.minecraft.client.Minecraft;
++import net.minecraft.client.gui.GuiGraphicsExtractor;
++import net.minecraft.client.gui.screens.Screen;
++import net.minecraft.client.input.MouseButtonEvent;
++import com.mojang.blaze3d.platform.InputConstants;
++import net.minecraft.network.chat.Component;
++
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.ArrayList;
++import java.util.Base64;
++import java.util.List;
++import java.util.Properties;
++
++/** Selects the saved launcher identity for the next launch; it never fakes a live session swap. */
++public final class AccountSwitcherScreen extends Screen {
++    private record Account(String name, String type) {}
++    private static final int PANEL = 0xEF151820, CARD = 0xFF202936;
++    private final List<Account> accounts = new ArrayList<>();
++    private String selected = "";
++    private String status = "Choose the account MergeClient should use next time it launches.";
++
++    public AccountSwitcherScreen() { super(Component.literal("MergeClient Account Switcher")); loadSnapshot(); }
++    private Path configDir() { return Minecraft.getInstance().gameDirectory.toPath().resolve("config"); }
++    private void loadSnapshot() {
++        Properties p = new Properties();
++        try (var in = Files.newInputStream(configDir().resolve("mergeclient-accounts.properties"))) {
++            p.load(in); selected = decode(p.getProperty("selectedB64", ""));
++            int count = Math.max(0, Math.min(32, Integer.parseInt(p.getProperty("account.count", "0"))));
++            for (int i = 0; i < count; i++) {
++                String name = decode(p.getProperty("account." + i + ".nameB64", ""));
++                String type = p.getProperty("account." + i + ".type", "offline");
++                if (!name.isBlank()) accounts.add(new Account(name, type));
++            }
++        } catch (Exception ignored) { status = "Account list unavailable. Launch Minecraft from MergeClient to sync saved accounts."; }
++    }
++    private static String decode(String s) { try { return new String(Base64.getDecoder().decode(s), StandardCharsets.UTF_8); } catch (Exception ignored) { return ""; } }
++    private void requestSwitch(Account a) {
++        if (a.name().equals(selected)) { status = a.name() + " is the account used for this session."; return; }
++        try {
++            Files.createDirectories(configDir());
++            Files.writeString(configDir().resolve("mergeclient-account-switch-request.txt"), a.name(), StandardCharsets.UTF_8);
++            status = "Selected " + a.name() + " for next launch. Close Minecraft, then relaunch MergeClient to authenticate as this account.";
++        } catch (IOException error) { status = "Could not save account choice: " + error.getMessage(); }
++    }
++    @Override public void extractRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
++        c.fill(0, 0, width, height, 0xA8000000);
++        int w = Math.min(440, width - 32), x = (width - w) / 2;
++        int h = Math.min(height - 36, 110 + accounts.size() * 38), y = (height - h) / 2;
++        Gfx.round(c, x, y, w, h, 9, PANEL);
++        Gfx.text(c, "ACCOUNT SWITCHER", x + 18, y + 16, 0xFFF4F6FA, true);
++        Gfx.text(c, "Saved MergeClient accounts", x + 18, y + 34, 0xFF9BA8B8, false);
++        int ry = y + 58;
++        for (Account a : accounts) {
++            boolean hover = mx >= x + 14 && mx < x + w - 14 && my >= ry && my < ry + 32;
++            Gfx.round(c, x + 14, ry, w - 28, 32, 5, a.name().equals(selected) ? 0xFF284038 : hover ? 0xFF2B3543 : CARD);
++            Gfx.text(c, a.name(), x + 25, ry + 6, 0xFFF3F5F8, true);
++            Gfx.text(c, a.type().equalsIgnoreCase("microsoft") ? "MICROSOFT" : "OFFLINE", x + 25, ry + 18, 0xFF9AA6B5, false);
++            Gfx.text(c, a.name().equals(selected) ? "CURRENT" : "SELECT", x + w - 84, ry + 11, a.name().equals(selected) ? 0xFF9FE0B2 : MergeClientPvP.accent(), true);
++            ry += 38;
++        }
++        if (accounts.isEmpty()) Gfx.text(c, "No saved accounts were found in this launch snapshot.", x + 18, ry + 8, 0xFFFFC56B, false);
++        Gfx.text(c, status, x + 18, y + h - 40, 0xFFD2D9E2, false);
++        Gfx.text(c, "ESC  CLOSE", x + w - 92, y + h - 20, 0xFF8C98A8, true);
++    }
++    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
++        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
++            double mx = event.x(), my = event.y();
++            int w = Math.min(440, width - 32), x = (width - w) / 2;
++            int h = Math.min(height - 36, 110 + accounts.size() * 38), y = (height - h) / 2;
++            int ry = y + 58;
++            for (Account a : accounts) {
++                if (mx >= x + 14 && mx < x + w - 14 && my >= ry && my < ry + 32) { requestSwitch(a); return true; }
++                ry += 38;
++            }
++        }
++        return super.mouseClicked(event, doubleClick);
++    }
++    @Override public boolean isPauseScreen() { return false; }
++}
+diff -ruN mcbase/compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java mcwork/compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java
+--- mcbase/compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java	2026-12-23 15:06:20.470774872 +0000
+@@ -6,6 +6,17 @@
+ 
+     private SaturationMeter() {}
+ 
++    /** Predicts the post-food saturation using vanilla's hunger cap. */
++    public static float predictSaturation(float saturation, int foodLevel, int nutrition, float saturationModifier, boolean canAlwaysEat) {
++        float current = Math.max(0.0f, Math.min(20.0f, saturation));
++        int currentFood = Math.max(0, Math.min(20, foodLevel));
++        if (currentFood >= 20 && !canAlwaysEat) return current;
++        int gainedFood = Math.max(0, nutrition);
++        int resultingFood = Math.min(20, currentFood + gainedFood);
++        float gainedSaturation = Math.max(0.0f, nutrition) * Math.max(0.0f, saturationModifier) * 2.0f;
++        return Math.max(0.0f, Math.min(resultingFood, current + gainedSaturation));
++    }
++
+     public static int indicatorWidth(float saturation, int iconIndex) {
+         if (iconIndex < 0 || iconIndex >= 10) return 0;
+         float clamped = Math.max(0.0f, Math.min(20.0f, saturation));
+diff -ruN mcbase/compatibility/26-common/java/com/mergeclient/pvp/mixin/HitColorMixin.java mcwork/compatibility/26-common/java/com/mergeclient/pvp/mixin/HitColorMixin.java
+--- mcbase/compatibility/26-common/java/com/mergeclient/pvp/mixin/HitColorMixin.java	1970-01-01 00:00:00.000000000 +0000
++++ mcwork/compatibility/26-common/java/com/mergeclient/pvp/mixin/HitColorMixin.java	2026-12-23 15:02:35.181192239 +0000
+@@ -0,0 +1,22 @@
++package com.mergeclient.pvp.mixin;
++
++import com.mergeclient.pvp.MergeClientPvP;
++import net.minecraft.world.entity.Entity;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++
++/** Overrides the vanilla glowing-outline state and color only for the last entity actually hit. */
++@Mixin(Entity.class)
++public abstract class HitColorMixin {
++    @Inject(method = "isCurrentlyGlowing", at = @At("HEAD"), cancellable = true, require = 0)
++    private void mergeclient$hitColorGlowing(CallbackInfoReturnable<Boolean> cir) {
++        if (MergeClientPvP.isHitColorTarget((Entity) (Object) this)) cir.setReturnValue(true);
++    }
++
++    @Inject(method = "getTeamColor", at = @At("HEAD"), cancellable = true, require = 0)
++    private void mergeclient$hitColorValue(CallbackInfoReturnable<Integer> cir) {
++        if (MergeClientPvP.isHitColorTarget((Entity) (Object) this)) cir.setReturnValue(MergeClientPvP.hitColor());
++    }
++}
+diff -ruN mcbase/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java mcwork/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
+--- mcbase/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java	2026-12-23 15:03:33.761574900 +0000
+@@ -49,11 +49,6 @@
+ 
+     @Override public void extractRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
+         c.fill(0, 0, width, height, 0xA00C0D12);
+-        Gfx.round(c, 8, 8, 238, 22, 5, PANEL);
+-        c.blit(RenderPipelines.GUI_TEXTURED,
+-                Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
+-                12, 11, 0f, 0f, 16, 16, 512, 512);
+-        Gfx.text(c, "MERGECLIENT HUD STUDIO", 32, 15, TEXT, true);
+         List<PvPHud.Element> visibleElements = elements();
+         for (PvPHud.Element e : visibleElements) {
+             if (e.id().equals(selected)) continue;
+@@ -74,6 +69,9 @@
+         drawTopButton(c, width - 140, "×", closeButton(mx, my), 18);
+         drawTopButton(c, width - 118, "RESET", resetButton(mx, my), 56);
+         drawTopButton(c, width - 58, "SAVE", saveButton(mx, my), 50);
++        // Keep the real app mark in the lower corner; no banner or overlay covers top-left HUD widgets.
++        c.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
++                8, Math.max(8, height - 26), 0f, 0f, 18, 18, 512, 512);
+     }
+ 
+     private void drawTopButton(GuiGraphicsExtractor c, int x, String label, boolean hover, int w) {
+diff -ruN mcbase/compatibility/26.1/java/com/mergeclient/pvp/MergeClientPvP.java mcwork/compatibility/26.1/java/com/mergeclient/pvp/MergeClientPvP.java
+--- mcbase/compatibility/26.1/java/com/mergeclient/pvp/MergeClientPvP.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.1/java/com/mergeclient/pvp/MergeClientPvP.java	2026-12-23 15:07:40.374143111 +0000
+@@ -11,6 +11,8 @@
+ import net.minecraft.client.gui.screens.TitleScreen;
+ import com.mojang.blaze3d.platform.InputConstants;
+ import net.minecraft.world.entity.player.Player;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.world.InteractionResult;
+ import org.lwjgl.glfw.GLFW;
+@@ -27,7 +29,7 @@
+ 
+ public final class MergeClientPvP implements ClientModInitializer {
+     public static final String MOD_ID = "mergeclient_pvp";
+-    public static final String VERSION = "1.1.14";
++    public static final String VERSION = "1.1.15";
+     public static final int DEFAULT_ACCENT = 0xFFB36BFF;
+ 
+     /** Color palette shared by the menu, waypoints and the accent picker. */
+@@ -52,6 +54,8 @@
+     private static Path configFile;
+     private static int combo;
+     private static int lastHitAge = -1000;
++    private static Entity lastHitEntity;
++    private static int lastHitEntityAge = -1000;
+     private static final ComboTracker COMBO_TRACKER = new ComboTracker();
+     private static boolean rightShiftDown;
+     private static boolean wasAlive = true;
+@@ -69,6 +73,7 @@
+     public void onInitializeClient() {
+         configFile = Minecraft.getInstance().gameDirectory.toPath().resolve("config/mergeclient-pvp.properties");
+         loadConfig();
++        migrateHudPositions();
+         openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                 "key.mergeclient.open_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
+                 KEY_CATEGORY));
+@@ -136,10 +141,13 @@
+         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
+             Minecraft client = Minecraft.getInstance();
+             if (player == client.player && world == client.level
+-                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof net.minecraft.world.entity.LivingEntity
+-                    && COMBO_TRACKER.register(target, player.tickCount)) {
+-                combo = COMBO_TRACKER.count();
+-                lastHitAge = player.tickCount;
++                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof LivingEntity living) {
++                lastHitEntity = living;
++                lastHitEntityAge = player.tickCount;
++                if (target instanceof Player && COMBO_TRACKER.register(target, player.tickCount)) {
++                    combo = COMBO_TRACKER.count();
++                    lastHitAge = player.tickCount;
++                }
+             }
+             return InteractionResult.PASS;
+         });
+@@ -153,6 +161,16 @@
+                 });
+     }
+ 
++    /** One-time migration from old saved top-left widget positions to the separated default layout. */
++    private static void migrateHudPositions() {
++        if (Boolean.parseBoolean(OPTIONS.getProperty("hud.layout.migrated.1.1.15", "false"))) return;
++        for (String key : new ArrayList<>(OPTIONS.stringPropertyNames())) {
++            if (key.startsWith("hud.pos.")) OPTIONS.remove(key);
++        }
++        OPTIONS.setProperty("hud.layout.migrated.1.1.15", "true");
++        saveConfig();
++    }
++
+     // ------------------------------------------------------------------ options
+     public static boolean enabled(String key, boolean fallback) { return Boolean.parseBoolean(OPTIONS.getProperty(key, Boolean.toString(fallback))); }
+     public static void setEnabled(String key, boolean value) { OPTIONS.setProperty(key, Boolean.toString(value)); saveConfig(); }
+@@ -179,6 +197,14 @@
+     private static void pruneClicks(Deque<Long> q) { long cutoff = System.currentTimeMillis() - 1000; while (!q.isEmpty() && q.peekFirst() < cutoff) q.removeFirst(); }
+     public static int combo() { return combo; }
+     public static int lastHitAge() { return lastHitAge; }
++    /** Enables a real per-entity glow outline briefly after hitting any living mob, animal or player. */
++    public static boolean isHitColorTarget(Entity entity) {
++        Minecraft client = Minecraft.getInstance();
++        return entity != null && entity == lastHitEntity && client.player != null
++                && client.player.tickCount - lastHitEntityAge >= 0 && client.player.tickCount - lastHitEntityAge <= 8
++                && enabled("visual.hit_color", false);
++    }
++    public static int hitColor() { return number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF; }
+     public static String sessionElapsed() {
+         long seconds = Math.max(0L, (System.currentTimeMillis() - SESSION_STARTED_AT) / 1000L);
+         long hours = seconds / 3600L, minutes = (seconds % 3600L) / 60L, secs = seconds % 60L;
+diff -ruN mcbase/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java mcwork/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
+--- mcbase/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java	2026-12-23 15:03:33.759851243 +0000
+@@ -46,7 +46,7 @@
+             new Mod("Ping", "hud.ping", true, "HUD", 1, "Shows your server latency.", List.of()),
+             new Mod("Coordinates", "hud.coords", true, "HUD", 2, "Shows your block position.", List.of()),
+             new Mod("Direction", "hud.direction", true, "HUD", 3, "Shows the way you are facing.", List.of()),
+-            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Animated movement keys and optional mouse CPS.", List.of(
++            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Standard WASD, SPACE, LMB and RMB key display with live CPS.", List.of(
+                     toggle("Show mouse buttons", "hud.keystrokes.mouse", true),
+                     toggle("Show click counters", "hud.keystrokes.cps", true),
+                     color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
+@@ -69,8 +69,8 @@
+             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
+             new Mod("Reach Display", "hud.reach", false, "COMBAT", 9, "Distance to the entity you are aiming at.", List.of()),
+             new Mod("Target Information", "hud.target_info", false, "COMBAT", 9, "Shows the aimed-at entity and its health when available.", List.of()),
+-            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Screen-edge flash when you land a hit.",
+-                    List.of(color("Flash color", "visual.hit_color_value", 0xFFFF4F72))),
++            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Outlines the last living entity you hit using your selected color.",
++                    List.of(color("Hit tint", "visual.hit_color_value", 0xFFFF4F72))),
+             new Mod("Crosshair", "hud.custom_crosshair", false, "VISUAL", 11, "Fully custom crosshair.",
+                     List.of(slider("Gap", "crosshair.gap", 0, 12, 4, 1, "px"),
+                             slider("Length", "crosshair.length", 1, 16, 5, 1, "px"),
+@@ -641,8 +641,11 @@
+ 
+     // ------------------------------------------------------------ SETTINGS tab
+     private void drawSettingsTab(GuiGraphicsExtractor c, int mx, int my) {
+-        text(c, "GENERAL", cx0, cy0 + 2, DIM, false);
+-        settingsList(c, GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
++        rrBorder(c, cx0, cy0 + 2, cw, 34, LINE, CARD);
++        text(c, "ACCOUNT SWITCHER", cx0 + 10, cy0 + 8, TXT, true);
++        text(c, "Choose a saved account for the next launch", cx0 + 10, cy0 + 21, DIM, false);
++        text(c, "OPEN  ›", cx1 - 58, cy0 + 14, MergeClientPvP.accent(), true);
++        settingsList(c, GENERAL, cx0, cy0 + 46, cx1, cy1, mx, my);
+     }
+ 
+     /** Scrolling list of toggle / slider / color rows. Also registers the click and drag areas. */
+@@ -999,7 +1002,13 @@
+             list.addAll(openMod.settings());
+             return handleSettingToggleAt(list, cx0, cy0 + 22, cx1, cy1, mx, my);
+         }
+-        if (tab == Tab.SETTINGS) return handleSettingToggleAt(GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
++        if (tab == Tab.SETTINGS) {
++            if (in((int) mx, (int) my, cx0, cy0 + 2, cw, 34)) {
++                Minecraft.getInstance().gui.setScreen(new AccountSwitcherScreen());
++                return true;
++            }
++            return handleSettingToggleAt(GENERAL, cx0, cy0 + 46, cx1, cy1, mx, my);
++        }
+         return false;
+     }
+ 
+diff -ruN mcbase/compatibility/26.1/java/com/mergeclient/pvp/PvPHud.java mcwork/compatibility/26.1/java/com/mergeclient/pvp/PvPHud.java
+--- mcbase/compatibility/26.1/java/com/mergeclient/pvp/PvPHud.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.1/java/com/mergeclient/pvp/PvPHud.java	2026-12-23 15:11:45.672159465 +0000
+@@ -66,15 +66,6 @@
+ 
+         if (MergeClientPvP.enabled("waypoints.enabled", true)) renderWaypoints(mc, draw);
+ 
+-        if (MergeClientPvP.enabled("visual.hit_color", false) && p.tickCount - MergeClientPvP.lastHitAge() >= 0
+-                && p.tickCount - MergeClientPvP.lastHitAge() <= 5) {
+-            int flash = (0x99 << 24) | (MergeClientPvP.number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF);
+-            int inset = 3, sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
+-            draw.fill(0, 0, sw, inset, flash);
+-            draw.fill(0, sh - inset, sw, sh, flash);
+-            draw.fill(0, 0, inset, sh, flash);
+-            draw.fill(sw - inset, 0, sw, sh, flash);
+-        }
+         if (MergeClientPvP.enabled("hud.custom_crosshair", false)) {
+             int cx = mc.getWindow().getGuiScaledWidth() / 2, cy = mc.getWindow().getGuiScaledHeight() / 2;
+             int gap = MergeClientPvP.number("crosshair.gap", 4), len = MergeClientPvP.number("crosshair.length", 5), thick = MergeClientPvP.number("crosshair.thickness", 1);
+@@ -114,7 +105,7 @@
+             boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+             int w = showMouse ? 148 : 72, h = 68;
+             float scale = elementScale("keys");
+-            int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - HudScale.dimension(w, scale) - 4 : 4;
++            int x = 8;
+             x = fitX(mc, MergeClientPvP.number("hud.pos.keys.x", x), w, scale);
+             int y = MergeClientPvP.number("hud.pos.keys.y", defaultStackY(out));
+             y = fitY(mc, y, h, scale);
+@@ -156,7 +147,7 @@
+             if (!pieces.isEmpty()) {
+                 boolean vertical = "vertical".equals(MergeClientPvP.OPTIONS.getProperty("hud.armor.layout", "horizontal"));
+                 int w = vertical ? 56 : 176, h = vertical ? pieces.size() * 20 : 18;
+-                int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4 : 4;
++                int x = 8;
+                 x = fitX(mc, MergeClientPvP.number("hud.pos.armor.x", x), w);
+                 int y = MergeClientPvP.number("hud.pos.armor.y", defaultStackY(out));
+                 y = fitY(mc, y, h);
+@@ -191,8 +182,8 @@
+             if (!effects.isEmpty()) {
+                 int cols = Math.min(COLUMNS, effects.size()), rows = (effects.size() + COLUMNS - 1) / COLUMNS;
+                 int w = cols * (TILE + TILE_GAP) - TILE_GAP, h = rows * (TILE + TILE_GAP) - TILE_GAP;
+-                int x = fitX(mc, MergeClientPvP.number("hud.pos.potions.x", mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4), w);
+-                int y = MergeClientPvP.number("hud.pos.potions.y", 4);
++                int x = fitX(mc, MergeClientPvP.number("hud.pos.potions.x", 8), w);
++                int y = MergeClientPvP.number("hud.pos.potions.y", defaultStackY(out));
+                 y = fitY(mc, y, h);
+                 out.add(new Element("potions", x, y, w, h, null, effects, null));
+             }
+@@ -203,7 +194,7 @@
+     /** Adds a text element. Positions are stored per module, so enabling one mod never moves another. */
+     private static void line(Minecraft mc, List<Element> out, String id, String text) {
+         int w = mc.font.width(text) + 6, h = 12;
+-        int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4 : 4;
++        int x = 8;
+         x = fitX(mc, MergeClientPvP.number("hud.pos." + id + ".x", x), w);
+         int y = MergeClientPvP.number("hud.pos." + id + ".y", defaultStackY(out));
+         y = fitY(mc, y, h);
+@@ -212,7 +203,7 @@
+ 
+     private static int defaultStackY(List<Element> elements) {
+         int total = elements.stream().mapToInt(element -> Math.max(22, renderedHeight(element) + 8)).sum();
+-        return (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + total;
++        return 4 + total;
+     }
+ 
+     private static int fitX(Minecraft mc, int x, int w) {
+@@ -261,86 +252,57 @@
+         RenderCompat.pop(m);
+     }
+ 
+-    /** Clean, compact key display with a dedicated mouse column and smooth press feedback. */
++    /** Conventional WASD + SPACE + mouse keystrokes, with clear pressed-state color. */
+     private static void drawKeystrokes(Minecraft mc, GuiGraphicsExtractor draw) {
+         int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
+         var options = mc.options;
+-        long now = System.nanoTime();
+-        float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
+-        keyAnimationNanos = now;
+         boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+-        int width = showMouse ? 148 : 72;
+         int opacity = Math.max(0, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 0)));
+-        drawKey(mc, draw, "forward", options.keyUp, 26, 3, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "left", options.keyLeft, 3, 25, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "back", options.keyDown, 26, 25, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "right", options.keyRight, 49, 25, 20, accent, delta, opacity);
+-        drawSpaceKey(draw, options.keyJump, accent, delta, opacity);
++        drawKey(mc, draw, options.keyUp, 25, 0, 22, accent, opacity);
++        drawKey(mc, draw, options.keyLeft, 0, 25, 22, accent, opacity);
++        drawKey(mc, draw, options.keyDown, 25, 25, 22, accent, opacity);
++        drawKey(mc, draw, options.keyRight, 50, 25, 22, accent, opacity);
++        drawSpaceKey(draw, options.keyJump, accent, opacity);
+         if (showMouse) {
+             boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
+-            drawMouseButton(draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, opacity, showCps);
+-            drawMouseButton(draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, opacity, showCps);
++            drawMouseButton(draw, "LMB", 0, options.keyAttack.isDown(), accent, opacity, showCps);
++            drawMouseButton(draw, "RMB", 1, options.keyUse.isDown(), accent, opacity, showCps);
+         }
+     }
+ 
+-    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw, String id,
+-                                net.minecraft.client.KeyMapping binding,
+-                                int x, int y, int size, int accent, float delta, int opacity) {
+-        float press = keyProgress(id, binding.isDown(), delta);
+-        int border = blend(0xFF45404D, accent, press);
+-        int fill = withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity);
+-        Gfx.round(draw, x, y, size, size, 4, border);
+-        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 3, fill);
++    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw, net.minecraft.client.KeyMapping binding,
++                                int x, int y, int size, int accent, int opacity) {
++        boolean pressed = binding.isDown();
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(x, y, x + size, y + size, border);
++        draw.fill(x + 1, y + 1, x + size - 1, y + size - 1, fill);
+         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+-        if (label.codePointCount(0, label.length()) > 3)
+-            label = label.substring(0, label.offsetByCodePoints(0, 3));
+-        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF);
+-        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawSpaceKey(GuiGraphicsExtractor draw,
+-                                     net.minecraft.client.KeyMapping binding, int accent, float delta, int opacity) {
+-        float press = keyProgress("jump", binding.isDown(), delta);
+-        Gfx.round(draw, 3, 48, 66, 17, 4, blend(0xFF45404D, accent, press));
+-        Gfx.round(draw, 4, 49, 64, 15, 3, withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity));
+-        Gfx.centered(draw, "SPACE", 36, 52,
+-                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawMouseButton(GuiGraphicsExtractor draw, String id, String label, int button,
+-                                        boolean pressed, int accent, float delta, int opacity, boolean showCps) {
+-        float progress = keyProgress(id, pressed, delta);
+-        int x = 79, y = button == 0 ? 7 : 37;
+-        Gfx.round(draw, x, y, 64, 24, 4, blend(0xFF45404D, accent, progress));
+-        Gfx.round(draw, x + 1, y + 1, 62, 22, 3,
+-                withOpacity(blend(0xFF111016, 0xFF38264B, progress), opacity));
+-        Gfx.text(draw, label, x + 7, y + 8, blend(0xFFC6C0CE, 0xFFFFFFFF, progress), true);
+-        if (showCps) {
+-            String cps = MergeClientPvP.cps(button) + " CPS";
+-            Gfx.text(draw, cps, x + 31, y + 8,
+-                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), true);
+-        }
++        if (label.codePointCount(0, label.length()) > 3) label = label.substring(0, label.offsetByCodePoints(0, 3));
++        Gfx.centered(draw, label, x + size / 2f, y + 6, 0xFFFFFFFF, true);
+     }
+ 
+-    private static int withOpacity(int color, int opacity) {
+-        return (Math.max(0, Math.min(100, opacity)) * (color >>> 24) / 100 << 24) | (color & 0xFFFFFF);
++    private static void drawSpaceKey(GuiGraphicsExtractor draw, net.minecraft.client.KeyMapping binding, int accent, int opacity) {
++        boolean pressed = binding.isDown();
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(0, 50, 72, 68, border);
++        draw.fill(1, 51, 71, 67, fill);
++        Gfx.centered(draw, "SPACE", 36, 54, 0xFFFFFFFF, true);
+     }
+ 
+-    private static float keyProgress(String id, boolean pressed, float delta) {
+-        float target = pressed ? 1f : 0f;
+-        float value = KEY_ANIMATIONS.getOrDefault(id, target);
+-        value += (target - value) * (1f - (float) Math.exp(-22f * delta));
+-        KEY_ANIMATIONS.put(id, value);
+-        return value;
+-    }
+-
+-    private static int blend(int from, int to, float amount) {
+-        int result = 0;
+-        for (int shift = 0; shift <= 24; shift += 8) {
+-            int a = (from >>> shift) & 255, b = (to >>> shift) & 255;
+-            result |= (a + Math.round((b - a) * amount)) << shift;
+-        }
+-        return result;
++    private static void drawMouseButton(GuiGraphicsExtractor draw, String label, int button, boolean pressed,
++                                        int accent, int opacity, boolean showCps) {
++        int x = 79, y = button == 0 ? 7 : 37;
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(x, y, x + 64, y + 24, border);
++        draw.fill(x + 1, y + 1, x + 63, y + 23, fill);
++        Gfx.text(draw, label, x + 6, y + 8, 0xFFFFFFFF, true);
++        if (showCps) Gfx.text(draw, MergeClientPvP.cps(button) + " CPS", x + 31, y + 8, 0xFFE5E9F0, true);
+     }
+ 
+     /** Beveled slot with the effect icon, level in the top right and time left in the bottom left. */
+diff -ruN mcbase/compatibility/26.1/java/com/mergeclient/pvp/mixin/InGameHudMixin.java mcwork/compatibility/26.1/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+--- mcbase/compatibility/26.1/java/com/mergeclient/pvp/mixin/InGameHudMixin.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.1/java/com/mergeclient/pvp/mixin/InGameHudMixin.java	2026-12-23 15:06:20.470899970 +0000
+@@ -8,6 +8,8 @@
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.DeltaTracker;
+ import net.minecraft.world.entity.player.Player;
++import net.minecraft.core.component.DataComponents;
++import net.minecraft.world.item.ItemStack;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+@@ -35,17 +37,26 @@
+         }
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
++        float predicted = saturation;
++        ItemStack foodStack = player.getMainHandItem();
++        if (foodStack.get(DataComponents.FOOD) == null) foodStack = player.getOffhandItem();
++        var food = foodStack.get(DataComponents.FOOD);
++        if (food != null && (player.getFoodData().getFoodLevel() < 20 || food.canAlwaysEat())) {
++            predicted = SaturationMeter.predictSaturation(saturation, player.getFoodData().getFoodLevel(),
++                    food.nutrition(), food.saturation(), food.canAlwaysEat());
++        }
+         for (int i = 0; i < 10; i++) {
+-            int width = SaturationMeter.indicatorWidth(saturation, i);
+-            if (width <= 0) continue;
++            int currentWidth = SaturationMeter.indicatorWidth(saturation, i);
++            int predictedWidth = SaturationMeter.indicatorWidth(predicted, i);
++            int width = predictedWidth;
+             int left = right - i * 8 - 9;
+             for (int y = 0; y < 7; y++) {
+                 for (int x = 0; x < 7; x++) {
+-                    if (SaturationMeter.isFoodPixel(x, y, width)) {
+-                        int pixelColor = SaturationMeter.isOutlinePixel(x, y, width)
+-                                ? 0xD8E9B84B : 0x52D8A83A;
+-                        context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, pixelColor);
+-                    }
++                    if (!SaturationMeter.isFoodPixel(x, y, width)) continue;
++                    int pixelColor = SaturationMeter.isOutlinePixel(x, y, width)
++                            ? 0xD8E9B84B : 0x52D8A83A;
++                    if (SaturationMeter.isFoodPixel(x, y, currentWidth)) pixelColor = 0xD8E9B84B;
++                    context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, pixelColor);
+                 }
+             }
+         }
+diff -ruN mcbase/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java mcwork/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
+--- mcbase/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java	2026-12-23 15:03:33.762104565 +0000
+@@ -49,11 +49,6 @@
+ 
+     @Override public void extractRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
+         c.fill(0, 0, width, height, 0xA00C0D12);
+-        Gfx.round(c, 8, 8, 238, 22, 5, PANEL);
+-        c.blit(RenderPipelines.GUI_TEXTURED,
+-                Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
+-                12, 11, 0f, 0f, 16, 16, 512, 512);
+-        Gfx.text(c, "MERGECLIENT HUD STUDIO", 32, 15, TEXT, true);
+         List<PvPHud.Element> visibleElements = elements();
+         for (PvPHud.Element e : visibleElements) {
+             if (e.id().equals(selected)) continue;
+@@ -74,6 +69,9 @@
+         drawTopButton(c, width - 140, "×", closeButton(mx, my), 18);
+         drawTopButton(c, width - 118, "RESET", resetButton(mx, my), 56);
+         drawTopButton(c, width - 58, "SAVE", saveButton(mx, my), 50);
++        // Keep the real app mark in the lower corner; no banner or overlay covers top-left HUD widgets.
++        c.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
++                8, Math.max(8, height - 26), 0f, 0f, 18, 18, 512, 512);
+     }
+ 
+     private void drawTopButton(GuiGraphicsExtractor c, int x, String label, boolean hover, int w) {
+diff -ruN mcbase/compatibility/26.2/java/com/mergeclient/pvp/MergeClientPvP.java mcwork/compatibility/26.2/java/com/mergeclient/pvp/MergeClientPvP.java
+--- mcbase/compatibility/26.2/java/com/mergeclient/pvp/MergeClientPvP.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.2/java/com/mergeclient/pvp/MergeClientPvP.java	2026-12-23 15:07:40.375172606 +0000
+@@ -11,6 +11,8 @@
+ import net.minecraft.client.gui.screens.TitleScreen;
+ import com.mojang.blaze3d.platform.InputConstants;
+ import net.minecraft.world.entity.player.Player;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.world.InteractionResult;
+ import org.lwjgl.glfw.GLFW;
+@@ -27,7 +29,7 @@
+ 
+ public final class MergeClientPvP implements ClientModInitializer {
+     public static final String MOD_ID = "mergeclient_pvp";
+-    public static final String VERSION = "1.1.14";
++    public static final String VERSION = "1.1.15";
+     public static final int DEFAULT_ACCENT = 0xFFB36BFF;
+ 
+     /** Color palette shared by the menu, waypoints and the accent picker. */
+@@ -52,6 +54,8 @@
+     private static Path configFile;
+     private static int combo;
+     private static int lastHitAge = -1000;
++    private static Entity lastHitEntity;
++    private static int lastHitEntityAge = -1000;
+     private static final ComboTracker COMBO_TRACKER = new ComboTracker();
+     private static boolean rightShiftDown;
+     private static boolean wasAlive = true;
+@@ -69,6 +73,7 @@
+     public void onInitializeClient() {
+         configFile = Minecraft.getInstance().gameDirectory.toPath().resolve("config/mergeclient-pvp.properties");
+         loadConfig();
++        migrateHudPositions();
+         openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                 "key.mergeclient.open_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
+                 KEY_CATEGORY));
+@@ -136,10 +141,13 @@
+         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
+             Minecraft client = Minecraft.getInstance();
+             if (player == client.player && world == client.level
+-                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof net.minecraft.world.entity.LivingEntity
+-                    && COMBO_TRACKER.register(target, player.tickCount)) {
+-                combo = COMBO_TRACKER.count();
+-                lastHitAge = player.tickCount;
++                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof LivingEntity living) {
++                lastHitEntity = living;
++                lastHitEntityAge = player.tickCount;
++                if (target instanceof Player && COMBO_TRACKER.register(target, player.tickCount)) {
++                    combo = COMBO_TRACKER.count();
++                    lastHitAge = player.tickCount;
++                }
+             }
+             return InteractionResult.PASS;
+         });
+@@ -153,6 +161,16 @@
+                 });
+     }
+ 
++    /** One-time migration from old saved top-left widget positions to the separated default layout. */
++    private static void migrateHudPositions() {
++        if (Boolean.parseBoolean(OPTIONS.getProperty("hud.layout.migrated.1.1.15", "false"))) return;
++        for (String key : new ArrayList<>(OPTIONS.stringPropertyNames())) {
++            if (key.startsWith("hud.pos.")) OPTIONS.remove(key);
++        }
++        OPTIONS.setProperty("hud.layout.migrated.1.1.15", "true");
++        saveConfig();
++    }
++
+     // ------------------------------------------------------------------ options
+     public static boolean enabled(String key, boolean fallback) { return Boolean.parseBoolean(OPTIONS.getProperty(key, Boolean.toString(fallback))); }
+     public static void setEnabled(String key, boolean value) { OPTIONS.setProperty(key, Boolean.toString(value)); saveConfig(); }
+@@ -179,6 +197,14 @@
+     private static void pruneClicks(Deque<Long> q) { long cutoff = System.currentTimeMillis() - 1000; while (!q.isEmpty() && q.peekFirst() < cutoff) q.removeFirst(); }
+     public static int combo() { return combo; }
+     public static int lastHitAge() { return lastHitAge; }
++    /** Enables a real per-entity glow outline briefly after hitting any living mob, animal or player. */
++    public static boolean isHitColorTarget(Entity entity) {
++        Minecraft client = Minecraft.getInstance();
++        return entity != null && entity == lastHitEntity && client.player != null
++                && client.player.tickCount - lastHitEntityAge >= 0 && client.player.tickCount - lastHitEntityAge <= 8
++                && enabled("visual.hit_color", false);
++    }
++    public static int hitColor() { return number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF; }
+     public static String sessionElapsed() {
+         long seconds = Math.max(0L, (System.currentTimeMillis() - SESSION_STARTED_AT) / 1000L);
+         long hours = seconds / 3600L, minutes = (seconds % 3600L) / 60L, secs = seconds % 60L;
+diff -ruN mcbase/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java mcwork/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
+--- mcbase/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java	2026-12-23 15:03:33.760680247 +0000
+@@ -46,7 +46,7 @@
+             new Mod("Ping", "hud.ping", true, "HUD", 1, "Shows your server latency.", List.of()),
+             new Mod("Coordinates", "hud.coords", true, "HUD", 2, "Shows your block position.", List.of()),
+             new Mod("Direction", "hud.direction", true, "HUD", 3, "Shows the way you are facing.", List.of()),
+-            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Animated movement keys and optional mouse CPS.", List.of(
++            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Standard WASD, SPACE, LMB and RMB key display with live CPS.", List.of(
+                     toggle("Show mouse buttons", "hud.keystrokes.mouse", true),
+                     toggle("Show click counters", "hud.keystrokes.cps", true),
+                     color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
+@@ -69,8 +69,8 @@
+             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
+             new Mod("Reach Display", "hud.reach", false, "COMBAT", 9, "Distance to the entity you are aiming at.", List.of()),
+             new Mod("Target Information", "hud.target_info", false, "COMBAT", 9, "Shows the aimed-at entity and its health when available.", List.of()),
+-            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Screen-edge flash when you land a hit.",
+-                    List.of(color("Flash color", "visual.hit_color_value", 0xFFFF4F72))),
++            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Outlines the last living entity you hit using your selected color.",
++                    List.of(color("Hit tint", "visual.hit_color_value", 0xFFFF4F72))),
+             new Mod("Crosshair", "hud.custom_crosshair", false, "VISUAL", 11, "Fully custom crosshair.",
+                     List.of(slider("Gap", "crosshair.gap", 0, 12, 4, 1, "px"),
+                             slider("Length", "crosshair.length", 1, 16, 5, 1, "px"),
+@@ -658,8 +658,11 @@
+ 
+     // ------------------------------------------------------------ SETTINGS tab
+     private void drawSettingsTab(GuiGraphicsExtractor c, int mx, int my) {
+-        text(c, "GENERAL", cx0, cy0 + 2, DIM, false);
+-        settingsList(c, GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
++        rrBorder(c, cx0, cy0 + 2, cw, 34, LINE, CARD);
++        text(c, "ACCOUNT SWITCHER", cx0 + 10, cy0 + 8, TXT, true);
++        text(c, "Choose a saved account for the next launch", cx0 + 10, cy0 + 21, DIM, false);
++        text(c, "OPEN  ›", cx1 - 58, cy0 + 14, MergeClientPvP.accent(), true);
++        settingsList(c, GENERAL, cx0, cy0 + 46, cx1, cy1, mx, my);
+     }
+ 
+     /** Scrolling list of toggle / slider / color rows. Also registers the click and drag areas. */
+@@ -999,7 +1002,13 @@
+             list.addAll(openMod.settings());
+             return handleSettingToggleAt(list, cx0, cy0 + 22, cx1, cy1, mx, my);
+         }
+-        if (tab == Tab.SETTINGS) return handleSettingToggleAt(GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
++        if (tab == Tab.SETTINGS) {
++            if (in((int) mx, (int) my, cx0, cy0 + 2, cw, 34)) {
++                Minecraft.getInstance().gui.setScreen(new AccountSwitcherScreen());
++                return true;
++            }
++            return handleSettingToggleAt(GENERAL, cx0, cy0 + 46, cx1, cy1, mx, my);
++        }
+         return false;
+     }
+ 
+diff -ruN mcbase/compatibility/26.2/java/com/mergeclient/pvp/PvPHud.java mcwork/compatibility/26.2/java/com/mergeclient/pvp/PvPHud.java
+--- mcbase/compatibility/26.2/java/com/mergeclient/pvp/PvPHud.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.2/java/com/mergeclient/pvp/PvPHud.java	2026-12-23 15:11:45.672529351 +0000
+@@ -66,15 +66,6 @@
+ 
+         if (MergeClientPvP.enabled("waypoints.enabled", true)) renderWaypoints(mc, draw);
+ 
+-        if (MergeClientPvP.enabled("visual.hit_color", false) && p.tickCount - MergeClientPvP.lastHitAge() >= 0
+-                && p.tickCount - MergeClientPvP.lastHitAge() <= 5) {
+-            int flash = (0x99 << 24) | (MergeClientPvP.number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF);
+-            int inset = 3, sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
+-            draw.fill(0, 0, sw, inset, flash);
+-            draw.fill(0, sh - inset, sw, sh, flash);
+-            draw.fill(0, 0, inset, sh, flash);
+-            draw.fill(sw - inset, 0, sw, sh, flash);
+-        }
+         if (MergeClientPvP.enabled("hud.custom_crosshair", false)) {
+             int cx = mc.getWindow().getGuiScaledWidth() / 2, cy = mc.getWindow().getGuiScaledHeight() / 2;
+             int gap = MergeClientPvP.number("crosshair.gap", 4), len = MergeClientPvP.number("crosshair.length", 5), thick = MergeClientPvP.number("crosshair.thickness", 1);
+@@ -114,7 +105,7 @@
+             boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+             int w = showMouse ? 148 : 72, h = 68;
+             float scale = elementScale("keys");
+-            int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - HudScale.dimension(w, scale) - 4 : 4;
++            int x = 8;
+             x = fitX(mc, MergeClientPvP.number("hud.pos.keys.x", x), w, scale);
+             int y = MergeClientPvP.number("hud.pos.keys.y", defaultStackY(out));
+             y = fitY(mc, y, h, scale);
+@@ -156,7 +147,7 @@
+             if (!pieces.isEmpty()) {
+                 boolean vertical = "vertical".equals(MergeClientPvP.OPTIONS.getProperty("hud.armor.layout", "horizontal"));
+                 int w = vertical ? 56 : 176, h = vertical ? pieces.size() * 20 : 18;
+-                int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4 : 4;
++                int x = 8;
+                 x = fitX(mc, MergeClientPvP.number("hud.pos.armor.x", x), w);
+                 int y = MergeClientPvP.number("hud.pos.armor.y", defaultStackY(out));
+                 y = fitY(mc, y, h);
+@@ -191,8 +182,8 @@
+             if (!effects.isEmpty()) {
+                 int cols = Math.min(COLUMNS, effects.size()), rows = (effects.size() + COLUMNS - 1) / COLUMNS;
+                 int w = cols * (TILE + TILE_GAP) - TILE_GAP, h = rows * (TILE + TILE_GAP) - TILE_GAP;
+-                int x = fitX(mc, MergeClientPvP.number("hud.pos.potions.x", mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4), w);
+-                int y = MergeClientPvP.number("hud.pos.potions.y", 4);
++                int x = fitX(mc, MergeClientPvP.number("hud.pos.potions.x", 8), w);
++                int y = MergeClientPvP.number("hud.pos.potions.y", defaultStackY(out));
+                 y = fitY(mc, y, h);
+                 out.add(new Element("potions", x, y, w, h, null, effects, null));
+             }
+@@ -203,7 +194,7 @@
+     /** Adds a text element. Positions are stored per module, so enabling one mod never moves another. */
+     private static void line(Minecraft mc, List<Element> out, String id, String text) {
+         int w = mc.font.width(text) + 6, h = 12;
+-        int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4 : 4;
++        int x = 8;
+         x = fitX(mc, MergeClientPvP.number("hud.pos." + id + ".x", x), w);
+         int y = MergeClientPvP.number("hud.pos." + id + ".y", defaultStackY(out));
+         y = fitY(mc, y, h);
+@@ -212,7 +203,7 @@
+ 
+     private static int defaultStackY(List<Element> elements) {
+         int total = elements.stream().mapToInt(element -> Math.max(22, renderedHeight(element) + 8)).sum();
+-        return (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + total;
++        return 4 + total;
+     }
+ 
+     private static int fitX(Minecraft mc, int x, int w) {
+@@ -261,86 +252,57 @@
+         RenderCompat.pop(m);
+     }
+ 
+-    /** Clean, compact key display with a dedicated mouse column and smooth press feedback. */
++    /** Conventional WASD + SPACE + mouse keystrokes, with clear pressed-state color. */
+     private static void drawKeystrokes(Minecraft mc, GuiGraphicsExtractor draw) {
+         int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
+         var options = mc.options;
+-        long now = System.nanoTime();
+-        float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
+-        keyAnimationNanos = now;
+         boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+-        int width = showMouse ? 148 : 72;
+         int opacity = Math.max(0, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 0)));
+-        drawKey(mc, draw, "forward", options.keyUp, 26, 3, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "left", options.keyLeft, 3, 25, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "back", options.keyDown, 26, 25, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "right", options.keyRight, 49, 25, 20, accent, delta, opacity);
+-        drawSpaceKey(draw, options.keyJump, accent, delta, opacity);
++        drawKey(mc, draw, options.keyUp, 25, 0, 22, accent, opacity);
++        drawKey(mc, draw, options.keyLeft, 0, 25, 22, accent, opacity);
++        drawKey(mc, draw, options.keyDown, 25, 25, 22, accent, opacity);
++        drawKey(mc, draw, options.keyRight, 50, 25, 22, accent, opacity);
++        drawSpaceKey(draw, options.keyJump, accent, opacity);
+         if (showMouse) {
+             boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
+-            drawMouseButton(draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, opacity, showCps);
+-            drawMouseButton(draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, opacity, showCps);
++            drawMouseButton(draw, "LMB", 0, options.keyAttack.isDown(), accent, opacity, showCps);
++            drawMouseButton(draw, "RMB", 1, options.keyUse.isDown(), accent, opacity, showCps);
+         }
+     }
+ 
+-    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw, String id,
+-                                net.minecraft.client.KeyMapping binding,
+-                                int x, int y, int size, int accent, float delta, int opacity) {
+-        float press = keyProgress(id, binding.isDown(), delta);
+-        int border = blend(0xFF45404D, accent, press);
+-        int fill = withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity);
+-        Gfx.round(draw, x, y, size, size, 4, border);
+-        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 3, fill);
++    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw, net.minecraft.client.KeyMapping binding,
++                                int x, int y, int size, int accent, int opacity) {
++        boolean pressed = binding.isDown();
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(x, y, x + size, y + size, border);
++        draw.fill(x + 1, y + 1, x + size - 1, y + size - 1, fill);
+         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+-        if (label.codePointCount(0, label.length()) > 3)
+-            label = label.substring(0, label.offsetByCodePoints(0, 3));
+-        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF);
+-        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawSpaceKey(GuiGraphicsExtractor draw,
+-                                     net.minecraft.client.KeyMapping binding, int accent, float delta, int opacity) {
+-        float press = keyProgress("jump", binding.isDown(), delta);
+-        Gfx.round(draw, 3, 48, 66, 17, 4, blend(0xFF45404D, accent, press));
+-        Gfx.round(draw, 4, 49, 64, 15, 3, withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity));
+-        Gfx.centered(draw, "SPACE", 36, 52,
+-                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawMouseButton(GuiGraphicsExtractor draw, String id, String label, int button,
+-                                        boolean pressed, int accent, float delta, int opacity, boolean showCps) {
+-        float progress = keyProgress(id, pressed, delta);
+-        int x = 79, y = button == 0 ? 7 : 37;
+-        Gfx.round(draw, x, y, 64, 24, 4, blend(0xFF45404D, accent, progress));
+-        Gfx.round(draw, x + 1, y + 1, 62, 22, 3,
+-                withOpacity(blend(0xFF111016, 0xFF38264B, progress), opacity));
+-        Gfx.text(draw, label, x + 7, y + 8, blend(0xFFC6C0CE, 0xFFFFFFFF, progress), true);
+-        if (showCps) {
+-            String cps = MergeClientPvP.cps(button) + " CPS";
+-            Gfx.text(draw, cps, x + 31, y + 8,
+-                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), true);
+-        }
++        if (label.codePointCount(0, label.length()) > 3) label = label.substring(0, label.offsetByCodePoints(0, 3));
++        Gfx.centered(draw, label, x + size / 2f, y + 6, 0xFFFFFFFF, true);
+     }
+ 
+-    private static int withOpacity(int color, int opacity) {
+-        return (Math.max(0, Math.min(100, opacity)) * (color >>> 24) / 100 << 24) | (color & 0xFFFFFF);
++    private static void drawSpaceKey(GuiGraphicsExtractor draw, net.minecraft.client.KeyMapping binding, int accent, int opacity) {
++        boolean pressed = binding.isDown();
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(0, 50, 72, 68, border);
++        draw.fill(1, 51, 71, 67, fill);
++        Gfx.centered(draw, "SPACE", 36, 54, 0xFFFFFFFF, true);
+     }
+ 
+-    private static float keyProgress(String id, boolean pressed, float delta) {
+-        float target = pressed ? 1f : 0f;
+-        float value = KEY_ANIMATIONS.getOrDefault(id, target);
+-        value += (target - value) * (1f - (float) Math.exp(-22f * delta));
+-        KEY_ANIMATIONS.put(id, value);
+-        return value;
+-    }
+-
+-    private static int blend(int from, int to, float amount) {
+-        int result = 0;
+-        for (int shift = 0; shift <= 24; shift += 8) {
+-            int a = (from >>> shift) & 255, b = (to >>> shift) & 255;
+-            result |= (a + Math.round((b - a) * amount)) << shift;
+-        }
+-        return result;
++    private static void drawMouseButton(GuiGraphicsExtractor draw, String label, int button, boolean pressed,
++                                        int accent, int opacity, boolean showCps) {
++        int x = 79, y = button == 0 ? 7 : 37;
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(x, y, x + 64, y + 24, border);
++        draw.fill(x + 1, y + 1, x + 63, y + 23, fill);
++        Gfx.text(draw, label, x + 6, y + 8, 0xFFFFFFFF, true);
++        if (showCps) Gfx.text(draw, MergeClientPvP.cps(button) + " CPS", x + 31, y + 8, 0xFFE5E9F0, true);
+     }
+ 
+     /** Beveled slot with the effect icon, level in the top right and time left in the bottom left. */
+diff -ruN mcbase/compatibility/26.2/java/com/mergeclient/pvp/mixin/InGameHudMixin.java mcwork/compatibility/26.2/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+--- mcbase/compatibility/26.2/java/com/mergeclient/pvp/mixin/InGameHudMixin.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.2/java/com/mergeclient/pvp/mixin/InGameHudMixin.java	2026-12-23 15:06:20.470947030 +0000
+@@ -8,6 +8,8 @@
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.DeltaTracker;
+ import net.minecraft.world.entity.player.Player;
++import net.minecraft.core.component.DataComponents;
++import net.minecraft.world.item.ItemStack;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+@@ -36,17 +38,26 @@
+         }
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
++        float predicted = saturation;
++        ItemStack foodStack = player.getMainHandItem();
++        if (foodStack.get(DataComponents.FOOD) == null) foodStack = player.getOffhandItem();
++        var food = foodStack.get(DataComponents.FOOD);
++        if (food != null && (player.getFoodData().getFoodLevel() < 20 || food.canAlwaysEat())) {
++            predicted = SaturationMeter.predictSaturation(saturation, player.getFoodData().getFoodLevel(),
++                    food.nutrition(), food.saturation(), food.canAlwaysEat());
++        }
+         for (int i = 0; i < 10; i++) {
+-            int width = SaturationMeter.indicatorWidth(saturation, i);
+-            if (width <= 0) continue;
++            int currentWidth = SaturationMeter.indicatorWidth(saturation, i);
++            int predictedWidth = SaturationMeter.indicatorWidth(predicted, i);
++            int width = predictedWidth;
+             int left = right - i * 8 - 9;
+             for (int y = 0; y < 7; y++) {
+                 for (int x = 0; x < 7; x++) {
+-                    if (SaturationMeter.isFoodPixel(x, y, width)) {
+-                        int pixelColor = SaturationMeter.isOutlinePixel(x, y, width)
+-                                ? 0xD8E9B84B : 0x52D8A83A;
+-                        context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, pixelColor);
+-                    }
++                    if (!SaturationMeter.isFoodPixel(x, y, width)) continue;
++                    int pixelColor = SaturationMeter.isOutlinePixel(x, y, width)
++                            ? 0xD8E9B84B : 0x52D8A83A;
++                    if (SaturationMeter.isFoodPixel(x, y, currentWidth)) pixelColor = 0xD8E9B84B;
++                    context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, pixelColor);
+                 }
+             }
+         }
+diff -ruN mcbase/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java mcwork/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
+--- mcbase/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java	2026-12-23 15:03:33.762407520 +0000
+@@ -49,11 +49,6 @@
+ 
+     @Override public void extractRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
+         c.fill(0, 0, width, height, 0xA00C0D12);
+-        Gfx.round(c, 8, 8, 238, 22, 5, PANEL);
+-        c.blit(RenderPipelines.GUI_TEXTURED,
+-                Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
+-                12, 11, 0f, 0f, 16, 16, 512, 512);
+-        Gfx.text(c, "MERGECLIENT HUD STUDIO", 32, 15, TEXT, true);
+         List<PvPHud.Element> visibleElements = elements();
+         for (PvPHud.Element e : visibleElements) {
+             if (e.id().equals(selected)) continue;
+@@ -74,6 +69,9 @@
+         drawTopButton(c, width - 140, "×", closeButton(mx, my), 18);
+         drawTopButton(c, width - 118, "RESET", resetButton(mx, my), 56);
+         drawTopButton(c, width - 58, "SAVE", saveButton(mx, my), 50);
++        // Keep the real app mark in the lower corner; no banner or overlay covers top-left HUD widgets.
++        c.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(MergeClientPvP.MOD_ID + ":textures/gui/mergeclient-icon.png"),
++                8, Math.max(8, height - 26), 0f, 0f, 18, 18, 512, 512);
+     }
+ 
+     private void drawTopButton(GuiGraphicsExtractor c, int x, String label, boolean hover, int w) {
+diff -ruN mcbase/compatibility/26.3/java/com/mergeclient/pvp/MergeClientPvP.java mcwork/compatibility/26.3/java/com/mergeclient/pvp/MergeClientPvP.java
+--- mcbase/compatibility/26.3/java/com/mergeclient/pvp/MergeClientPvP.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.3/java/com/mergeclient/pvp/MergeClientPvP.java	2026-12-23 15:07:40.375974380 +0000
+@@ -11,6 +11,8 @@
+ import net.minecraft.client.gui.screens.TitleScreen;
+ import com.mojang.blaze3d.platform.InputConstants;
+ import net.minecraft.world.entity.player.Player;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.world.InteractionResult;
+ 
+@@ -26,7 +28,7 @@
+ 
+ public final class MergeClientPvP implements ClientModInitializer {
+     public static final String MOD_ID = "mergeclient_pvp";
+-    public static final String VERSION = "1.1.14";
++    public static final String VERSION = "1.1.15";
+     public static final int DEFAULT_ACCENT = 0xFFB36BFF;
+ 
+     /** Color palette shared by the menu, waypoints and the accent picker. */
+@@ -51,6 +53,8 @@
+     private static Path configFile;
+     private static int combo;
+     private static int lastHitAge = -1000;
++    private static Entity lastHitEntity;
++    private static int lastHitEntityAge = -1000;
+     private static final ComboTracker COMBO_TRACKER = new ComboTracker();
+     private static boolean rightShiftDown;
+     private static boolean wasAlive = true;
+@@ -68,6 +72,7 @@
+     public void onInitializeClient() {
+         configFile = Minecraft.getInstance().gameDirectory.toPath().resolve("config/mergeclient-pvp.properties");
+         loadConfig();
++        migrateHudPositions();
+         openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                 "key.mergeclient.open_menu", InputConstants.Type.KEYBOARD, 344,
+                 KEY_CATEGORY));
+@@ -135,10 +140,13 @@
+         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
+             Minecraft client = Minecraft.getInstance();
+             if (player == client.player && world == client.level
+-                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof net.minecraft.world.entity.LivingEntity
+-                    && COMBO_TRACKER.register(target, player.tickCount)) {
+-                combo = COMBO_TRACKER.count();
+-                lastHitAge = player.tickCount;
++                    && hand == net.minecraft.world.InteractionHand.MAIN_HAND && target instanceof LivingEntity living) {
++                lastHitEntity = living;
++                lastHitEntityAge = player.tickCount;
++                if (target instanceof Player && COMBO_TRACKER.register(target, player.tickCount)) {
++                    combo = COMBO_TRACKER.count();
++                    lastHitAge = player.tickCount;
++                }
+             }
+             return InteractionResult.PASS;
+         });
+@@ -152,6 +160,16 @@
+                 });
+     }
+ 
++    /** One-time migration from old saved top-left widget positions to the separated default layout. */
++    private static void migrateHudPositions() {
++        if (Boolean.parseBoolean(OPTIONS.getProperty("hud.layout.migrated.1.1.15", "false"))) return;
++        for (String key : new ArrayList<>(OPTIONS.stringPropertyNames())) {
++            if (key.startsWith("hud.pos.")) OPTIONS.remove(key);
++        }
++        OPTIONS.setProperty("hud.layout.migrated.1.1.15", "true");
++        saveConfig();
++    }
++
+     // ------------------------------------------------------------------ options
+     public static boolean enabled(String key, boolean fallback) { return Boolean.parseBoolean(OPTIONS.getProperty(key, Boolean.toString(fallback))); }
+     public static void setEnabled(String key, boolean value) { OPTIONS.setProperty(key, Boolean.toString(value)); saveConfig(); }
+@@ -178,6 +196,14 @@
+     private static void pruneClicks(Deque<Long> q) { long cutoff = System.currentTimeMillis() - 1000; while (!q.isEmpty() && q.peekFirst() < cutoff) q.removeFirst(); }
+     public static int combo() { return combo; }
+     public static int lastHitAge() { return lastHitAge; }
++    /** Enables a real per-entity glow outline briefly after hitting any living mob, animal or player. */
++    public static boolean isHitColorTarget(Entity entity) {
++        Minecraft client = Minecraft.getInstance();
++        return entity != null && entity == lastHitEntity && client.player != null
++                && client.player.tickCount - lastHitEntityAge >= 0 && client.player.tickCount - lastHitEntityAge <= 8
++                && enabled("visual.hit_color", false);
++    }
++    public static int hitColor() { return number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF; }
+     public static String sessionElapsed() {
+         long seconds = Math.max(0L, (System.currentTimeMillis() - SESSION_STARTED_AT) / 1000L);
+         long hours = seconds / 3600L, minutes = (seconds % 3600L) / 60L, secs = seconds % 60L;
+diff -ruN mcbase/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java mcwork/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
+--- mcbase/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java	2026-12-23 15:03:33.761056332 +0000
+@@ -46,7 +46,7 @@
+             new Mod("Ping", "hud.ping", true, "HUD", 1, "Shows your server latency.", List.of()),
+             new Mod("Coordinates", "hud.coords", true, "HUD", 2, "Shows your block position.", List.of()),
+             new Mod("Direction", "hud.direction", true, "HUD", 3, "Shows the way you are facing.", List.of()),
+-            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Animated movement keys and optional mouse CPS.", List.of(
++            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Standard WASD, SPACE, LMB and RMB key display with live CPS.", List.of(
+                     toggle("Show mouse buttons", "hud.keystrokes.mouse", true),
+                     toggle("Show click counters", "hud.keystrokes.cps", true),
+                     color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
+@@ -69,8 +69,8 @@
+             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
+             new Mod("Reach Display", "hud.reach", false, "COMBAT", 9, "Distance to the entity you are aiming at.", List.of()),
+             new Mod("Target Information", "hud.target_info", false, "COMBAT", 9, "Shows the aimed-at entity and its health when available.", List.of()),
+-            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Screen-edge flash when you land a hit.",
+-                    List.of(color("Flash color", "visual.hit_color_value", 0xFFFF4F72))),
++            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Outlines the last living entity you hit using your selected color.",
++                    List.of(color("Hit tint", "visual.hit_color_value", 0xFFFF4F72))),
+             new Mod("Crosshair", "hud.custom_crosshair", false, "VISUAL", 11, "Fully custom crosshair.",
+                     List.of(slider("Gap", "crosshair.gap", 0, 12, 4, 1, "px"),
+                             slider("Length", "crosshair.length", 1, 16, 5, 1, "px"),
+@@ -735,8 +735,11 @@
+ 
+     // ------------------------------------------------------------ SETTINGS tab
+     private void drawSettingsTab(GuiGraphicsExtractor c, int mx, int my) {
+-        text(c, "GENERAL", cx0, cy0 + 2, DIM, false);
+-        settingsList(c, GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
++        rrBorder(c, cx0, cy0 + 2, cw, 34, LINE, CARD);
++        text(c, "ACCOUNT SWITCHER", cx0 + 10, cy0 + 8, TXT, true);
++        text(c, "Choose a saved account for the next launch", cx0 + 10, cy0 + 21, DIM, false);
++        text(c, "OPEN  ›", cx1 - 58, cy0 + 14, MergeClientPvP.accent(), true);
++        settingsList(c, GENERAL, cx0, cy0 + 46, cx1, cy1, mx, my);
+     }
+ 
+     /** Scrolling list of toggle / slider / color rows. Also registers the click and drag areas. */
+@@ -1054,7 +1057,13 @@
+             list.addAll(openMod.settings());
+             return handleSettingToggleAt(list, cx0, cy0 + 22, cx1, cy1, mx, my);
+         }
+-        if (tab == Tab.SETTINGS) return handleSettingToggleAt(GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
++        if (tab == Tab.SETTINGS) {
++            if (in((int) mx, (int) my, cx0, cy0 + 2, cw, 34)) {
++                Minecraft.getInstance().gui.setScreen(new AccountSwitcherScreen());
++                return true;
++            }
++            return handleSettingToggleAt(GENERAL, cx0, cy0 + 46, cx1, cy1, mx, my);
++        }
+         return false;
+     }
+ 
+diff -ruN mcbase/compatibility/26.3/java/com/mergeclient/pvp/PvPHud.java mcwork/compatibility/26.3/java/com/mergeclient/pvp/PvPHud.java
+--- mcbase/compatibility/26.3/java/com/mergeclient/pvp/PvPHud.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.3/java/com/mergeclient/pvp/PvPHud.java	2026-12-23 15:11:45.672791144 +0000
+@@ -66,15 +66,6 @@
+ 
+         if (MergeClientPvP.enabled("waypoints.enabled", true)) renderWaypoints(mc, draw);
+ 
+-        if (MergeClientPvP.enabled("visual.hit_color", false) && p.tickCount - MergeClientPvP.lastHitAge() >= 0
+-                && p.tickCount - MergeClientPvP.lastHitAge() <= 5) {
+-            int flash = (0x99 << 24) | (MergeClientPvP.number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF);
+-            int inset = 3, sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
+-            draw.fill(0, 0, sw, inset, flash);
+-            draw.fill(0, sh - inset, sw, sh, flash);
+-            draw.fill(0, 0, inset, sh, flash);
+-            draw.fill(sw - inset, 0, sw, sh, flash);
+-        }
+         if (MergeClientPvP.enabled("hud.custom_crosshair", false)) {
+             int cx = mc.getWindow().getGuiScaledWidth() / 2, cy = mc.getWindow().getGuiScaledHeight() / 2;
+             int gap = MergeClientPvP.number("crosshair.gap", 4), len = MergeClientPvP.number("crosshair.length", 5), thick = MergeClientPvP.number("crosshair.thickness", 1);
+@@ -114,7 +105,7 @@
+             boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+             int w = showMouse ? 148 : 72, h = 68;
+             float scale = elementScale("keys");
+-            int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - HudScale.dimension(w, scale) - 4 : 4;
++            int x = 8;
+             x = fitX(mc, MergeClientPvP.number("hud.pos.keys.x", x), w, scale);
+             int y = MergeClientPvP.number("hud.pos.keys.y", defaultStackY(out));
+             y = fitY(mc, y, h, scale);
+@@ -156,7 +147,7 @@
+             if (!pieces.isEmpty()) {
+                 boolean vertical = "vertical".equals(MergeClientPvP.OPTIONS.getProperty("hud.armor.layout", "horizontal"));
+                 int w = vertical ? 56 : 176, h = vertical ? pieces.size() * 20 : 18;
+-                int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4 : 4;
++                int x = 8;
+                 x = fitX(mc, MergeClientPvP.number("hud.pos.armor.x", x), w);
+                 int y = MergeClientPvP.number("hud.pos.armor.y", defaultStackY(out));
+                 y = fitY(mc, y, h);
+@@ -191,8 +182,8 @@
+             if (!effects.isEmpty()) {
+                 int cols = Math.min(COLUMNS, effects.size()), rows = (effects.size() + COLUMNS - 1) / COLUMNS;
+                 int w = cols * (TILE + TILE_GAP) - TILE_GAP, h = rows * (TILE + TILE_GAP) - TILE_GAP;
+-                int x = fitX(mc, MergeClientPvP.number("hud.pos.potions.x", mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4), w);
+-                int y = MergeClientPvP.number("hud.pos.potions.y", 4);
++                int x = fitX(mc, MergeClientPvP.number("hud.pos.potions.x", 8), w);
++                int y = MergeClientPvP.number("hud.pos.potions.y", defaultStackY(out));
+                 y = fitY(mc, y, h);
+                 out.add(new Element("potions", x, y, w, h, null, effects, null));
+             }
+@@ -203,7 +194,7 @@
+     /** Adds a text element. Positions are stored per module, so enabling one mod never moves another. */
+     private static void line(Minecraft mc, List<Element> out, String id, String text) {
+         int w = mc.font.width(text) + 6, h = 12;
+-        int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getGuiScaledWidth() - w * hudScale() - 4 : 4;
++        int x = 8;
+         x = fitX(mc, MergeClientPvP.number("hud.pos." + id + ".x", x), w);
+         int y = MergeClientPvP.number("hud.pos." + id + ".y", defaultStackY(out));
+         y = fitY(mc, y, h);
+@@ -212,7 +203,7 @@
+ 
+     private static int defaultStackY(List<Element> elements) {
+         int total = elements.stream().mapToInt(element -> Math.max(22, renderedHeight(element) + 8)).sum();
+-        return (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + total;
++        return 4 + total;
+     }
+ 
+     private static int fitX(Minecraft mc, int x, int w) {
+@@ -261,86 +252,57 @@
+         RenderCompat.pop(m);
+     }
+ 
+-    /** Clean, compact key display with a dedicated mouse column and smooth press feedback. */
++    /** Conventional WASD + SPACE + mouse keystrokes, with clear pressed-state color. */
+     private static void drawKeystrokes(Minecraft mc, GuiGraphicsExtractor draw) {
+         int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
+         var options = mc.options;
+-        long now = System.nanoTime();
+-        float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
+-        keyAnimationNanos = now;
+         boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+-        int width = showMouse ? 148 : 72;
+         int opacity = Math.max(0, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 0)));
+-        drawKey(mc, draw, "forward", options.keyUp, 26, 3, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "left", options.keyLeft, 3, 25, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "back", options.keyDown, 26, 25, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "right", options.keyRight, 49, 25, 20, accent, delta, opacity);
+-        drawSpaceKey(draw, options.keyJump, accent, delta, opacity);
++        drawKey(mc, draw, options.keyUp, 25, 0, 22, accent, opacity);
++        drawKey(mc, draw, options.keyLeft, 0, 25, 22, accent, opacity);
++        drawKey(mc, draw, options.keyDown, 25, 25, 22, accent, opacity);
++        drawKey(mc, draw, options.keyRight, 50, 25, 22, accent, opacity);
++        drawSpaceKey(draw, options.keyJump, accent, opacity);
+         if (showMouse) {
+             boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
+-            drawMouseButton(draw, "mouse-left", "LMB", 0, options.keyAttack.isDown(), accent, delta, opacity, showCps);
+-            drawMouseButton(draw, "mouse-right", "RMB", 1, options.keyUse.isDown(), accent, delta, opacity, showCps);
++            drawMouseButton(draw, "LMB", 0, options.keyAttack.isDown(), accent, opacity, showCps);
++            drawMouseButton(draw, "RMB", 1, options.keyUse.isDown(), accent, opacity, showCps);
+         }
+     }
+ 
+-    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw, String id,
+-                                net.minecraft.client.KeyMapping binding,
+-                                int x, int y, int size, int accent, float delta, int opacity) {
+-        float press = keyProgress(id, binding.isDown(), delta);
+-        int border = blend(0xFF45404D, accent, press);
+-        int fill = withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity);
+-        Gfx.round(draw, x, y, size, size, 4, border);
+-        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 3, fill);
++    private static void drawKey(Minecraft mc, GuiGraphicsExtractor draw, net.minecraft.client.KeyMapping binding,
++                                int x, int y, int size, int accent, int opacity) {
++        boolean pressed = binding.isDown();
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(x, y, x + size, y + size, border);
++        draw.fill(x + 1, y + 1, x + size - 1, y + size - 1, fill);
+         String label = binding.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+-        if (label.codePointCount(0, label.length()) > 3)
+-            label = label.substring(0, label.offsetByCodePoints(0, 3));
+-        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF);
+-        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawSpaceKey(GuiGraphicsExtractor draw,
+-                                     net.minecraft.client.KeyMapping binding, int accent, float delta, int opacity) {
+-        float press = keyProgress("jump", binding.isDown(), delta);
+-        Gfx.round(draw, 3, 48, 66, 17, 4, blend(0xFF45404D, accent, press));
+-        Gfx.round(draw, 4, 49, 64, 15, 3, withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity));
+-        Gfx.centered(draw, "SPACE", 36, 52,
+-                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawMouseButton(GuiGraphicsExtractor draw, String id, String label, int button,
+-                                        boolean pressed, int accent, float delta, int opacity, boolean showCps) {
+-        float progress = keyProgress(id, pressed, delta);
+-        int x = 79, y = button == 0 ? 7 : 37;
+-        Gfx.round(draw, x, y, 64, 24, 4, blend(0xFF45404D, accent, progress));
+-        Gfx.round(draw, x + 1, y + 1, 62, 22, 3,
+-                withOpacity(blend(0xFF111016, 0xFF38264B, progress), opacity));
+-        Gfx.text(draw, label, x + 7, y + 8, blend(0xFFC6C0CE, 0xFFFFFFFF, progress), true);
+-        if (showCps) {
+-            String cps = MergeClientPvP.cps(button) + " CPS";
+-            Gfx.text(draw, cps, x + 31, y + 8,
+-                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), true);
+-        }
++        if (label.codePointCount(0, label.length()) > 3) label = label.substring(0, label.offsetByCodePoints(0, 3));
++        Gfx.centered(draw, label, x + size / 2f, y + 6, 0xFFFFFFFF, true);
+     }
+ 
+-    private static int withOpacity(int color, int opacity) {
+-        return (Math.max(0, Math.min(100, opacity)) * (color >>> 24) / 100 << 24) | (color & 0xFFFFFF);
++    private static void drawSpaceKey(GuiGraphicsExtractor draw, net.minecraft.client.KeyMapping binding, int accent, int opacity) {
++        boolean pressed = binding.isDown();
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(0, 50, 72, 68, border);
++        draw.fill(1, 51, 71, 67, fill);
++        Gfx.centered(draw, "SPACE", 36, 54, 0xFFFFFFFF, true);
+     }
+ 
+-    private static float keyProgress(String id, boolean pressed, float delta) {
+-        float target = pressed ? 1f : 0f;
+-        float value = KEY_ANIMATIONS.getOrDefault(id, target);
+-        value += (target - value) * (1f - (float) Math.exp(-22f * delta));
+-        KEY_ANIMATIONS.put(id, value);
+-        return value;
+-    }
+-
+-    private static int blend(int from, int to, float amount) {
+-        int result = 0;
+-        for (int shift = 0; shift <= 24; shift += 8) {
+-            int a = (from >>> shift) & 255, b = (to >>> shift) & 255;
+-            result |= (a + Math.round((b - a) * amount)) << shift;
+-        }
+-        return result;
++    private static void drawMouseButton(GuiGraphicsExtractor draw, String label, int button, boolean pressed,
++                                        int accent, int opacity, boolean showCps) {
++        int x = 79, y = button == 0 ? 7 : 37;
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(x, y, x + 64, y + 24, border);
++        draw.fill(x + 1, y + 1, x + 63, y + 23, fill);
++        Gfx.text(draw, label, x + 6, y + 8, 0xFFFFFFFF, true);
++        if (showCps) Gfx.text(draw, MergeClientPvP.cps(button) + " CPS", x + 31, y + 8, 0xFFE5E9F0, true);
+     }
+ 
+     /** Beveled slot with the effect icon, level in the top right and time left in the bottom left. */
+diff -ruN mcbase/compatibility/26.3/java/com/mergeclient/pvp/mixin/InGameHudMixin.java mcwork/compatibility/26.3/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+--- mcbase/compatibility/26.3/java/com/mergeclient/pvp/mixin/InGameHudMixin.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/26.3/java/com/mergeclient/pvp/mixin/InGameHudMixin.java	2026-12-23 15:06:20.471378608 +0000
+@@ -8,6 +8,8 @@
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.DeltaTracker;
+ import net.minecraft.world.entity.player.Player;
++import net.minecraft.core.component.DataComponents;
++import net.minecraft.world.item.ItemStack;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+@@ -36,17 +38,26 @@
+         }
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
++        float predicted = saturation;
++        ItemStack foodStack = player.getMainHandItem();
++        if (foodStack.get(DataComponents.FOOD) == null) foodStack = player.getOffhandItem();
++        var food = foodStack.get(DataComponents.FOOD);
++        if (food != null && (player.getFoodData().getFoodLevel() < 20 || food.canAlwaysEat())) {
++            predicted = SaturationMeter.predictSaturation(saturation, player.getFoodData().getFoodLevel(),
++                    food.nutrition(), food.saturation(), food.canAlwaysEat());
++        }
+         for (int i = 0; i < 10; i++) {
+-            int width = SaturationMeter.indicatorWidth(saturation, i);
+-            if (width <= 0) continue;
++            int currentWidth = SaturationMeter.indicatorWidth(saturation, i);
++            int predictedWidth = SaturationMeter.indicatorWidth(predicted, i);
++            int width = predictedWidth;
+             int left = right - i * 8 - 9;
+             for (int y = 0; y < 7; y++) {
+                 for (int x = 0; x < 7; x++) {
+-                    if (SaturationMeter.isFoodPixel(x, y, width)) {
+-                        int pixelColor = SaturationMeter.isOutlinePixel(x, y, width)
+-                                ? 0xD8E9B84B : 0x52D8A83A;
+-                        context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, pixelColor);
+-                    }
++                    if (!SaturationMeter.isFoodPixel(x, y, width)) continue;
++                    int pixelColor = SaturationMeter.isOutlinePixel(x, y, width)
++                            ? 0xD8E9B84B : 0x52D8A83A;
++                    if (SaturationMeter.isFoodPixel(x, y, currentWidth)) pixelColor = 0xD8E9B84B;
++                    context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, pixelColor);
+                 }
+             }
+         }
+diff -ruN mcbase/compatibility/targets.json mcwork/compatibility/targets.json
+--- mcbase/compatibility/targets.json	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/compatibility/targets.json	2026-12-23 15:07:40.370706182 +0000
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": 2,
+-  "launcherVersion": "1.1.14",
++  "launcherVersion": "1.1.15",
+   "buildStrategy": "one exact JAR per 1.21.x patch release; separate ports for 26.x and 1.8.9",
+   "availableBuilds": [
+     "fabric-1.21.1",
+diff -ruN mcbase/game-mod/build.gradle mcwork/game-mod/build.gradle
+--- mcbase/game-mod/build.gradle	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/game-mod/build.gradle	2026-12-23 15:07:40.370470188 +0000
+@@ -7,7 +7,7 @@
+ def yarnVersion = providers.gradleProperty('yarn_version').getOrElse('1.21.4+build.8')
+ def fabricLoaderVersion = providers.gradleProperty('fabric_loader_version').getOrElse('0.19.5')
+ def fabricApiVersion = providers.gradleProperty('fabric_api_version').getOrElse('0.119.2+1.21.4')
+-def modVersion = providers.gradleProperty('mod_version').getOrElse('1.1.14')
++def modVersion = providers.gradleProperty('mod_version').getOrElse('1.1.15')
+ 
+ version = modVersion
+ group = 'com.mergeclient'
+diff -ruN mcbase/game-mod/src/main/java/com/mergeclient/pvp/AccountSwitcherScreen.java mcwork/game-mod/src/main/java/com/mergeclient/pvp/AccountSwitcherScreen.java
+--- mcbase/game-mod/src/main/java/com/mergeclient/pvp/AccountSwitcherScreen.java	1970-01-01 00:00:00.000000000 +0000
++++ mcwork/game-mod/src/main/java/com/mergeclient/pvp/AccountSwitcherScreen.java	2026-12-23 15:04:59.726855206 +0000
+@@ -0,0 +1,108 @@
++package com.mergeclient.pvp;
++
++import net.minecraft.client.MinecraftClient;
++import net.minecraft.client.gui.DrawContext;
++import net.minecraft.client.gui.screen.Screen;
++import net.minecraft.text.Text;
++
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.ArrayList;
++import java.util.Base64;
++import java.util.List;
++import java.util.Properties;
++
++/** Selects the saved launcher identity for the next launch; it never fakes a live session swap. */
++public final class AccountSwitcherScreen extends Screen {
++    private record Account(String name, String type) {}
++    private static final int PANEL = 0xEF151820, CARD = 0xFF202936, LINE = 0xFF394656;
++    private final List<Account> accounts = new ArrayList<>();
++    private String selected = "";
++    private String status = "Choose the account MergeClient should use next time it launches.";
++
++    public AccountSwitcherScreen() {
++        super(Text.literal("MergeClient Account Switcher"));
++        loadSnapshot();
++    }
++
++    private Path configDir() { return MinecraftClient.getInstance().runDirectory.toPath().resolve("config"); }
++
++    private void loadSnapshot() {
++        Properties p = new Properties();
++        try (var in = Files.newInputStream(configDir().resolve("mergeclient-accounts.properties"))) {
++            p.load(in);
++            selected = decode(p.getProperty("selectedB64", ""));
++            int count = Math.max(0, Math.min(32, Integer.parseInt(p.getProperty("account.count", "0"))));
++            for (int i = 0; i < count; i++) {
++                String name = decode(p.getProperty("account." + i + ".nameB64", ""));
++                String type = p.getProperty("account." + i + ".type", "offline");
++                if (!name.isBlank()) accounts.add(new Account(name, type));
++            }
++        } catch (Exception ignored) {
++            status = "Account list unavailable. Launch Minecraft from MergeClient to sync saved accounts.";
++        }
++    }
++
++    private static String decode(String text) {
++        try { return new String(Base64.getDecoder().decode(text), StandardCharsets.UTF_8); }
++        catch (Exception ignored) { return ""; }
++    }
++
++    private void requestSwitch(Account account) {
++        if (account.name().equals(selected)) {
++            status = account.name() + " is the account used for this session.";
++            return;
++        }
++        try {
++            Files.createDirectories(configDir());
++            Files.writeString(configDir().resolve("mergeclient-account-switch-request.txt"), account.name(), StandardCharsets.UTF_8);
++            status = "Saved " + account.name() + " for next launch. Close and relaunch MergeClient to switch.";
++        } catch (IOException error) {
++            status = "Could not save account choice: " + error.getMessage();
++        }
++    }
++
++    @Override public void render(DrawContext c, int mx, int my, float delta) {
++        c.fill(0, 0, width, height, 0xA8000000);
++        int panelW = Math.min(440, width - 32), x = (width - panelW) / 2;
++        int panelH = Math.min(height - 36, 110 + accounts.size() * 38), y = (height - panelH) / 2;
++        Gfx.round(c, x, y, panelW, panelH, 9, PANEL);
++        Gfx.text(c, "ACCOUNT SWITCHER", x + 18, y + 16, 0xFFF4F6FA, true);
++        Gfx.text(c, "Saved MergeClient accounts", x + 18, y + 34, 0xFF9BA8B8, false);
++        int rowY = y + 58;
++        for (Account account : accounts) {
++            boolean hover = mx >= x + 14 && mx < x + panelW - 14 && my >= rowY && my < rowY + 32;
++            int fill = account.name().equals(selected) ? 0xFF284038 : hover ? 0xFF2B3543 : CARD;
++            Gfx.round(c, x + 14, rowY, panelW - 28, 32, 5, fill);
++            Gfx.text(c, account.name(), x + 25, rowY + 6, 0xFFF3F5F8, true);
++            Gfx.text(c, account.type().equalsIgnoreCase("microsoft") ? "MICROSOFT" : "OFFLINE",
++                    x + 25, rowY + 18, 0xFF9AA6B5, false);
++            Gfx.text(c, account.name().equals(selected) ? "CURRENT" : "SELECT",
++                    x + panelW - 84, rowY + 11, account.name().equals(selected) ? 0xFF9FE0B2 : MergeClientPvP.accent(), true);
++            rowY += 38;
++        }
++        if (accounts.isEmpty()) Gfx.text(c, "No saved accounts were found in this launch snapshot.", x + 18, rowY + 8, 0xFFFFC56B, false);
++        Gfx.text(c, status, x + 18, y + panelH - 40, 0xFFD2D9E2, false);
++        Gfx.text(c, "ESC  CLOSE", x + panelW - 92, y + panelH - 20, 0xFF8C98A8, true);
++    }
++
++    @Override public boolean mouseClicked(double mx, double my, int button) {
++        if (button == 0) {
++            int panelW = Math.min(440, width - 32), x = (width - panelW) / 2;
++            int panelH = Math.min(height - 36, 110 + accounts.size() * 38), y = (height - panelH) / 2;
++            int rowY = y + 58;
++            for (Account account : accounts) {
++                if (mx >= x + 14 && mx < x + panelW - 14 && my >= rowY && my < rowY + 32) {
++                    requestSwitch(account);
++                    return true;
++                }
++                rowY += 38;
++            }
++        }
++        return super.mouseClicked(mx, my, button);
++    }
++
++    @Override public boolean shouldPause() { return false; }
++}
+diff -ruN mcbase/game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java mcwork/game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java
+--- mcbase/game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java	2026-12-23 14:58:23.000151388 +0000
+@@ -49,29 +49,12 @@
+     private int inspectorHeight() { return 26 + HUD_OPTIONS.size() * inspectorRowHeight() + 48; }
+ 
+     private int[] inspectorPosition(List<PvPHud.Element> elements) {
++        // Keep the inspector docked to the right so the common top-left HUD area stays
++        // visible and can always be selected/dragged instead of being covered by the panel.
+         int panelWidth = inspectorWidth(), panelHeight = inspectorHeight();
+-        int[] xs = {8, Math.max(8, (width - panelWidth) / 2), Math.max(8, width - panelWidth - 8)};
+-        int[] ys = {30, Math.max(30, height - panelHeight - 4)};
+-        int bestX = xs[0], bestY = ys[0];
+-        long leastOverlap = Long.MAX_VALUE;
+-        for (int candidateX : xs) {
+-            for (int candidateY : ys) {
+-                long overlap = 0;
+-                for (PvPHud.Element element : elements) {
+-                    int left = Math.max(candidateX, element.x());
+-                    int top = Math.max(candidateY, element.y());
+-                    int right = Math.min(candidateX + panelWidth, element.x() + PvPHud.renderedWidth(element));
+-                    int bottom = Math.min(candidateY + panelHeight, element.y() + PvPHud.renderedHeight(element));
+-                    if (right > left && bottom > top) overlap += (long) (right - left) * (bottom - top);
+-                }
+-                if (overlap < leastOverlap) {
+-                    leastOverlap = overlap;
+-                    bestX = candidateX;
+-                    bestY = candidateY;
+-                }
+-            }
+-        }
+-        return new int[]{bestX, bestY};
++        int x = Math.max(8, width - panelWidth - 8);
++        int y = Math.max(30, Math.min(30, height - panelHeight - 4));
++        return new int[]{x, y};
+     }
+ 
+     private boolean resetButton(double mx, double my) {
+@@ -113,11 +96,6 @@
+                     MergeClientPvP.accent());
+         }
+         drawInspector(c, mx, my);
+-        Gfx.round(c, 8, 8, 132, 22, 5, PANEL);
+-        Gfx.round(c, 13, 12, 14, 14, 4, MergeClientPvP.accent());
+-        Gfx.centered(c, "M", 20, 16, 0xFF111116, true);
+-        Gfx.text(c, "HUD STUDIO", 34, 15, TEXT, true);
+-        Gfx.text(c, "DRAG TO POSITION", 148, 16, DIM, false);
+         drawTopButton(c, width - 140, "×", closeButton(mx, my), 18);
+         drawTopButton(c, width - 118, "RESET", resetButton(mx, my), 56);
+         drawTopButton(c, width - 58, "SAVE", saveButton(mx, my), 50);
+diff -ruN mcbase/game-mod/src/main/java/com/mergeclient/pvp/MergeClientPvP.java mcwork/game-mod/src/main/java/com/mergeclient/pvp/MergeClientPvP.java
+--- mcbase/game-mod/src/main/java/com/mergeclient/pvp/MergeClientPvP.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/game-mod/src/main/java/com/mergeclient/pvp/MergeClientPvP.java	2026-12-23 15:07:40.377014030 +0000
+@@ -10,6 +10,8 @@
+ import net.minecraft.client.option.Perspective;
+ import net.minecraft.client.util.InputUtil;
+ import net.minecraft.entity.player.PlayerEntity;
++import net.minecraft.entity.Entity;
++import net.minecraft.entity.LivingEntity;
+ import net.minecraft.text.Text;
+ import net.minecraft.util.ActionResult;
+ import org.lwjgl.glfw.GLFW;
+@@ -25,7 +27,7 @@
+ 
+ public final class MergeClientPvP implements ClientModInitializer {
+     public static final String MOD_ID = "mergeclient_pvp";
+-    public static final String VERSION = "1.1.14";
++    public static final String VERSION = "1.1.15";
+     public static final int DEFAULT_ACCENT = 0xFFB36BFF;
+ 
+     /** Color palette shared by the menu, waypoints and the accent picker. */
+@@ -50,6 +52,8 @@
+     private static Path configFile;
+     private static int combo;
+     private static int lastHitAge = -1000;
++    private static Entity lastHitEntity;
++    private static int lastHitEntityAge = -1000;
+     private static final ComboTracker COMBO_TRACKER = new ComboTracker();
+     private static boolean rightShiftDown;
+     private static boolean wasAlive = true;
+@@ -67,6 +71,7 @@
+     public void onInitializeClient() {
+         configFile = MinecraftClient.getInstance().runDirectory.toPath().resolve("config/mergeclient-pvp.properties");
+         loadConfig();
++        migrateHudPositions();
+         openMenu = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                 "key.mergeclient.open_menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
+                 "category.mergeclient.controls"));
+@@ -138,10 +143,13 @@
+         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
+             MinecraftClient client = MinecraftClient.getInstance();
+             if (player == client.player && world.isClient() && hand == net.minecraft.util.Hand.MAIN_HAND
+-                    && target instanceof PlayerEntity
+-                    && COMBO_TRACKER.register(target, player.age)) {
+-                combo = COMBO_TRACKER.count();
+-                lastHitAge = player.age;
++                    && target instanceof LivingEntity living) {
++                lastHitEntity = living;
++                lastHitEntityAge = player.age;
++                if (target instanceof PlayerEntity && COMBO_TRACKER.register(target, player.age)) {
++                    combo = COMBO_TRACKER.count();
++                    lastHitAge = player.age;
++                }
+             }
+             return ActionResult.PASS;
+         });
+@@ -155,6 +163,16 @@
+         });
+     }
+ 
++    /** One-time migration from old saved top-left widget positions to the separated default layout. */
++    private static void migrateHudPositions() {
++        if (Boolean.parseBoolean(OPTIONS.getProperty("hud.layout.migrated.1.1.15", "false"))) return;
++        for (String key : new ArrayList<>(OPTIONS.stringPropertyNames())) {
++            if (key.startsWith("hud.pos.")) OPTIONS.remove(key);
++        }
++        OPTIONS.setProperty("hud.layout.migrated.1.1.15", "true");
++        saveConfig();
++    }
++
+     // ------------------------------------------------------------------ options
+     public static boolean enabled(String key, boolean fallback) { return Boolean.parseBoolean(OPTIONS.getProperty(key, Boolean.toString(fallback))); }
+     public static void setEnabled(String key, boolean value) { OPTIONS.setProperty(key, Boolean.toString(value)); saveConfig(); }
+@@ -174,6 +192,14 @@
+     private static void pruneClicks(Deque<Long> q) { long cutoff = System.currentTimeMillis() - 1000; while (!q.isEmpty() && q.peekFirst() < cutoff) q.removeFirst(); }
+     public static int combo() { return combo; }
+     public static int lastHitAge() { return lastHitAge; }
++    /** Enables a real per-entity glow outline briefly after hitting any living mob, animal or player. */
++    public static boolean isHitColorTarget(Entity entity) {
++        MinecraftClient client = MinecraftClient.getInstance();
++        return entity != null && entity == lastHitEntity && client.player != null
++                && client.player.age - lastHitEntityAge >= 0 && client.player.age - lastHitEntityAge <= 8
++                && enabled("visual.hit_color", false);
++    }
++    public static int hitColor() { return number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF; }
+     public static String sessionElapsed() {
+         long seconds = Math.max(0L, (System.currentTimeMillis() - SESSION_STARTED_AT) / 1000L);
+         long hours = seconds / 3600L, minutes = (seconds % 3600L) / 60L, secs = seconds % 60L;
+diff -ruN mcbase/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java mcwork/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
+--- mcbase/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java	2026-12-23 15:03:33.758627476 +0000
+@@ -41,7 +41,7 @@
+             new Mod("Ping", "hud.ping", true, "HUD", 1, "Shows your server latency.", List.of()),
+             new Mod("Coordinates", "hud.coords", true, "HUD", 2, "Shows your block position.", List.of()),
+             new Mod("Direction", "hud.direction", true, "HUD", 3, "Shows the way you are facing.", List.of()),
+-            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Animated movement keys and optional mouse CPS.", List.of(
++            new Mod("Keystrokes", "hud.keystrokes", true, "HUD", 4, "Standard WASD, SPACE, LMB and RMB key display with live CPS.", List.of(
+                     toggle("Show mouse buttons", "hud.keystrokes.mouse", true),
+                             toggle("Show click counters", "hud.keystrokes.cps", true),
+                             color("Pressed key color", "hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT),
+@@ -64,8 +64,8 @@
+             new Mod("Combo Counter", "hud.combo", true, "COMBAT", 8, "Consecutive hits on a target.", List.of()),
+             new Mod("Reach Display", "hud.reach", false, "COMBAT", 9, "Distance to the entity you are aiming at.", List.of()),
+             new Mod("Target Information", "hud.target_info", false, "COMBAT", 9, "Shows the aimed-at entity and its health when available.", List.of()),
+-            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Screen-edge flash when you land a hit.",
+-                    List.of(color("Flash color", "visual.hit_color_value", 0xFFFF4F72))),
++            new Mod("Hit Color", "visual.hit_color", false, "COMBAT", 10, "Tint the entity you hit.",
++                    List.of(color("Hit tint", "visual.hit_color_value", 0xFFFF4F72))),
+             new Mod("Crosshair", "hud.custom_crosshair", false, "VISUAL", 11, "Fully custom crosshair.",
+                     List.of(slider("Gap", "crosshair.gap", 0, 12, 4, 1, "px"),
+                             slider("Length", "crosshair.length", 1, 16, 5, 1, "px"),
+@@ -642,8 +642,11 @@
+ 
+     // ------------------------------------------------------------ SETTINGS tab
+     private void drawSettingsTab(DrawContext c, int mx, int my) {
+-        text(c, "GENERAL", cx0, cy0 + 2, DIM, false);
+-        settingsList(c, GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
++        rrBorder(c, cx0, cy0 + 2, cw, 34, LINE, CARD);
++        text(c, "ACCOUNT SWITCHER", cx0 + 10, cy0 + 8, TXT, true);
++        text(c, "Choose a saved account for the next launch", cx0 + 10, cy0 + 21, DIM, false);
++        text(c, "OPEN  ›", cx1 - 58, cy0 + 14, MergeClientPvP.accent(), true);
++        settingsList(c, GENERAL, cx0, cy0 + 46, cx1, cy1, mx, my);
+     }
+ 
+     /** Scrolling list of toggle / slider / color rows. Also registers the click and drag areas. */
+@@ -994,7 +997,13 @@
+             list.addAll(openMod.settings());
+             return handleSettingToggleAt(list, cx0, cy0 + 22, cx1, cy1, mx, my);
+         }
+-        if (tab == Tab.SETTINGS) return handleSettingToggleAt(GENERAL, cx0, cy0 + 14, cx1, cy1, mx, my);
++        if (tab == Tab.SETTINGS) {
++            if (in((int) mx, (int) my, cx0, cy0 + 2, cw, 34)) {
++                MinecraftClient.getInstance().setScreen(new AccountSwitcherScreen());
++                return true;
++            }
++            return handleSettingToggleAt(GENERAL, cx0, cy0 + 46, cx1, cy1, mx, my);
++        }
+         return false;
+     }
+ 
+diff -ruN mcbase/game-mod/src/main/java/com/mergeclient/pvp/PvPHud.java mcwork/game-mod/src/main/java/com/mergeclient/pvp/PvPHud.java
+--- mcbase/game-mod/src/main/java/com/mergeclient/pvp/PvPHud.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/game-mod/src/main/java/com/mergeclient/pvp/PvPHud.java	2026-12-23 15:11:45.671860977 +0000
+@@ -65,15 +65,6 @@
+ 
+         if (MergeClientPvP.enabled("waypoints.enabled", true)) renderWaypoints(mc, draw);
+ 
+-        if (MergeClientPvP.enabled("visual.hit_color", false) && p.age - MergeClientPvP.lastHitAge() >= 0
+-                && p.age - MergeClientPvP.lastHitAge() <= 5) {
+-            int flash = (0x99 << 24) | (MergeClientPvP.number("visual.hit_color_value", 0xFFFF4F72) & 0xFFFFFF);
+-            int inset = 3, sw = mc.getWindow().getScaledWidth(), sh = mc.getWindow().getScaledHeight();
+-            draw.fill(0, 0, sw, inset, flash);
+-            draw.fill(0, sh - inset, sw, sh, flash);
+-            draw.fill(0, 0, inset, sh, flash);
+-            draw.fill(sw - inset, 0, sw, sh, flash);
+-        }
+         if (MergeClientPvP.enabled("hud.custom_crosshair", false)) {
+             int cx = mc.getWindow().getScaledWidth() / 2, cy = mc.getWindow().getScaledHeight() / 2;
+             int gap = MergeClientPvP.number("crosshair.gap", 4), len = MergeClientPvP.number("crosshair.length", 5), thick = MergeClientPvP.number("crosshair.thickness", 1);
+@@ -112,7 +103,7 @@
+             boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+             int w = showMouse ? 148 : 72, h = 68;
+             float scale = elementScale("keys");
+-            int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - HudScale.dimension(w, scale) - 4 : 4;
++            int x = 8;
+             x = fitX(mc, MergeClientPvP.number("hud.pos.keys.x", x), w, scale);
+             int y = MergeClientPvP.number("hud.pos.keys.y", defaultStackY(out));
+             y = fitY(mc, y, h, scale);
+@@ -154,7 +145,7 @@
+             if (!pieces.isEmpty()) {
+                 boolean vertical = "vertical".equals(MergeClientPvP.OPTIONS.getProperty("hud.armor.layout", "horizontal"));
+                 int w = vertical ? 56 : 176, h = vertical ? pieces.size() * 20 : 18;
+-                int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - w * hudScale() - 4 : 4;
++                int x = 8;
+                 x = fitX(mc, MergeClientPvP.number("hud.pos.armor.x", x), w);
+                 int y = MergeClientPvP.number("hud.pos.armor.y", defaultStackY(out));
+                 y = fitY(mc, y, h);
+@@ -189,8 +180,8 @@
+             if (!effects.isEmpty()) {
+                 int cols = Math.min(COLUMNS, effects.size()), rows = (effects.size() + COLUMNS - 1) / COLUMNS;
+                 int w = cols * (TILE + TILE_GAP) - TILE_GAP, h = rows * (TILE + TILE_GAP) - TILE_GAP;
+-                int x = fitX(mc, MergeClientPvP.number("hud.pos.potions.x", mc.getWindow().getScaledWidth() - w * hudScale() - 4), w);
+-                int y = MergeClientPvP.number("hud.pos.potions.y", 4);
++                int x = fitX(mc, MergeClientPvP.number("hud.pos.potions.x", 8), w);
++                int y = MergeClientPvP.number("hud.pos.potions.y", defaultStackY(out));
+                 y = fitY(mc, y, h);
+                 out.add(new Element("potions", x, y, w, h, null, effects, null));
+             }
+@@ -201,7 +192,7 @@
+     /** Adds a text element. Positions are stored per module, so enabling one mod never moves another. */
+     private static void line(MinecraftClient mc, List<Element> out, String id, String text) {
+         int w = mc.textRenderer.getWidth(text) + 6, h = 12;
+-        int x = MergeClientPvP.enabled("hud.right", false) ? mc.getWindow().getScaledWidth() - w * hudScale() - 4 : 4;
++        int x = 8;
+         x = fitX(mc, MergeClientPvP.number("hud.pos." + id + ".x", x), w);
+         int y = MergeClientPvP.number("hud.pos." + id + ".y", defaultStackY(out));
+         y = fitY(mc, y, h);
+@@ -210,7 +201,7 @@
+ 
+     private static int defaultStackY(List<Element> elements) {
+         int total = elements.stream().mapToInt(element -> Math.max(22, renderedHeight(element) + 8)).sum();
+-        return (MergeClientPvP.enabled("hud.right", false) ? 66 : 4) + total;
++        return 4 + total;
+     }
+ 
+     private static int fitX(MinecraftClient mc, int x, int w) {
+@@ -263,86 +254,57 @@
+         }
+     }
+ 
+-    /** Clean, compact key display with a dedicated mouse column and smooth press feedback. */
++    /** Conventional WASD + SPACE + mouse keystrokes, with clear pressed-state color. */
+     private static void drawKeystrokes(MinecraftClient mc, DrawContext draw) {
+         int accent = MergeClientPvP.number("hud.keystrokes.pressed_color", MergeClientPvP.DEFAULT_ACCENT);
+         var options = mc.options;
+-        long now = System.nanoTime();
+-        float delta = keyAnimationNanos == 0 ? 0.016f : Math.min(0.05f, (now - keyAnimationNanos) / 1.0e9f);
+-        keyAnimationNanos = now;
+         boolean showMouse = MergeClientPvP.enabled("hud.keystrokes.mouse", true);
+-        int width = showMouse ? 148 : 72;
+         int opacity = Math.max(0, Math.min(100, MergeClientPvP.number("hud.keystrokes.opacity", 0)));
+-        drawKey(mc, draw, "forward", options.forwardKey, 26, 3, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "left", options.leftKey, 3, 25, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "back", options.backKey, 26, 25, 20, accent, delta, opacity);
+-        drawKey(mc, draw, "right", options.rightKey, 49, 25, 20, accent, delta, opacity);
+-        drawSpaceKey(draw, options.jumpKey, accent, delta, opacity);
++        drawKey(draw, options.forwardKey, 25, 0, 22, accent, opacity);
++        drawKey(draw, options.leftKey, 0, 25, 22, accent, opacity);
++        drawKey(draw, options.backKey, 25, 25, 22, accent, opacity);
++        drawKey(draw, options.rightKey, 50, 25, 22, accent, opacity);
++        drawSpaceKey(draw, options.jumpKey, accent, opacity);
+         if (showMouse) {
+             boolean showCps = MergeClientPvP.enabled("hud.keystrokes.cps", true);
+-            drawMouseButton(draw, "mouse-left", "LMB", 0, options.attackKey.isPressed(), accent, delta, opacity, showCps);
+-            drawMouseButton(draw, "mouse-right", "RMB", 1, options.useKey.isPressed(), accent, delta, opacity, showCps);
++            drawMouseButton(draw, "LMB", 0, options.attackKey.isPressed(), accent, opacity, showCps);
++            drawMouseButton(draw, "RMB", 1, options.useKey.isPressed(), accent, opacity, showCps);
+         }
+     }
+ 
+-    private static void drawKey(MinecraftClient mc, DrawContext draw, String id,
+-                                net.minecraft.client.option.KeyBinding binding,
+-                                int x, int y, int size, int accent, float delta, int opacity) {
+-        float press = keyProgress(id, binding.isPressed(), delta);
+-        int border = blend(0xFF45404D, accent, press);
+-        int fill = withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity);
+-        Gfx.round(draw, x, y, size, size, 4, border);
+-        Gfx.round(draw, x + 1, y + 1, size - 2, size - 2, 3, fill);
++    private static void drawKey(DrawContext draw, net.minecraft.client.option.KeyBinding binding,
++                                int x, int y, int size, int accent, int opacity) {
++        boolean pressed = binding.isPressed();
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(x, y, x + size, y + size, border);
++        draw.fill(x + 1, y + 1, x + size - 1, y + size - 1, fill);
+         String label = binding.getBoundKeyLocalizedText().getString().toUpperCase(java.util.Locale.ROOT);
+-        if (label.codePointCount(0, label.length()) > 3)
+-            label = label.substring(0, label.offsetByCodePoints(0, 3));
+-        int textColor = MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF);
+-        Gfx.centered(draw, label, x + size / 2f, y + 6, blend(textColor, 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawSpaceKey(DrawContext draw,
+-                                     net.minecraft.client.option.KeyBinding binding, int accent, float delta, int opacity) {
+-        float press = keyProgress("jump", binding.isPressed(), delta);
+-        Gfx.round(draw, 3, 48, 66, 17, 4, blend(0xFF45404D, accent, press));
+-        Gfx.round(draw, 4, 49, 64, 15, 3, withOpacity(blend(0xFF111016, 0xFF38264B, press), opacity));
+-        Gfx.centered(draw, "SPACE", 36, 52,
+-                blend(MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), 0xFFFFFFFF, press), true);
+-    }
+-
+-    private static void drawMouseButton(DrawContext draw, String id, String label, int button,
+-                                        boolean pressed, int accent, float delta, int opacity, boolean showCps) {
+-        float progress = keyProgress(id, pressed, delta);
+-        int x = 79, y = button == 0 ? 7 : 37;
+-        Gfx.round(draw, x, y, 64, 24, 4, blend(0xFF45404D, accent, progress));
+-        Gfx.round(draw, x + 1, y + 1, 62, 22, 3,
+-                withOpacity(blend(0xFF111016, 0xFF38264B, progress), opacity));
+-        Gfx.text(draw, label, x + 7, y + 8, blend(0xFFC6C0CE, 0xFFFFFFFF, progress), true);
+-        if (showCps) {
+-            String cps = MergeClientPvP.cps(button) + " CPS";
+-            Gfx.text(draw, cps, x + 31, y + 8,
+-                    MergeClientPvP.number("hud.keystrokes.text_color", 0xFFE9E5EF), true);
+-        }
++        if (label.codePointCount(0, label.length()) > 3) label = label.substring(0, label.offsetByCodePoints(0, 3));
++        Gfx.centered(draw, label, x + size / 2f, y + 6, 0xFFFFFFFF, true);
+     }
+ 
+-    private static int withOpacity(int color, int opacity) {
+-        return (Math.max(0, Math.min(100, opacity)) * (color >>> 24) / 100 << 24) | (color & 0xFFFFFF);
++    private static void drawSpaceKey(DrawContext draw, net.minecraft.client.option.KeyBinding binding, int accent, int opacity) {
++        boolean pressed = binding.isPressed();
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(0, 50, 72, 68, border);
++        draw.fill(1, 51, 71, 67, fill);
++        Gfx.centered(draw, "SPACE", 36, 54, 0xFFFFFFFF, true);
+     }
+ 
+-    private static float keyProgress(String id, boolean pressed, float dt) {
+-        float target = pressed ? 1f : 0f;
+-        float value = KEY_ANIMATIONS.getOrDefault(id, target);
+-        value += (target - value) * (1f - (float) Math.exp(-22f * dt));
+-        KEY_ANIMATIONS.put(id, value);
+-        return value;
+-    }
+-
+-    private static int blend(int from, int to, float amount) {
+-        int result = 0;
+-        for (int shift = 0; shift <= 24; shift += 8) {
+-            int a = (from >>> shift) & 255, b = (to >>> shift) & 255;
+-            result |= (a + Math.round((b - a) * amount)) << shift;
+-        }
+-        return result;
++    private static void drawMouseButton(DrawContext draw, String label, int button, boolean pressed,
++                                        int accent, int opacity, boolean showCps) {
++        int x = 79, y = button == 0 ? 7 : 37;
++        int border = pressed ? accent : 0xFF69717D;
++        int fill = pressed ? ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | (accent & 0xFFFFFF)
++                : ((Math.max(0, Math.min(100, opacity)) * 255 / 100) << 24) | 0x171C24;
++        draw.fill(x, y, x + 64, y + 24, border);
++        draw.fill(x + 1, y + 1, x + 63, y + 23, fill);
++        Gfx.text(draw, label, x + 6, y + 8, 0xFFFFFFFF, true);
++        if (showCps) Gfx.text(draw, MergeClientPvP.cps(button) + " CPS", x + 31, y + 8, 0xFFE5E9F0, true);
+     }
+ 
+     /** Beveled slot with the effect icon, level in the top right and time left in the bottom left. */
+diff -ruN mcbase/game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java mcwork/game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java
+--- mcbase/game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java	2026-12-23 15:06:20.470655292 +0000
+@@ -6,6 +6,17 @@
+ 
+     private SaturationMeter() {}
+ 
++    /** Predicts the post-food saturation using vanilla's hunger cap. */
++    public static float predictSaturation(float saturation, int foodLevel, int nutrition, float saturationModifier, boolean canAlwaysEat) {
++        float current = Math.max(0.0f, Math.min(20.0f, saturation));
++        int currentFood = Math.max(0, Math.min(20, foodLevel));
++        if (currentFood >= 20 && !canAlwaysEat) return current;
++        int gainedFood = Math.max(0, nutrition);
++        int resultingFood = Math.min(20, currentFood + gainedFood);
++        float gainedSaturation = Math.max(0.0f, nutrition) * Math.max(0.0f, saturationModifier) * 2.0f;
++        return Math.max(0.0f, Math.min(resultingFood, current + gainedSaturation));
++    }
++
+     public static int indicatorWidth(float saturation, int iconIndex) {
+         if (iconIndex < 0 || iconIndex >= 10) return 0;
+         float clamped = Math.max(0.0f, Math.min(20.0f, saturation));
+@@ -14,6 +25,12 @@
+         return Math.min(7, Math.round(points * 3.5f));
+     }
+ 
++    /** True for pixels inside the vanilla drumstick silhouette up to the visible saturation width. */
++    public static boolean isFoodPixel(int x, int y, int visibleWidth) {
++        int clippedWidth = Math.max(0, Math.min(7, visibleWidth));
++        return x >= 0 && x < clippedWidth && y >= 0 && y < 7 && FOOD_MASK[y].charAt(x) == '1';
++    }
++
+     /**
+      * Pixel outline mask for the vanilla drumstick silhouette. The mask is clipped from the left
+      * as the corresponding two saturation points are depleted, matching AppleSkin's gold overlay.
+diff -ruN mcbase/game-mod/src/main/java/com/mergeclient/pvp/mixin/HitColorMixin.java mcwork/game-mod/src/main/java/com/mergeclient/pvp/mixin/HitColorMixin.java
+--- mcbase/game-mod/src/main/java/com/mergeclient/pvp/mixin/HitColorMixin.java	1970-01-01 00:00:00.000000000 +0000
++++ mcwork/game-mod/src/main/java/com/mergeclient/pvp/mixin/HitColorMixin.java	2026-12-23 15:02:35.181140041 +0000
+@@ -0,0 +1,22 @@
++package com.mergeclient.pvp.mixin;
++
++import com.mergeclient.pvp.MergeClientPvP;
++import net.minecraft.entity.Entity;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++
++/** Overrides the vanilla glowing-outline state and color only for the last entity actually hit. */
++@Mixin(Entity.class)
++public abstract class HitColorMixin {
++    @Inject(method = "isGlowing", at = @At("HEAD"), cancellable = true, require = 0)
++    private void mergeclient$hitColorGlowing(CallbackInfoReturnable<Boolean> cir) {
++        if (MergeClientPvP.isHitColorTarget((Entity) (Object) this)) cir.setReturnValue(true);
++    }
++
++    @Inject(method = "getTeamColorValue", at = @At("HEAD"), cancellable = true, require = 0)
++    private void mergeclient$hitColorValue(CallbackInfoReturnable<Integer> cir) {
++        if (MergeClientPvP.isHitColorTarget((Entity) (Object) this)) cir.setReturnValue(MergeClientPvP.hitColor());
++    }
++}
+diff -ruN mcbase/game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java mcwork/game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+--- mcbase/game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java	2026-12-23 15:06:20.470837336 +0000
+@@ -7,6 +7,8 @@
+ import net.minecraft.client.gui.DrawContext;
+ import net.minecraft.client.MinecraftClient;
+ import net.minecraft.entity.player.PlayerEntity;
++import net.minecraft.component.DataComponentTypes;
++import net.minecraft.item.ItemStack;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+@@ -30,14 +32,43 @@
+         }
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getHungerManager().getSaturationLevel()));
++        float predicted = saturation;
++        // AppleSkin-style prediction: preview the saturation gained by the food currently
++        // held in either hand. Reflection keeps this compatible with minor Yarn accessor changes.
++        ItemStack foodStack = player.getMainHandStack();
++        if (foodStack.get(DataComponentTypes.FOOD) == null) foodStack = player.getOffHandStack();
++        var food = foodStack.get(DataComponentTypes.FOOD);
++        if (food != null) {
++            try {
++                float nutrition = ((Number) food.getClass().getMethod("nutrition").invoke(food)).floatValue();
++                boolean canAlwaysEat = false;
++                try { canAlwaysEat = (boolean) food.getClass().getMethod("canAlwaysEat").invoke(food); }
++                catch (NoSuchMethodException ignored) { /* Older component mappings do not expose this accessor. */ }
++                if (player.getHungerManager().getFoodLevel() < 20 || canAlwaysEat) {
++                float modifier;
++                try { modifier = ((Number) food.getClass().getMethod("saturation").invoke(food)).floatValue(); }
++                catch (NoSuchMethodException missing) {
++                    modifier = ((Number) food.getClass().getMethod("saturationModifier").invoke(food)).floatValue();
++                }
++                predicted = SaturationMeter.predictSaturation(saturation, player.getHungerManager().getFoodLevel(),
++                        Math.round(nutrition), modifier, canAlwaysEat);
++                }
++            } catch (ReflectiveOperationException ignored) {
++                // If an accessor differs on a target version, retain the live saturation overlay.
++            }
++        }
+         for (int i = 0; i < 10; i++) {
+-            int width = SaturationMeter.indicatorWidth(saturation, i);
+-            if (width <= 0) continue;
++            int currentWidth = SaturationMeter.indicatorWidth(saturation, i);
++            int predictedWidth = SaturationMeter.indicatorWidth(predicted, i);
++            int width = predictedWidth;
+             int left = right - i * 8 - 9;
+             for (int y = 0; y < 7; y++) {
+                 for (int x = 0; x < 7; x++) {
+-                    if (SaturationMeter.isOutlinePixel(x, y, width))
+-                        context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, 0xD8E9B84B);
++                    if (!SaturationMeter.isFoodPixel(x, y, width)) continue;
++                    int pixelColor = SaturationMeter.isOutlinePixel(x, y, width)
++                            ? 0xD8E9B84B : 0x52D8A83A;
++                    if (SaturationMeter.isFoodPixel(x, y, currentWidth)) pixelColor = 0xD8E9B84B;
++                    context.fill(left + 1 + x, top + 1 + y, left + 2 + x, top + 2 + y, pixelColor);
+                 }
+             }
+         }
+diff -ruN mcbase/game-mod/src/main/resources/mergeclient-pvp.mixins.json mcwork/game-mod/src/main/resources/mergeclient-pvp.mixins.json
+--- mcbase/game-mod/src/main/resources/mergeclient-pvp.mixins.json	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/game-mod/src/main/resources/mergeclient-pvp.mixins.json	2026-12-23 15:02:35.181518589 +0000
+@@ -5,6 +5,7 @@
+   "client": [
+     "CameraMixin",
+     "EntityLookMixin",
++    "HitColorMixin",
+     "GameRendererMixin",
+     "InGameHudMixin",
+     "LightmapMixin",
+diff -ruN mcbase/game-mod-26/build.gradle mcwork/game-mod-26/build.gradle
+--- mcbase/game-mod-26/build.gradle	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/game-mod-26/build.gradle	2026-12-23 15:07:40.372036288 +0000
+@@ -5,7 +5,7 @@
+ def minecraftVersion = providers.gradleProperty('minecraft_version').get()
+ def fabricLoaderVersion = providers.gradleProperty('fabric_loader_version').get()
+ def fabricApiVersion = providers.gradleProperty('fabric_api_version').get()
+-def modVersion = providers.gradleProperty('mod_version').getOrElse('1.1.14')
++def modVersion = providers.gradleProperty('mod_version').getOrElse('1.1.15')
+ def javaVersion = 25
+ def compatibilityJavaDir = providers.gradleProperty('compat_java_dir').orNull
+ if (!compatibilityJavaDir) {
+diff -ruN mcbase/game-mod-26/src/main/resources/mergeclient-pvp.mixins.json mcwork/game-mod-26/src/main/resources/mergeclient-pvp.mixins.json
+--- mcbase/game-mod-26/src/main/resources/mergeclient-pvp.mixins.json	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/game-mod-26/src/main/resources/mergeclient-pvp.mixins.json	2026-12-23 15:02:35.181879040 +0000
+@@ -7,6 +7,7 @@
+     "GameRendererMixin",
+     "LightmapExtractorMixin",
+     "EntityLookMixin",
++    "HitColorMixin",
+     "CameraMixin",
+     "InGameHudMixin"
+   ],
+diff -ruN mcbase/package-lock.json mcwork/package-lock.json
+--- mcbase/package-lock.json	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/package-lock.json	2026-12-23 15:07:40.347041881 +0000
+@@ -1,12 +1,12 @@
+ {
+   "name": "mergeclient",
+-  "version": "1.1.14",
++  "version": "1.1.15",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "mergeclient",
+-      "version": "1.1.14",
++      "version": "1.1.15",
+       "license": "UNLICENSED",
+       "dependencies": {
+         "minecraft-launcher-core": "^3.18.0",
+diff -ruN mcbase/package.json mcwork/package.json
+--- mcbase/package.json	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/package.json	2026-12-23 15:07:40.348089634 +0000
+@@ -1,6 +1,6 @@
+ {
+   "name": "mergeclient",
+-  "version": "1.1.14",
++  "version": "1.1.15",
+   "description": "MergeClient launcher with automatic version-family PvP mod selection",
+   "main": "src/main.js",
+   "author": "MergeClient",
+diff -ruN mcbase/scripts/build-fabric-26-variants.js mcwork/scripts/build-fabric-26-variants.js
+--- mcbase/scripts/build-fabric-26-variants.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/scripts/build-fabric-26-variants.js	2026-12-23 15:07:40.371940525 +0000
+@@ -22,7 +22,7 @@
+ }
+ 
+ async function getJson(url) {
+-  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.1.14 (26.x build)' } });
++  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.1.15 (26.x build)' } });
+   if (!response.ok) throw new Error(`Metadata request failed (${response.status}): ${url}`);
+   return response.json();
+ }
+@@ -59,7 +59,7 @@
+     `-Pminecraft_version=${metadata.minecraftVersion}`,
+     `-Pfabric_loader_version=${metadata.loaderVersion}`,
+     `-Pfabric_api_version=${metadata.fabricApiVersion}`,
+-    '-Pmod_version=1.1.14',
++    '-Pmod_version=1.1.15',
+     `-Pcompat_java_dir=${javaDir}`,
+     'clean',
+     'build'
+@@ -98,7 +98,7 @@
+     const readEntry = entry => fs.readFileSync(path.join(extractionDir, ...entry.split('/')));
+     if (!entries.has('fabric.mod.json')) throw new Error('Built JAR is missing fabric.mod.json.');
+     const mod = JSON.parse(readEntry('fabric.mod.json').toString('utf8'));
+-    if (mod.id !== 'mergeclient_pvp' || mod.version !== '1.1.14'
++    if (mod.id !== 'mergeclient_pvp' || mod.version !== '1.1.15'
+         || mod.depends?.minecraft !== metadata.minecraftVersion
+         || mod.depends?.fabricloader !== `>=${metadata.loaderVersion}`
+         || mod.depends?.java !== '>=25' || !mod.depends?.['fabric-api']) {
+@@ -160,7 +160,7 @@
+   console.log(`Loader ${metadata.loaderVersion} · Fabric API ${metadata.fabricApiVersion} · Java 25 · official Minecraft names`);
+   runGradle(metadata, javaDir);
+ 
+-  const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.1.14.jar`);
++  const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.1.15.jar`);
+   if (!fs.existsSync(builtJar) || fs.statSync(builtJar).size < 1024) {
+     throw new Error(`Expected build output is missing or unexpectedly small: ${builtJar}`);
+   }
+diff -ruN mcbase/scripts/build-fabric-variants.js mcwork/scripts/build-fabric-variants.js
+--- mcbase/scripts/build-fabric-variants.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/scripts/build-fabric-variants.js	2026-12-23 15:07:40.371809598 +0000
+@@ -22,7 +22,7 @@
+ const FULL_BUILD = VERSIONS.length === ALL_VERSIONS.length;
+ 
+ async function getJson(url) {
+-  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.1.14 (multi-version build)' } });
++  const response = await fetch(url, { headers: { 'User-Agent': 'MergeClient/1.1.15 (multi-version build)' } });
+   if (!response.ok) throw new Error(`Metadata request failed (${response.status}): ${url}`);
+   return response.json();
+ }
+@@ -56,7 +56,7 @@
+     `-Pyarn_version=${metadata.yarnVersion}`,
+     `-Pfabric_loader_version=${metadata.loaderVersion}`,
+     `-Pfabric_api_version=${metadata.fabricApiVersion}`,
+-    '-Pmod_version=1.1.14',
++    '-Pmod_version=1.1.15',
+     ...(compatibilityJavaDir ? [`-Pcompat_java_dir=${compatibilityJavaDir}`] : []),
+     'clean',
+     'build'
+@@ -317,7 +317,7 @@
+     if (!fs.existsSync(descriptorPath)) throw new Error('Built JAR is missing fabric.mod.json');
+     const descriptor = JSON.parse(fs.readFileSync(descriptorPath, 'utf8'));
+     if (descriptor.id !== 'mergeclient_pvp') throw new Error(`Unexpected mod id in JAR: ${descriptor.id}`);
+-    if (descriptor.version !== '1.1.14') throw new Error(`Unexpected mod version in JAR: ${descriptor.version}`);
++    if (descriptor.version !== '1.1.15') throw new Error(`Unexpected mod version in JAR: ${descriptor.version}`);
+     if (descriptor.depends?.minecraft !== metadata.minecraftVersion) {
+       throw new Error(`JAR Minecraft dependency is ${descriptor.depends?.minecraft}; expected ${metadata.minecraftVersion}`);
+     }
+@@ -403,7 +403,7 @@
+         compatibilitySources = patch216Sources(version);
+       }
+       runGradle(metadata, compatibilitySources?.javaDir);
+-      const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.1.14.jar`);
++      const builtJar = path.join(MOD_DIR, 'build', 'libs', `mergeclient-pvp-${version}-1.1.15.jar`);
+       if (!fs.existsSync(builtJar) || fs.statSync(builtJar).size < 1024) {
+         throw new Error(`Expected build output is missing or unexpectedly small: ${builtJar}`);
+       }
+diff -ruN mcbase/src/compatibility.js mcwork/src/compatibility.js
+--- mcbase/src/compatibility.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/src/compatibility.js	2026-12-23 15:07:28.467176672 +0000
+@@ -81,8 +81,14 @@
+   };
+ }
+ 
++function migratePvpDefault(settings) {
++  const current = settings && typeof settings === 'object' ? settings : {};
++  if (current.pvpDefaultMigrated === true) return current;
++  return { ...current, enablePvpMod: true, pvpDefaultMigrated: true };
++}
++
+ function shouldEnablePvpLaunch(settings, status) {
+-  return settings?.enablePvpMod === true
++  return settings?.enablePvpMod !== false
+     && Boolean(status?.available)
+     && status?.target?.loader === 'fabric';
+ }
+@@ -101,5 +107,6 @@
+   minimumJavaForVersion,
+   targetAvailability,
+   shouldEnablePvpLaunch,
++  migratePvpDefault,
+   requirePvpTargetAvailable
+ };
+diff -ruN mcbase/src/in-game-account-bridge.js mcwork/src/in-game-account-bridge.js
+--- mcbase/src/in-game-account-bridge.js	1970-01-01 00:00:00.000000000 +0000
++++ mcwork/src/in-game-account-bridge.js	2026-12-23 15:02:35.183807145 +0000
+@@ -0,0 +1,35 @@
++'use strict';
++
++const fs = require('node:fs');
++const path = require('node:path');
++
++function encode(value) { return Buffer.from(String(value ?? ''), 'utf8').toString('base64'); }
++
++function writeAccountsSnapshot(gameDir, accounts, selectedAccount) {
++  if (!gameDir) throw new TypeError('A Minecraft game directory is required.');
++  const safeAccounts = (Array.isArray(accounts) ? accounts : [])
++    .filter(account => account && typeof account.name === 'string' && account.name.trim())
++    .slice(0, 32);
++  const lines = [`selectedB64=${encode(selectedAccount || '')}`, `account.count=${safeAccounts.length}`];
++  safeAccounts.forEach((account, index) => {
++    lines.push(`account.${index}.nameB64=${encode(account.name)}`);
++    lines.push(`account.${index}.type=${account.type === 'microsoft' ? 'microsoft' : 'offline'}`);
++  });
++  const configDir = path.join(gameDir, 'config');
++  fs.mkdirSync(configDir, { recursive: true });
++  fs.writeFileSync(path.join(configDir, 'mergeclient-accounts.properties'), lines.join('\n') + '\n', 'utf8');
++  return path.join(configDir, 'mergeclient-accounts.properties');
++}
++
++function consumeSwitchRequest(gameDir, accounts) {
++  if (!gameDir) return null;
++  const request = path.join(gameDir, 'config', 'mergeclient-account-switch-request.txt');
++  let requested;
++  try { requested = fs.readFileSync(request, 'utf8').trim(); }
++  catch { return null; }
++  try { fs.unlinkSync(request); } catch { /* The request is still validated below. */ }
++  if (!requested || !Array.isArray(accounts)) return null;
++  return accounts.find(account => account?.name === requested) || null;
++}
++
++module.exports = { writeAccountsSnapshot, consumeSwitchRequest };
+diff -ruN mcbase/src/index.html mcwork/src/index.html
+--- mcbase/src/index.html	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/src/index.html	2026-12-23 14:49:43.100587086 +0000
+@@ -1,13 +1,12 @@
+ <!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MergeClient</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="navbar.css"></head><body>
+ <div class="wallpaper" id="wallpaper" aria-hidden="true"></div>
+-<div class="app"><header class="topbar"><div class="brand"><img class="brand-mark" src="../assets/icon.png" alt="MergeClient"><span>Merge<span class="blue">Client</span><small>PVP EDITION · <span id="app-version">v—</span></small></span></div><nav class="tabs" aria-label="Main navigation"><button class="tab active" data-page="play" type="button"><span>Play</span></button><button class="tab" data-page="pvp" type="button"><span>PvP</span></button><button class="tab" data-page="mods" type="button"><span>Mods</span></button><button class="tab" data-page="packs" type="button"><span>Resource packs</span></button><button class="tab" data-page="versions" type="button"><span>Versions</span></button><button class="tab" data-page="accounts" type="button"><span>Profile</span></button><button class="tab" data-page="settings" type="button"><span>Settings</span></button></nav><button id="update-button" class="update-button" type="button" hidden>↻ <span id="update-button-label">Click to update</span></button><div class="window-controls"><button id="minimize">−</button><button id="close">×</button></div></header>
++<div class="app"><header class="topbar"><div class="brand"><img class="brand-mark" src="../assets/icon.png" alt="MergeClient"><span>Merge<span class="blue">Client</span><small>PVP EDITION · <span id="app-version">v—</span></small></span></div><nav class="tabs" aria-label="Main navigation"><button class="tab active" data-page="play" type="button"><span>Play</span></button><button class="tab" data-page="mods" type="button"><span>Mods</span></button><button class="tab" data-page="packs" type="button"><span>Resource packs</span></button><button class="tab" data-page="versions" type="button"><span>Versions</span></button><button class="tab" data-page="accounts" type="button"><span>Profile</span></button><button class="tab" data-page="settings" type="button"><span>Settings</span></button></nav><button id="update-button" class="update-button" type="button" hidden>↻ <span id="update-button-label">Click to update</span></button><div class="window-controls"><button id="minimize">−</button><button id="close">×</button></div></header>
+ <main>
+ <section class="page show" id="page-play"><div class="play-layout">
+ <div class="middle-stack"><div class="glass mini-card activity-card"><div class="activity-heading"><div class="eyebrow">RECENT ACTIVITIES · PLAY SESSIONS</div><button class="subtle" id="clear-activity" type="button">Clear</button></div><div id="activity-list" class="activity-list"><div class="empty-state">Your Minecraft play sessions will appear here.</div></div></div><div class="glass mini-card patch-notes-card"><div class="patch-heading"><div><div class="eyebrow">LATEST CHANGES</div><h3>Patch Notes</h3></div><span id="patch-notes-version" class="patch-version">v—</span></div><div id="patch-notes-content" class="patch-notes-content"><div class="empty-state">Loading patch notes…</div></div></div></div>
+ <div class="hero"><div class="hero-label"><span class="live-dot"></span> READY WHEN YOU ARE</div><div class="avatar-stage" id="avatar-stage"><div class="avatar-glow"></div><canvas id="hero-skin-view" aria-label="Interactive 3D Minecraft player model"></canvas><img id="hero-skin" src="https://mc-heads.net/body/Steve/220" alt="Player skin fallback"></div><div class="player-caption"><b id="hero-name">Player</b><span>PLAYER PROFILE</span></div><button class="play-button" id="launch"><span>▶</span> PLAY NOW</button><div class="launch-meta"><span id="selected-version">1.21.4 · Fabric</span><span>•</span><span id="ram-label">4 GB RAM</span><button class="version-quick" data-goto="versions">Change version⌄</button></div><div id="launch-status" class="launch-status">All systems ready</div></div>
+ 
+ </div></section>
+-<section class="page" id="page-pvp"><div class="page-heading"><div><div class="eyebrow">IN-GAME COMPETITIVE TOOLKIT</div><h1>PvP <span class="blue">Suite</span></h1><p>Press <b>RIGHT SHIFT</b> in Minecraft to open the animated MergeClient menu.</p></div><div class="pill">VERSION-MATCHED FABRIC BUILDS</div></div><div class="glass pvp-hero"><div><div class="eyebrow">MERGECLIENT PVP MOD</div><h2>Your HUD. Your layout. Your fight.</h2><p>Keystrokes, CPS, FPS, ping, coordinates, direction, armor durability, potion effects, combo feedback, target distance, custom crosshair and saved waypoints.</p><div class="pvp-actions"><button class="primary" id="install-pvp">Install PvP mod</button><button class="secondary" id="open-pvp-folder">Open mod source</button></div><label class="pvp-launch-option"><input id="pvp-launch-toggle" type="checkbox"><span>Load MergeClient PvP mod when launching Minecraft <small>Off by default for stable vanilla gameplay. Enable only if you want to test the custom PvP features.</small></span></label><small id="pvp-status" class="muted">The PvP mod is optional. Normal launches use vanilla Minecraft; enable the option above to load the matching Fabric build.</small></div><div class="pvp-key-art"><div class="keycap">W</div><div class="key-row"><div class="keycap">A</div><div class="keycap">S</div><div class="keycap">D</div></div><div class="cps-demo"><b>12</b><small>CPS</small></div></div></div><div class="pvp-feature-grid"><div class="glass pvp-feature"><b>⌨ Keystrokes + CPS</b><span>WASD, jump, left/right click rate</span></div><div class="glass pvp-feature"><b>◉ Performance HUD</b><span>FPS, latency, coordinates and facing</span></div><div class="glass pvp-feature"><b>⚔ Combat feedback</b><span>Combo count and target distance readout</span></div><div class="glass pvp-feature"><b>✧ HUD editor</b><span>Toggle widgets, switch left/right anchor and scale</span></div><div class="glass pvp-feature"><b>◇ Waypoints</b><span>Save locations with a live directional pointer and distance indicator</span></div><div class="glass pvp-feature"><b>⊹ Custom crosshair</b><span>Adjustable gap, length, thickness and accent colour</span></div></div><p class="pvp-disclaimer">Fair-play overlays only. No autoclicking, reach changes, aim assistance, packet manipulation or other cheat functionality.</p></section>
+ <section class="page" id="page-mods"><div class="page-heading"><div><div class="eyebrow">CUSTOMIZE YOUR CLIENT</div><h1>Mods <span class="blue">Library</span></h1><p>Find PvP essentials and manage what loads in-game.</p></div><div class="mods-tools"><button id="modpacks-toggle" class="secondary small" type="button" aria-expanded="false">▣ Modpacks</button><div class="search-wrap"><input id="mod-search" placeholder="Search Modrinth mods…"><button id="mod-search-btn" class="primary small">Search</button></div></div></div><section id="modpacks-panel" class="glass modpacks-panel" hidden><div class="modpacks-top"><div><div class="eyebrow">MODRINTH COLLECTIONS</div><h2>Modpacks</h2><p class="muted">Browse .mrpack files for your selected Minecraft version. Import downloaded packs with a launcher that supports the Modrinth format.</p></div><div class="search-wrap"><input id="modpack-search" placeholder="Search modpacks…"><button id="modpack-search-btn" class="primary small">Search</button></div></div><div class="modpack-columns"><div><div class="panel-title">DISCOVER MODPACKS</div><div id="modpack-results" class="result-grid"><div class="empty-state">Search Modrinth to discover modpacks.</div></div></div><div><div class="panel-title">DOWNLOADED MODPACKS</div><div id="installed-modpacks" class="installed-list"><div class="empty-state">No modpacks downloaded yet.</div></div></div></div></section><div class="quick-mods"><span>QUICK FIND</span><button data-quick-mod="motion blur">Motion Blur</button><button data-quick-mod="freelook">Freelook</button><button data-quick-mod="zoom">Zoom</button><button data-quick-mod="keystrokes">Keystrokes</button><button data-quick-mod="armor hud">Armor HUD</button></div><div class="split-content"><div class="glass results-panel"><div class="panel-title">MODRINTH DISCOVER <span class="muted">Fabric · Community projects</span></div><div id="mod-results" class="result-grid"><div class="empty-state">Search Modrinth to discover mods.</div></div></div><div class="glass installed-panel"><div class="panel-title">INSTALLED MODS <span class="count" id="mod-count">0</span></div><div id="installed-mods" class="installed-list"><div class="empty-state">Installed mod files will appear here.</div></div><small class="muted">Switches manage files in your mods folder. Restart Minecraft after changing mods.</small></div></div></section>
+ <section class="page" id="page-packs"><div class="page-heading"><div><div class="eyebrow">MAKE IT YOURS</div><h1>Resource <span class="blue">Packs</span></h1><p>Discover visuals, low-fire packs and PvP overlays.</p></div><div class="search-wrap"><input id="pack-search" placeholder="Search resource packs…"><button id="pack-search-btn" class="primary small">Search</button></div></div><div class="glass results-panel full-panel"><div class="panel-title">MODRINTH RESOURCE PACKS</div><div id="pack-results" class="result-grid"><div class="empty-state">Search for resource packs to get started.</div></div></div><div class="glass installed-panel pack-installed"><div class="panel-title">LOCAL RESOURCE PACKS</div><div id="installed-packs" class="installed-list"><div class="empty-state">No local pack list yet. Installed packs are saved in your resourcepacks folder.</div></div></div></section>
+ <section class="page" id="page-versions"><div class="page-heading"><div><div class="eyebrow">CHOOSE YOUR GAME BUILD</div><h1>Game <span class="blue">Versions</span></h1><p>Pick a version and loader. MergeClient installs a version-matched PvP build for supported 1.21.x releases. 26.x and 1.8.9 require separate ports.</p></div><div class="pill">JAVA EDITION</div></div><div class="version-grid" id="version-grid"></div><div class="custom-version glass"><label for="custom-version">Custom version ID</label><input id="custom-version" placeholder="e.g. 1.20.1"><button id="set-custom" class="primary small">Use version</button></div></section>
+diff -ruN mcbase/src/main.js mcwork/src/main.js
+--- mcbase/src/main.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/src/main.js	2026-12-23 15:07:40.343693225 +0000
+@@ -12,12 +12,14 @@
+   minimumJavaForVersion,
+   targetAvailability,
+   shouldEnablePvpLaunch,
++  migratePvpDefault,
+   requirePvpTargetAvailable
+ } = require('./compatibility');
+ const { defaultMinecraftDirectory } = require('./platform-paths');
+ const { getArtifactRoot, findBundledPvpJar, disableManagedPvpMods, installBundledPvpMod } = require('./pvp-artifacts');
+ const { isVanillaMetadata, mergeFabricMetadata } = require('./launch-metadata');
+ const { collectMinecraftCrashDiagnostics } = require('./minecraft-crash-diagnostics');
++const { writeAccountsSnapshot, consumeSwitchRequest } = require('./in-game-account-bridge');
+ 
+ let win;
+ let tray = null;
+@@ -177,6 +179,17 @@
+   fs.writeFileSync(configPath(), JSON.stringify(value, null, 2));
+   return true;
+ }
++
++function pollInGameAccountSwitchRequest() {
++  const settings = readSettings();
++  const gameDir = settings.gameDir || defaultGameDir();
++  const account = consumeSwitchRequest(gameDir, settings.accounts || []);
++  if (!account) return false;
++  settings.selectedAccount = account.name;
++  saveSettings(settings);
++  win?.webContents.send('accounts:selected', { name: account.name, type: account.type || 'offline' });
++  return true;
++}
+ function showLauncher() {
+   if (!win || win.isDestroyed()) createWindow();
+   if (win.isMinimized()) win.restore();
+@@ -207,8 +220,16 @@
+   win.on('closed', () => { win = null; });
+ }
+ app.whenReady().then(() => {
++  // Earlier builds persisted the old OFF default. Flip it ON exactly once, then respect
++  // any later choice the player makes in Settings.
++  const existingSettings = readSettings();
++  const pvpMigratedSettings = migratePvpDefault(existingSettings);
++  if (pvpMigratedSettings !== existingSettings) saveSettings(pvpMigratedSettings);
+   createTray();
+   createWindow();
++  pollInGameAccountSwitchRequest();
++  const accountRequestPoll = setInterval(pollInGameAccountSwitchRequest, 750);
++  accountRequestPoll.unref?.();
+   // The first updater-enabled installer is installed manually once. Later releases
+   // are discovered automatically from this project's public GitHub Releases page.
+   if (app.isPackaged && process.platform === 'win32') {
+@@ -720,6 +741,9 @@
+ 
+   const accountName = payload.account || s.selectedAccount || 'Player';
+   const account = (s.accounts || []).find(item => item.name === accountName) || { name: accountName, type: 'offline' };
++  // The in-game picker can switch the selected saved identity for the NEXT launch.
++  // Only public profile names/types cross into the game directory; Microsoft tokens stay in safeStorage.
++  writeAccountsSnapshot(gameDir, s.accounts || [account], account.name);
+   const authorization = account.type === 'microsoft'
+     ? await getMicrosoftAuthorization(account)
+     : Authenticator.getAuth(accountName);
+@@ -752,7 +776,7 @@
+     try {
+       fs.mkdirSync(path.dirname(activeLaunchLogPath), { recursive: true });
+       const selectedMetadata = pvpEnabledMetadata(fabricLaunchMetadata, vanillaLaunchMetadata);
+-      fs.writeFileSync(activeLaunchLogPath, `MergeClient launch ${new Date().toISOString()}\nGame directory: ${gameDir}\nMinecraft: ${requestedVersion}\nLaunch profile: ${launchVersion}\nProfile JSON: ${selectedMetadata?.versionJson || 'MCLC default version metadata'}\nMain class: ${selectedMetadata?.metadata?.mainClass || (pvpModEnabled ? 'Fabric profile' : 'vanilla profile')}\nFabric libraries: ${pvpModEnabled ? (selectedMetadata?.metadata?.libraries || []).filter(item => /fabric-loader/.test(item.name || '')).map(item => item.name).join(', ') : 'not required'}\nJava: ${javaRuntime.version} (${javaRuntime.executable})\nPvP target: ${target?.id || 'none'}\nPvP mod requested: ${s.enablePvpMod === true}\n` , 'utf8');
++      fs.writeFileSync(activeLaunchLogPath, `MergeClient launch ${new Date().toISOString()}\nGame directory: ${gameDir}\nMinecraft: ${requestedVersion}\nLaunch profile: ${launchVersion}\nProfile JSON: ${selectedMetadata?.versionJson || 'MCLC default version metadata'}\nMain class: ${selectedMetadata?.metadata?.mainClass || (pvpModEnabled ? 'Fabric profile' : 'vanilla profile')}\nFabric libraries: ${pvpModEnabled ? (selectedMetadata?.metadata?.libraries || []).filter(item => /fabric-loader/.test(item.name || '')).map(item => item.name).join(', ') : 'not required'}\nJava: ${javaRuntime.version} (${javaRuntime.executable})\nPvP target: ${target?.id || 'none'}\nPvP mod requested: ${s.enablePvpMod !== false}\n` , 'utf8');
+     } catch { /* Continue launch even if diagnostics cannot be written. */ }
+     let settled = false;
+     let childProcess = null;
+diff -ruN mcbase/src/navbar.css mcwork/src/navbar.css
+--- mcbase/src/navbar.css	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/src/navbar.css	2026-12-23 14:58:22.993736911 +0000
+@@ -84,10 +84,6 @@
+   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m10 8 6 4-6 4V8z'/%3E%3C/svg%3E");
+ }
+ 
+-.tab[data-page="pvp"]::before {
+-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14.5 17.5 3 3 3-3-3-3'/%3E%3Cpath d='m3 3 8.5 8.5'/%3E%3Cpath d='m13 5 6-2 2 2-2 6'/%3E%3Cpath d='m3 21 7-7'/%3E%3Cpath d='m14 10 7 7'/%3E%3C/svg%3E");
+-}
+-
+ .tab[data-page="mods"]::before {
+   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='8' height='8' rx='1'/%3E%3Crect x='13' y='3' width='8' height='8' rx='1'/%3E%3Crect x='3' y='13' width='8' height='8' rx='1'/%3E%3Crect x='13' y='13' width='8' height='8' rx='1'/%3E%3C/svg%3E");
+ }
+diff -ruN mcbase/src/preload.js mcwork/src/preload.js
+--- mcbase/src/preload.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/src/preload.js	2026-12-23 15:08:51.148047805 +0000
+@@ -14,5 +14,6 @@
+   chooseFolder: () => ipcRenderer.invoke('dialog:folder'), chooseFile: () => ipcRenderer.invoke('dialog:file'),
+   search: (q, t) => ipcRenderer.invoke('modrinth:search', q, t), lookupPlayer: name => ipcRenderer.invoke('player:lookup', name), install: (id, t, v) => ipcRenderer.invoke('modrinth:install', id, t, v), toggleFile: (p, enabled, t) => ipcRenderer.invoke('file:toggle', p, enabled, t), removeFile: p => ipcRenderer.invoke('file:remove', p),
+   launch: p => ipcRenderer.invoke('game:launch', p), open: url => ipcRenderer.invoke('external:open', url), pvpStatus: version => ipcRenderer.invoke('pvp:status', version), installPvpMod: () => ipcRenderer.invoke('pvp:install'), openPvpSource: () => ipcRenderer.invoke('pvp:open-source'),
+-  onLog: cb => ipcRenderer.on('game:log', (_, line) => cb(line)), onClosed: cb => ipcRenderer.on('game:closed', (_, code) => cb(code))
++  onLog: cb => ipcRenderer.on('game:log', (_, line) => cb(line)), onClosed: cb => ipcRenderer.on('game:closed', (_, code) => cb(code)),
++  onAccountSelected: cb => ipcRenderer.on('accounts:selected', (_, account) => cb(account))
+ });
+diff -ruN mcbase/src/release-notes.json mcwork/src/release-notes.json
+--- mcbase/src/release-notes.json	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/src/release-notes.json	2026-12-23 15:13:08.197878897 +0000
+@@ -1,24 +1,14 @@
+ {
+-  "version": "1.1.14",
+-  "title": "MergeClient 1.1.14",
+-  "sections": [
+-    {
+-      "title": "Fixed",
+-      "items": [
+-        "Fixed Right Shift PvP menu click routing so tabs, cards, toggles, sliders, dropdowns, text fields, and HUD editor controls respond exactly where they are displayed.",
+-        "Fixed 1.21.9–1.21.11 menu drag and mouse-coordinate handling at every supported GUI scale.",
+-        "Improved launcher navigation alignment and clipping behavior at 1280x720, 1024x768, fullscreen, and smaller supported widths.",
+-        "Kept the existing Play and PvP button designs unchanged."
+-      ]
+-    },
+-    {
+-      "title": "Added",
+-      "items": [
+-        "Added a JVM Memory Usage HUD module.",
+-        "Added a Session Timer HUD module.",
+-        "Added an in-game World Time HUD module.",
+-        "Updated the Right Shift menu and HUD size exactly 15% larger while preserving layout and animation proportions."
+-      ]
+-    }
++  "version": "1.1.15",
++  "title": "MergeClient 1.1.15",
++  "date": "2026-12-23",
++  "notes": [
++    "PvP navigation section removed; MergeClient PvP now migrates to ON by default once while preserving later manual choices.",
++    "AppleSkin-style saturation prediction now previews the selected food and caps predicted saturation by resulting hunger.",
++    "Hit Color now applies the selected tint to the actual living entity outline briefly after a hit.",
++    "HUD positions are migrated away from the old top-left pile-up; new default elements stack down the left side, clear of the right-side editor controls, and remain draggable.",
++    "Keystrokes rebuilt as a conventional WASD, SPACE, LMB and RMB layout with transparent fill control.",
++    "Removed HUD Studio branding and added an in-game account selector that saves the account for the next launcher start.",
++    "Right Shift keeps the established two-column dark menu and DPI-matched font/icon rendering."
+   ]
+ }
+diff -ruN mcbase/src/renderer.js mcwork/src/renderer.js
+--- mcbase/src/renderer.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/src/renderer.js	2026-12-23 15:08:51.149806736 +0000
+@@ -4,7 +4,7 @@
+ const save = () => window.merge.saveSettings(settings);
+ const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ 
+-const FALLBACK_APP_VERSION='1.1.14';
++const FALLBACK_APP_VERSION='1.1.15';
+ const shaderWallpapers=[
+  'https://cdn.modrinth.com/data/9CqVayvc/images/ed4a3fd9fdd48f2fba5dbde56b87668a8425884d.png',
+  'https://cdn.modrinth.com/data/Q1vvjJYV/images/6196a455f84be3071fd99b4dc182694be0e30343.jpeg',
+@@ -203,12 +203,11 @@
+ async function refreshPvpStatus(){
+  try{
+   const status=await window.merge.pvpStatus(settings.version);
+-  $('pvp-status').textContent=status.reason;
+-  $('install-pvp').disabled=!status.available;
+-  $('install-pvp').title=status.reason;
++  if($('pvp-status')) $('pvp-status').textContent=status.reason;
++  if($('install-pvp')) { $('install-pvp').disabled=!status.available; $('install-pvp').title=status.reason; }
+  }catch(error){
+-  $('pvp-status').textContent=`Could not check PvP build: ${error.message||error}`;
+-  $('install-pvp').disabled=true;
++  if($('pvp-status')) $('pvp-status').textContent=`Could not check PvP build: ${error.message||error}`;
++  if($('install-pvp')) $('install-pvp').disabled=true;
+  }
+ }
+ function renderAccounts(){
+@@ -301,6 +300,7 @@
+   await finishServerSession('session ended');
+  }
+ }
++window.merge.onAccountSelected?.(account=>{if(!account?.name)return;settings.selectedAccount=account.name;refreshAccount();toast(`${account.name} selected for next launch`)});
+ window.merge.onLog(handleGameLog);
+ window.merge.onClosed(async code=>{await finishServerSession('game closed');$('launch-status').textContent=`Minecraft closed · exit code ${code}`});
+ document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast('Server address copied')}catch{toast(b.dataset.copy)}});
+@@ -309,7 +309,7 @@
+ $('min-ram').oninput=e=>{$('min-ram-val').textContent=`${e.target.value} GB`};$('max-ram').oninput=e=>{$('max-ram-val').textContent=`${e.target.value} GB`};
+ document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{settings.accent=b.dataset.color;applyTheme();document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));save();toast('Accent colour applied')});function applyTheme(){const accent=settings.accent||'#4ca8ff';document.documentElement.style.setProperty('--accent',accent);document.documentElement.style.setProperty('--accent-soft',`color-mix(in srgb,${accent} 22%,transparent)`);document.documentElement.style.setProperty('--accent-glow',`color-mix(in srgb,${accent} 42%,transparent)`);document.body.classList.toggle('theme-deep',settings.theme==='deep')}
+ $('save-settings').onclick=async()=>{settings.minRam=+$('min-ram').value;settings.maxRam=+$('max-ram').value;settings.width=+$('game-width').value;settings.height=+$('game-height').value;settings.theme=$('theme').value;settings.gameDir=$('game-dir').value;settings.javaPath=$('java-path').value;await save();applyTheme();$('ram-label').textContent=`${settings.maxRam} GB RAM`;toast('Settings saved')};
+-(async()=>{settings=await window.merge.getSettings();settings.accounts=settings.accounts||[{name:'Player',type:'offline'}];settings.mods=settings.mods||[];settings.packs=settings.packs||[];settings.friends=settings.friends||[];settings.activity=Array.isArray(settings.activity)?settings.activity.filter(item=>item&&item.sessionId&&item.startedAt):[];settings.modpacks=Array.isArray(settings.modpacks)?settings.modpacks:[];$('pvp-launch-toggle').checked=settings.enablePvpMod===true;const previousWallpaper=Number(settings.shaderWallpaperIndex);let nextWallpaper=Math.floor(Math.random()*shaderWallpapers.length);if(shaderWallpapers.length>1&&nextWallpaper===previousWallpaper)nextWallpaper=(nextWallpaper+1)%shaderWallpapers.length;settings.shaderWallpaperIndex=nextWallpaper;applyShaderWallpaper(nextWallpaper);refreshAccount();renderActivity();loadMinecraftVersions();updateVersion();renderInstalled();$('game-dir').value=settings.gameDir||'';$('java-path').value=settings.javaPath||'';$('min-ram').value=settings.minRam||2;$('max-ram').value=settings.maxRam||4;$('min-ram-val').textContent=`${$('min-ram').value} GB`;$('max-ram-val').textContent=`${$('max-ram').value} GB`;$('game-width').value=settings.width||1280;$('game-height').value=settings.height||720;$('theme').value=settings.theme||'midnight';$('ram-label').textContent=`${settings.maxRam||4} GB RAM`;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===(settings.accent||'#4ca8ff')));applyTheme();loadPatchNotes();search('mod');search('resourcepack');await save()})();
++(async()=>{settings=await window.merge.getSettings();settings.accounts=settings.accounts||[{name:'Player',type:'offline'}];settings.mods=settings.mods||[];settings.packs=settings.packs||[];settings.friends=settings.friends||[];settings.activity=Array.isArray(settings.activity)?settings.activity.filter(item=>item&&item.sessionId&&item.startedAt):[];settings.modpacks=Array.isArray(settings.modpacks)?settings.modpacks:[];if($('pvp-launch-toggle')) $('pvp-launch-toggle').checked=settings.enablePvpMod!==false;const previousWallpaper=Number(settings.shaderWallpaperIndex);let nextWallpaper=Math.floor(Math.random()*shaderWallpapers.length);if(shaderWallpapers.length>1&&nextWallpaper===previousWallpaper)nextWallpaper=(nextWallpaper+1)%shaderWallpapers.length;settings.shaderWallpaperIndex=nextWallpaper;applyShaderWallpaper(nextWallpaper);refreshAccount();renderActivity();loadMinecraftVersions();updateVersion();renderInstalled();$('game-dir').value=settings.gameDir||'';$('java-path').value=settings.javaPath||'';$('min-ram').value=settings.minRam||2;$('max-ram').value=settings.maxRam||4;$('min-ram-val').textContent=`${$('min-ram').value} GB`;$('max-ram-val').textContent=`${$('max-ram').value} GB`;$('game-width').value=settings.width||1280;$('game-height').value=settings.height||720;$('theme').value=settings.theme||'midnight';$('ram-label').textContent=`${settings.maxRam||4} GB RAM`;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===(settings.accent||'#4ca8ff')));applyTheme();loadPatchNotes();search('mod');search('resourcepack');await save()})();
+ 
+ $('save-profile-name')?.addEventListener('click',async()=>{
+  const account=settings.accounts.find(item=>item.name===settings.selectedAccount);
+diff -ruN mcbase/test/compatibility.test.js mcwork/test/compatibility.test.js
+--- mcbase/test/compatibility.test.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/test/compatibility.test.js	2026-12-23 15:07:28.468364245 +0000
+@@ -6,6 +6,7 @@
+   minimumJavaForVersion,
+   targetAvailability,
+   shouldEnablePvpLaunch,
++  migratePvpDefault,
+   requirePvpTargetAvailable
+ } = require('../src/compatibility');
+ 
+@@ -89,9 +90,17 @@
+   assert.doesNotMatch(renderer, /PvP port pending · Java 25/);
+ });
+ 
+-test('PvP mod is opt-in and disabled for normal launches by default', () => {
++test('the first update migrates the old saved OFF default to ON exactly once', () => {
++  const migrated = migratePvpDefault({ enablePvpMod: false, accounts: [] });
++  assert.equal(migrated.enablePvpMod, true);
++  assert.equal(migrated.pvpDefaultMigrated, true);
++  const laterChoice = migratePvpDefault({ enablePvpMod: false, pvpDefaultMigrated: true });
++  assert.equal(laterChoice.enablePvpMod, false, 'a later manual OFF choice is respected');
++});
++
++test('MergeClient PvP is enabled by default and can be explicitly disabled', () => {
+   const available = targetAvailability('1.21.11', true);
+-  assert.equal(shouldEnablePvpLaunch({}, available), false);
++  assert.equal(shouldEnablePvpLaunch({}, available), true);
+   assert.equal(shouldEnablePvpLaunch({ enablePvpMod: false }, available), false);
+   assert.equal(shouldEnablePvpLaunch({ enablePvpMod: true }, available), true);
+   assert.equal(shouldEnablePvpLaunch({ enablePvpMod: true }, targetAvailability('1.21.11', false)), false);
+diff -ruN mcbase/test/final-fix-regressions.test.js mcwork/test/final-fix-regressions.test.js
+--- mcbase/test/final-fix-regressions.test.js	1970-01-01 00:00:00.000000000 +0000
++++ mcwork/test/final-fix-regressions.test.js	2026-12-23 15:12:20.051946032 +0000
+@@ -0,0 +1,88 @@
++'use strict';
++
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++
++const ROOT = path.resolve(__dirname, '..');
++const PORTS = [
++  {
++    id: '1.21',
++    root: 'game-mod/src/main/java/com/mergeclient/pvp',
++    mixinMethod: ['isGlowing', 'getTeamColorValue'],
++    client: 'net.minecraft.client.MinecraftClient',
++  },
++  ...['26.1', '26.2', '26.3'].map(version => ({
++    id: version,
++    root: `compatibility/${version}/java/com/mergeclient/pvp`,
++    sharedRoot: 'compatibility/26-common/java/com/mergeclient/pvp',
++    mixinMethod: ['isCurrentlyGlowing', 'getTeamColor'],
++    client: 'net.minecraft.client.Minecraft',
++  })),
++];
++
++function read(relative) {
++  return fs.readFileSync(path.join(ROOT, relative), 'utf8');
++}
++
++test('Hit Color targets the last hit living entity instead of flashing the screen', () => {
++  for (const port of PORTS) {
++    const shared = port.sharedRoot || port.root;
++    const mixin = read(`${shared}/mixin/HitColorMixin.java`);
++    const client = read(`${port.root}/MergeClientPvP.java`);
++    const menu = read(`${port.root}/MergeMenuScreen.java`);
++    const config = JSON.parse(read(port.id === '1.21'
++      ? 'game-mod/src/main/resources/mergeclient-pvp.mixins.json'
++      : 'game-mod-26/src/main/resources/mergeclient-pvp.mixins.json'));
++    assert.ok(config.client.includes('HitColorMixin'), `${port.id}: mixin not registered`);
++    assert.match(mixin, new RegExp(`method = "${port.mixinMethod[0]}"`));
++    assert.match(mixin, new RegExp(`method = "${port.mixinMethod[1]}"`));
++    assert.match(mixin, /MergeClientPvP\.isHitColorTarget/);
++    assert.match(mixin, /MergeClientPvP\.hitColor\(\)/);
++    assert.match(client, /target instanceof LivingEntity/);
++    assert.match(client, /lastHitEntityAge/);
++    assert.match(menu, /visual\.hit_color_value/);
++    assert.doesNotMatch(read(`${port.root}/PvPHud.java`), /screenFlash|hitFlash|screen.*hit.*flash/i);
++  }
++});
++
++test('In-game account switcher is wired in all Minecraft ports and validates through the launcher', () => {
++  for (const port of PORTS) {
++    const shared = port.sharedRoot || port.root;
++    const screen = read(`${shared}/AccountSwitcherScreen.java`);
++    const menu = read(`${port.root}/MergeMenuScreen.java`);
++    assert.match(screen, /mergeclient-accounts\.properties/);
++    assert.match(screen, /mergeclient-account-switch-request\.txt/);
++    assert.match(menu, /new AccountSwitcherScreen\(\)/);
++  }
++  const bridge = read('src/in-game-account-bridge.js');
++  const main = read('src/main.js');
++  assert.match(bridge, /consumeSwitchRequest/);
++  assert.match(bridge, /accounts\.find\(account => account\?\.name === requested\)/);
++  assert.match(main, /pollInGameAccountSwitchRequest/);
++  assert.match(main, /writeAccountsSnapshot\(gameDir/);
++  assert.match(main, /settings\.selectedAccount = account\.name/);
++});
++
++test('HUD defaults are stacked down the left edge so the editor inspector cannot cover them', () => {
++  for (const port of PORTS) {
++    const hud = read(`${port.root}/PvPHud.java`);
++    assert.match(hud, /int x = 8;/);
++    assert.match(hud, /defaultStackY\(out\)/);
++    assert.match(hud, /hud\.pos\.potions\.y", defaultStackY\(out\)/);
++    assert.match(hud, /Positions are stored per module/);
++  }
++  const editor = read('game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java');
++  assert.match(editor, /width - panelWidth - 8/);
++  assert.doesNotMatch(editor, /HUD STUDIO|MERGECLIENT HUD STUDIO/);
++});
++
++test('Launcher removes only the PvP navigation page and keeps the Play launch action', () => {
++  const html = read('src/index.html');
++  const renderer = read('src/renderer.js');
++  assert.doesNotMatch(html, /data-page="pvp"|id="page-pvp"/);
++  assert.match(html, /data-page="play"/);
++  assert.match(html, /class="play-button" id="launch"/);
++  assert.match(renderer, /window\.merge\.launch\(/);
++});
+diff -ruN mcbase/test/fixtures/SaturationMeterHarness.java mcwork/test/fixtures/SaturationMeterHarness.java
+--- mcbase/test/fixtures/SaturationMeterHarness.java	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/test/fixtures/SaturationMeterHarness.java	2026-12-23 15:06:20.471478989 +0000
+@@ -15,6 +15,12 @@
+         check(SaturationMeter.indicatorWidth(21.0f, 9) == 7, "Saturation is clamped to the Minecraft maximum");
+         check(SaturationMeter.indicatorWidth(20.0f, -1) == 0, "Negative icon index is ignored");
+         check(SaturationMeter.indicatorWidth(20.0f, 10) == 0, "Out-of-range icon index is ignored");
++        check(SaturationMeter.predictSaturation(5.0f, 8, 2, 0.5f, false) == 7.0f,
++                "Food preview includes the held food saturation gain");
++        check(Math.abs(SaturationMeter.predictSaturation(15.0f, 18, 4, 0.6f, false) - 19.8f) < 0.001f,
++                "Food preview is capped by the resulting hunger level");
++        check(SaturationMeter.predictSaturation(4.0f, 20, 4, 0.8f, false) == 4.0f,
++                "Full hunger does not preview uneatable food");
+         check(SaturationMeter.isOutlinePixel(3, 0, 7), "Full saturation draws the food-icon outline");
+         check(!SaturationMeter.isOutlinePixel(3, 0, 0), "Empty saturation draws no gold outline");
+         check(!SaturationMeter.isOutlinePixel(6, 3, 3), "Partial saturation clips the outline to its visible width");
+diff -ruN mcbase/test/hud-editor-input-and-menu-polish.test.js mcwork/test/hud-editor-input-and-menu-polish.test.js
+--- mcbase/test/hud-editor-input-and-menu-polish.test.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/test/hud-editor-input-and-menu-polish.test.js	2026-12-23 15:03:33.762666549 +0000
+@@ -84,7 +84,8 @@
+     const editor = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/HudEditorScreen.java`), 'utf8');
+     assert.match(menu, /MergeClientPvP\.MOD_ID \+ ":textures\/gui\/mergeclient-icon\.png"/);
+     assert.match(menu, /text\(c, \"MergeClient\"/);
+-    assert.match(editor, /MERGECLIENT HUD STUDIO/);
++    assert.match(editor, /MergeClient HUD Editor/);
++    assert.doesNotMatch(editor, /MERGECLIENT HUD STUDIO|HUD STUDIO/);
+   }
+   assert.equal(fs.existsSync(path.join(ROOT, 'game-mod/src/main/resources/assets/mergeclient_pvp/textures/gui/mergeclient-icon.png')), true);
+ });
+diff -ruN mcbase/test/hud-rendering.test.js mcwork/test/hud-rendering.test.js
+--- mcbase/test/hud-rendering.test.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/test/hud-rendering.test.js	2026-12-23 15:04:07.940305528 +0000
+@@ -164,7 +164,12 @@
+       assert.match(editor, /setDragging\(true\)/);
+     } else {
+       assert.match(editor, /inspectorPosition\(elements\(\)\)/);
+-      assert.match(editor, /long leastOverlap/);
++      const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
++      const client = fs.readFileSync(path.join(ROOT, port.source, 'MergeClientPvP.java'), 'utf8');
++      assert.match(hud, /defaultStackY\(out\)/);
++      assert.match(hud, /getScaledWidth\(\) - HudScale\.dimension/);
++      assert.match(client, /migrateHudPositions\(\)/);
++      assert.match(client, /hud\.layout\.migrated\.1\.1\.15/);
+       assert.match(editor, /SELECTED: /);
+     }
+   }
+diff -ruN mcbase/test/in-game-account-bridge.test.js mcwork/test/in-game-account-bridge.test.js
+--- mcbase/test/in-game-account-bridge.test.js	1970-01-01 00:00:00.000000000 +0000
++++ mcwork/test/in-game-account-bridge.test.js	2026-12-23 15:02:35.184453765 +0000
+@@ -0,0 +1,23 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const os = require('node:os');
++const path = require('node:path');
++const { writeAccountsSnapshot, consumeSwitchRequest } = require('../src/in-game-account-bridge');
++
++test('in-game account bridge shares profile labels only and validates switch requests', () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mergeclient-account-bridge-'));
++  try {
++    const accounts = [{ name: 'Player One', type: 'offline' }, { name: 'MicrosoftUser', type: 'microsoft', token: 'MUST_NOT_LEAK' }];
++    const file = writeAccountsSnapshot(root, accounts, 'Player One');
++    const snapshot = fs.readFileSync(file, 'utf8');
++    assert.match(snapshot, /account.count=2/);
++    assert.doesNotMatch(snapshot, /MUST_NOT_LEAK|token=/i);
++    fs.writeFileSync(path.join(root, 'config', 'mergeclient-account-switch-request.txt'), 'MicrosoftUser');
++    assert.equal(consumeSwitchRequest(root, accounts).name, 'MicrosoftUser');
++    assert.equal(fs.existsSync(path.join(root, 'config', 'mergeclient-account-switch-request.txt')), false);
++    fs.writeFileSync(path.join(root, 'config', 'mergeclient-account-switch-request.txt'), 'Unknown');
++    assert.equal(consumeSwitchRequest(root, accounts), null);
++  } finally { fs.rmSync(root, { recursive: true, force: true }); }
++});
+diff -ruN mcbase/test/mergeclient-26x-hud-ui-cleanup.test.js mcwork/test/mergeclient-26x-hud-ui-cleanup.test.js
+--- mcbase/test/mergeclient-26x-hud-ui-cleanup.test.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/test/mergeclient-26x-hud-ui-cleanup.test.js	2026-12-23 15:08:51.150032274 +0000
+@@ -22,7 +22,8 @@
+     assert.match(editor, /resetButton\(/);
+     assert.match(editor, /MergeClientPvP\.saveConfig\(\)/);
+     assert.match(editor, /textures\/gui\/mergeclient-icon\.png/);
+-    assert.match(editor, /MERGECLIENT HUD STUDIO/);
++    assert.match(editor, /MergeClient HUD Editor/);
++    assert.doesNotMatch(editor, /MERGECLIENT HUD STUDIO|HUD STUDIO/);
+     assert.doesNotMatch(editor, /DRAG TO POSITION/);
+   }
+ });
+@@ -57,7 +58,7 @@
+ test('combo tracking includes players and other living entities', () => {
+   for (const version of VERSIONS) {
+     const mod = source(version, 'MergeClientPvP.java');
+-    assert.match(mod, /target instanceof net\.minecraft\.world\.entity\.LivingEntity/);
++    assert.match(mod, /target instanceof LivingEntity/);
+     assert.match(mod, /hit\.getEntity\(\) instanceof net\.minecraft\.world\.entity\.LivingEntity/);
+   }
+ });
+@@ -83,3 +84,25 @@
+   assert.equal(fs.existsSync(path.join(ROOT,
+     'game-mod/src/main/resources/assets/mergeclient_pvp/textures/gui/mergeclient-icon.png')), true);
+ });
++
++test('26.x hit color outlines the last living entity with the selected RGB value', () => {
++  const mixin = fs.readFileSync(path.join(ROOT, 'compatibility/26-common/java/com/mergeclient/pvp/mixin/HitColorMixin.java'), 'utf8');
++  assert.match(mixin, /method = "isCurrentlyGlowing"[\s\S]*MergeClientPvP\.isHitColorTarget/);
++  assert.match(mixin, /method = "getTeamColor"[\s\S]*MergeClientPvP\.hitColor/);
++  for (const version of VERSIONS) {
++    const mod = source(version, 'MergeClientPvP.java');
++    assert.match(mod, /target instanceof LivingEntity living/);
++    assert.match(mod, /lastHitEntity = living/);
++    assert.match(mod, /lastHitEntityAge = player\.tickCount/);
++  }
++});
++
++test('26.x in-game account switcher writes a validated next-launch request', () => {
++  const screen = fs.readFileSync(path.join(ROOT, 'compatibility/26-common/java/com/mergeclient/pvp/AccountSwitcherScreen.java'), 'utf8');
++  assert.match(screen, /mergeclient-account-switch-request\.txt/);
++  assert.match(screen, /next launch/);
++  for (const version of VERSIONS) {
++    const menu = source(version, 'MergeMenuScreen.java');
++    assert.match(menu, /new AccountSwitcherScreen\(\)/);
++  }
++});
+diff -ruN mcbase/test/pvp-visual-regressions.test.js mcwork/test/pvp-visual-regressions.test.js
+--- mcbase/test/pvp-visual-regressions.test.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/test/pvp-visual-regressions.test.js	2026-12-23 15:05:16.008572492 +0000
+@@ -40,10 +40,17 @@
+     assert.match(hud, /"hud\.armor\.layout", "horizontal"/);
+     assert.match(hud, /int w = vertical \? 56 : 176, h = vertical \? pieces\.size\(\) \* 20 : 18/);
+     assert.doesNotMatch(hud, /\b[CLB] --\b/);
+-    assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 26, 3, 20/);
+-    assert.match(hud, /drawKey\(mc, draw, "left", [^,]+, 3, 25, 20/);
+-    assert.match(hud, /drawKey\(mc, draw, "back", [^,]+, 26, 25, 20/);
+-    assert.match(hud, /drawKey\(mc, draw, "right", [^,]+, 49, 25, 20/);
++    if (port.source.startsWith('compatibility/')) {
++      assert.match(hud, /drawKey\(mc, draw, options\.keyUp, 25, 0, 22/);
++      assert.match(hud, /drawKey\(mc, draw, options\.keyLeft, 0, 25, 22/);
++      assert.match(hud, /drawKey\(mc, draw, options\.keyDown, 25, 25, 22/);
++      assert.match(hud, /drawKey\(mc, draw, options\.keyRight, 50, 25, 22/);
++    } else {
++      assert.match(hud, /drawKey\(draw, options\.forwardKey, 25, 0, 22/);
++      assert.match(hud, /drawKey\(draw, options\.leftKey, 0, 25, 22/);
++      assert.match(hud, /drawKey\(draw, options\.backKey, 25, 25, 22/);
++      assert.match(hud, /drawKey\(draw, options\.rightKey, 50, 25, 22/);
++    }
+     assert.match(hud, /drawSpaceKey\(draw/);
+     assert.match(hud, /"hud\.keystrokes\.cps", true/);
+     assert.match(menu, /select\("Layout", "hud\.armor\.layout", "horizontal", "vertical"\)/);
+@@ -175,22 +182,28 @@
+   assert.doesNotMatch(title, /Gfx\.centered|MERGECLIENT/);
+ });
+ 
+-test('the transparent keystrokes layout retains aligned keys and readable live mouse CPS', () => {
++test('the rebuilt Keystrokes HUD uses conventional WASD, SPACE and mouse buttons with readable CPS', () => {
+   for (const port of PORTS) {
+     const hud = fs.readFileSync(path.join(ROOT, port.source, 'PvPHud.java'), 'utf8');
+-    assert.match(hud, /drawKey\(mc, draw, "forward", [^,]+, 26, 3, 20/);
+-    assert.match(hud, /drawKey\(mc, draw, "left", [^,]+, 3, 25, 20/);
+-    assert.match(hud, /drawKey\(mc, draw, "back", [^,]+, 26, 25, 20/);
+-    assert.match(hud, /drawKey\(mc, draw, "right", [^,]+, 49, 25, 20/);
+-    assert.match(hud, /drawSpaceKey\(draw/);
+-    assert.match(hud, /String cps = MergeClientPvP\.cps\(button\) \+ " CPS"/);
+-    assert.match(hud, /Gfx\.text\(draw, cps, x \+ 31, y \+ 8/);
+-    assert.match(hud, /Gfx\.round\(draw, x, y, size, size, 4, border\)/);
+-    assert.match(hud, /Gfx\.round\(draw, 3, 48, 66, 17, 4/);
+-    assert.match(hud, /Gfx\.round\(draw, x, y, 64, 24, 4/);
+-    assert.doesNotMatch(hud, /drawFlatKey/);
+-    assert.doesNotMatch(hud, /"keycap"\.equals/);
+-    assert.match(hud, /text_color", 0xFFE9E5EF/);
++    if (port.source.startsWith('compatibility/')) {
++      assert.match(hud, /drawKey\(mc, draw, options\.keyUp, 25, 0, 22/);
++      assert.match(hud, /drawKey\(mc, draw, options\.keyLeft, 0, 25, 22/);
++      assert.match(hud, /drawKey\(mc, draw, options\.keyDown, 25, 25, 22/);
++      assert.match(hud, /drawKey\(mc, draw, options\.keyRight, 50, 25, 22/);
++      assert.match(hud, /options\.keyJump/);
++    } else {
++      assert.match(hud, /drawKey\(draw, options\.forwardKey, 25, 0, 22/);
++      assert.match(hud, /drawKey\(draw, options\.leftKey, 0, 25, 22/);
++      assert.match(hud, /drawKey\(draw, options\.backKey, 25, 25, 22/);
++      assert.match(hud, /drawKey\(draw, options\.rightKey, 50, 25, 22/);
++      assert.match(hud, /options\.jumpKey/);
++    }
++    assert.match(hud, /drawSpaceKey/);
++    assert.match(hud, /drawMouseButton/);
++    assert.match(hud, /MergeClientPvP\.cps\(button\) \+ " CPS"/);
++    assert.match(hud, /draw\.fill\(x, y, x \+ size, y \+ size, border\)/);
++    assert.match(hud, /draw\.fill\(x, y, x \+ 64, y \+ 24, border\)/);
++    assert.doesNotMatch(hud, /drawFlatKey|keycap/);
+   }
+ });
+ 
+diff -ruN mcbase/test/ui-1.1.test.js mcwork/test/ui-1.1.test.js
+--- mcbase/test/ui-1.1.test.js	2026-12-20 07:31:06.000000000 +0000
++++ mcwork/test/ui-1.1.test.js	2026-12-23 15:08:51.149936280 +0000
+@@ -61,7 +61,7 @@
+ });
+ 
+ test('patch notes and app version have safe local fallbacks', () => {
+-  assert.match(renderer, /FALLBACK_APP_VERSION='1\.1\.14'/);
++  assert.match(renderer, /FALLBACK_APP_VERSION='1\.1\.15'/);
+   assert.match(renderer, /renderPatchNotes\(fallbackNotes,FALLBACK_APP_VERSION\)/);
+   assert.match(main, /require\('\.\.\/package\.json'\)\.version/);
+ });
+@@ -115,7 +115,7 @@
+   assert.match(navbar, /font-family: Inter/);
+   assert.match(navbar, /font-display: swap/);
+   assert.match(navbar, /mask-image: url\("data:image\/svg\+xml/);
+-  for (const page of ['play', 'pvp', 'mods', 'packs', 'versions', 'accounts', 'settings']) {
++  for (const page of ['play', 'mods', 'packs', 'versions', 'accounts', 'settings']) {
+     assert.match(navbar, new RegExp(`\\.tab\\[data-page="${page}"\\]::before`));
+   }
+   assert.match(navbar, /@media \(max-width: 850px\)/);
+@@ -126,7 +126,7 @@
+   const nav = html.match(/<nav class="tabs"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+   assert.ok(nav, 'Main navigation must exist');
+   const buttons = [...nav.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)];
+-  assert.equal(buttons.length, 7, 'Each navigation page must have one button');
++  assert.equal(buttons.length, 6, 'Each remaining navigation page must have one button');
+   for (const [, contents] of buttons) {
+     assert.match(contents, /^<span>[^<]+<\/span>$/, 'Navigation item must contain only its text label; CSS supplies its sole icon');
+   }

@@ -1,0 +1,753 @@
+diff --git a/compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java b/compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java
+index d138084..c2189cd 100644
+--- a/compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java
++++ b/compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java
+@@ -1,17 +1,19 @@
+ package com.mergeclient.pvp;
+ 
++/** Converts Minecraft's 0..20 saturation value into a thin per-food-icon marker. */
+ public final class SaturationMeter {
+     private SaturationMeter() {}
+ 
+     public static int indicatorWidth(float saturation, int iconIndex) {
+-        return indicatorWidth(saturation, iconIndex, 100);
+-    }
+-
+-    public static int indicatorWidth(float saturation, int iconIndex, int hudScalePercent) {
+         if (iconIndex < 0 || iconIndex >= 10) return 0;
+         float clamped = Math.max(0.0f, Math.min(20.0f, saturation));
++        // Icon zero is the rightmost food icon; each icon represents two saturation points.
+         float points = Math.max(0.0f, Math.min(2.0f, clamped - iconIndex * 2.0f));
+-        float scale = Math.max(25, Math.min(200, hudScalePercent)) / 100.0f;
+-        return Math.min(7, Math.round(points * 3.5f * scale));
++        return Math.min(7, Math.round(points * 3.5f));
++    }
++
++    /** Kept for source compatibility; vanilla food icons do not use the custom HUD scale. */
++    public static int indicatorWidth(float saturation, int iconIndex, int ignoredHudScalePercent) {
++        return indicatorWidth(saturation, iconIndex);
+     }
+ }
+diff --git a/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java b/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
+index 21b2f3b..8c5eb89 100644
+--- a/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -32,6 +32,8 @@ public final class HudEditorScreen extends Screen {
+     private String dragging = null;
+     private String selected = "keys";
+     private int offsetX, offsetY;
++    // MouseButtonEvent retains the press position; accumulate the drag deltas to track the live cursor.
++    private double dragPointerX, dragPointerY;
+ 
+     public HudEditorScreen() { super(Component.literal("MergeClient HUD Editor")); }
+ 
+@@ -188,9 +190,10 @@ public final class HudEditorScreen extends Screen {
+                 int index = (int) (my - panelY - header) / rowH;
+                 HudOption option = HUD_OPTIONS.get(index);
+                 selected = option.id();
+-                if (mx >= panelX + panelW - 30)
+-                    MergeClientPvP.setEnabled(option.key(),
+-                            !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
++                // The whole option row is the hit target, not only the tiny visual switch.
++                // This makes the ON/OFF control reliable at every GUI scale.
++                MergeClientPvP.setEnabled(option.key(),
++                        !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                 return true;
+             }
+             int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
+@@ -212,6 +215,8 @@ public final class HudEditorScreen extends Screen {
+                     dragging = e.id();
+                     offsetX = (int) mx - e.x();
+                     offsetY = (int) my - e.y();
++                    dragPointerX = mx;
++                    dragPointerY = my;
+                     return true;
+                 }
+             }
+@@ -220,8 +225,12 @@ public final class HudEditorScreen extends Screen {
+     }
+ 
+     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+-        double mx = event.x(), my = event.y();
+         if (dragging != null) {
++            // In this API event.x()/y() retain the original button-press position.
++            // dx/dy are incremental movement since the previous drag callback.
++            dragPointerX += dx;
++            dragPointerY += dy;
++            double mx = dragPointerX, my = dragPointerY;
+             PvPHud.Element selected = elements().stream().filter(e -> e.id().equals(dragging)).findFirst().orElse(null);
+             if (selected == null) return true;
+             int[] position = HudScale.dragPosition((int) mx, (int) my, offsetX, offsetY,
+@@ -235,6 +244,8 @@ public final class HudEditorScreen extends Screen {
+ 
+     @Override public boolean mouseReleased(MouseButtonEvent event) {
+         dragging = null;
++        dragPointerX = dragPointerY = 0;
++        dragPointerX = dragPointerY = 0;
+         MergeClientPvP.saveConfig();
+         return super.mouseReleased(event);
+     }
+diff --git a/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java b/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
+index 701b839..7ef9e4f 100644
+--- a/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -93,6 +93,8 @@ public final class MergeMenuScreen extends Screen {
+             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
+             slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
+ 
++    private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()
++            .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();
+     private static final int[] UI_PALETTE = {
+             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
+             0xFFAD75F0, 0xFFE0B7FF, 0xFF6741A5, 0xFFF2F3F5
+@@ -592,17 +594,24 @@ public final class MergeMenuScreen extends Screen {
+     }
+ 
+     private void drawCardDescription(GuiGraphicsExtractor c, String description, int x, int y, int maxWidth) {
++        final float descriptionScale = 1.10f;
++        int wrapWidth = Math.max(24, (int) (maxWidth / descriptionScale));
+         String first = "", second = "";
+         for (String word : description.split("\\s+")) {
+             String next = first.isEmpty() ? word : first + " " + word;
+-            if (tw(next) <= maxWidth) {
+-                first = next;
+-            } else {
+-                second = second.isEmpty() ? word : second + " " + word;
+-            }
++            if (tw(next) <= wrapWidth) first = next;
++            else second = second.isEmpty() ? word : second + " " + word;
++        }
++        var matrices = c.pose();
++        RenderCompat.push(matrices);
++        try {
++            RenderCompat.translate(matrices, x, y, 0f);
++            RenderCompat.scale(matrices, descriptionScale, descriptionScale, 1f);
++            if (!first.isEmpty()) text(c, ellipsize(first, wrapWidth), 0, 0, DIM, false);
++            if (!second.isEmpty()) text(c, ellipsize(second, wrapWidth), 0, 9, DIM, false);
++        } finally {
++            RenderCompat.pop(matrices);
+         }
+-        text(c, ellipsize(first, maxWidth), x, y, DIM, false);
+-        if (!second.isEmpty()) text(c, ellipsize(second, maxWidth), x, y + 10, DIM, false);
+     }
+ 
+     private void drawModSettings(GuiGraphicsExtractor c, int mx, int my) {
+@@ -645,7 +654,7 @@ public final class MergeMenuScreen extends Screen {
+             boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
+             float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
+             rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
+-            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 126 : 145);
++            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 174 : 145);
+             text(c, ellipsize(s.label(), labelSpace), x0 + 9, y + 8, TXT, false);
+             int right = x1 - 10;
+             if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
+@@ -699,11 +708,11 @@ public final class MergeMenuScreen extends Screen {
+ 
+     private void drawColorRow(GuiGraphicsExtractor c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
+         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
+-        int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())
+-                ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
++        int[] pal = "ui.accent".equals(s.key()) ? THEME_ACCENTS
++                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+                 ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
+                 : MergeClientPvP.PALETTE;
+-        int size = 11, gap = 3;
++        int size = 10, gap = 3;
+         int start = right - (pal.length * (size + gap) - gap);
+         for (int i = 0; i < pal.length; i++) {
+             int sx = start + i * (size + gap), sy = y + 6;
+diff --git a/compatibility/26.1/java/com/mergeclient/pvp/mixin/InGameHudMixin.java b/compatibility/26.1/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+index 7b01d00..a109c12 100644
+--- a/compatibility/26.1/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+@@ -32,10 +32,10 @@ public class InGameHudMixin {
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
+         for (int i = 0; i < 10; i++) {
+-            int width = SaturationMeter.indicatorWidth(saturation, i, PvPHud.hudScale());
++            int width = SaturationMeter.indicatorWidth(saturation, i);
+             if (width <= 0) continue;
+             int left = right - i * 8 - 9;
+-            context.fill(left + 1, top + 9, left + 1 + width, top + 10, 0xD4C89A42);
++            context.fill(left + 1, top + 7, left + 1 + width, top + 8, 0xB8D6A43A);
+         }
+     }
+ 
+diff --git a/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java b/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
+index 0e51b90..474aa32 100644
+--- a/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -32,6 +32,8 @@ public final class HudEditorScreen extends Screen {
+     private String dragging = null;
+     private String selected = "keys";
+     private int offsetX, offsetY;
++    // MouseButtonEvent retains the press position; accumulate the drag deltas to track the live cursor.
++    private double dragPointerX, dragPointerY;
+ 
+     public HudEditorScreen() { super(Component.literal("MergeClient HUD Editor")); }
+ 
+@@ -188,9 +190,10 @@ public final class HudEditorScreen extends Screen {
+                 int index = (int) (my - panelY - header) / rowH;
+                 HudOption option = HUD_OPTIONS.get(index);
+                 selected = option.id();
+-                if (mx >= panelX + panelW - 30)
+-                    MergeClientPvP.setEnabled(option.key(),
+-                            !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
++                // The whole option row is the hit target, not only the tiny visual switch.
++                // This makes the ON/OFF control reliable at every GUI scale.
++                MergeClientPvP.setEnabled(option.key(),
++                        !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                 return true;
+             }
+             int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
+@@ -212,6 +215,8 @@ public final class HudEditorScreen extends Screen {
+                     dragging = e.id();
+                     offsetX = (int) mx - e.x();
+                     offsetY = (int) my - e.y();
++                    dragPointerX = mx;
++                    dragPointerY = my;
+                     return true;
+                 }
+             }
+@@ -220,8 +225,12 @@ public final class HudEditorScreen extends Screen {
+     }
+ 
+     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+-        double mx = event.x(), my = event.y();
+         if (dragging != null) {
++            // In this API event.x()/y() retain the original button-press position.
++            // dx/dy are incremental movement since the previous drag callback.
++            dragPointerX += dx;
++            dragPointerY += dy;
++            double mx = dragPointerX, my = dragPointerY;
+             PvPHud.Element selected = elements().stream().filter(e -> e.id().equals(dragging)).findFirst().orElse(null);
+             if (selected == null) return true;
+             int[] position = HudScale.dragPosition((int) mx, (int) my, offsetX, offsetY,
+@@ -235,6 +244,8 @@ public final class HudEditorScreen extends Screen {
+ 
+     @Override public boolean mouseReleased(MouseButtonEvent event) {
+         dragging = null;
++        dragPointerX = dragPointerY = 0;
++        dragPointerX = dragPointerY = 0;
+         MergeClientPvP.saveConfig();
+         return super.mouseReleased(event);
+     }
+diff --git a/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java b/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
+index 4782718..4489f79 100644
+--- a/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -93,6 +93,8 @@ public final class MergeMenuScreen extends Screen {
+             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
+             slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
+ 
++    private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()
++            .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();
+     private static final int[] UI_PALETTE = {
+             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
+             0xFFAD75F0, 0xFFE0B7FF, 0xFF6741A5, 0xFFF2F3F5
+@@ -609,17 +611,24 @@ public final class MergeMenuScreen extends Screen {
+     }
+ 
+     private void drawCardDescription(GuiGraphicsExtractor c, String description, int x, int y, int maxWidth) {
++        final float descriptionScale = 1.10f;
++        int wrapWidth = Math.max(24, (int) (maxWidth / descriptionScale));
+         String first = "", second = "";
+         for (String word : description.split("\\s+")) {
+             String next = first.isEmpty() ? word : first + " " + word;
+-            if (tw(next) <= maxWidth) {
+-                first = next;
+-            } else {
+-                second = second.isEmpty() ? word : second + " " + word;
+-            }
++            if (tw(next) <= wrapWidth) first = next;
++            else second = second.isEmpty() ? word : second + " " + word;
++        }
++        var matrices = c.pose();
++        RenderCompat.push(matrices);
++        try {
++            RenderCompat.translate(matrices, x, y, 0f);
++            RenderCompat.scale(matrices, descriptionScale, descriptionScale, 1f);
++            if (!first.isEmpty()) text(c, ellipsize(first, wrapWidth), 0, 0, DIM, false);
++            if (!second.isEmpty()) text(c, ellipsize(second, wrapWidth), 0, 9, DIM, false);
++        } finally {
++            RenderCompat.pop(matrices);
+         }
+-        text(c, ellipsize(first, maxWidth), x, y, DIM, false);
+-        if (!second.isEmpty()) text(c, ellipsize(second, maxWidth), x, y + 10, DIM, false);
+     }
+ 
+     private void drawModSettings(GuiGraphicsExtractor c, int mx, int my) {
+@@ -662,7 +671,7 @@ public final class MergeMenuScreen extends Screen {
+             boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
+             float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
+             rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
+-            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 126 : 145);
++            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 174 : 145);
+             text(c, ellipsize(s.label(), labelSpace), x0 + 9, y + 8, TXT, false);
+             int right = x1 - 10;
+             if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
+@@ -716,11 +725,11 @@ public final class MergeMenuScreen extends Screen {
+ 
+     private void drawColorRow(GuiGraphicsExtractor c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
+         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
+-        int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())
+-                ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
++        int[] pal = "ui.accent".equals(s.key()) ? THEME_ACCENTS
++                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+                 ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
+                 : MergeClientPvP.PALETTE;
+-        int size = 11, gap = 3;
++        int size = 10, gap = 3;
+         int start = right - (pal.length * (size + gap) - gap);
+         for (int i = 0; i < pal.length; i++) {
+             int sx = start + i * (size + gap), sy = y + 6;
+diff --git a/compatibility/26.2/java/com/mergeclient/pvp/mixin/InGameHudMixin.java b/compatibility/26.2/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+index 05079e3..c2a1007 100644
+--- a/compatibility/26.2/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+@@ -33,10 +33,10 @@ public class InGameHudMixin {
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
+         for (int i = 0; i < 10; i++) {
+-            int width = SaturationMeter.indicatorWidth(saturation, i, PvPHud.hudScale());
++            int width = SaturationMeter.indicatorWidth(saturation, i);
+             if (width <= 0) continue;
+             int left = right - i * 8 - 9;
+-            context.fill(left + 1, top + 9, left + 1 + width, top + 10, 0xD4C89A42);
++            context.fill(left + 1, top + 7, left + 1 + width, top + 8, 0xB8D6A43A);
+         }
+     }
+ 
+diff --git a/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java b/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
+index 0e51b90..474aa32 100644
+--- a/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -32,6 +32,8 @@ public final class HudEditorScreen extends Screen {
+     private String dragging = null;
+     private String selected = "keys";
+     private int offsetX, offsetY;
++    // MouseButtonEvent retains the press position; accumulate the drag deltas to track the live cursor.
++    private double dragPointerX, dragPointerY;
+ 
+     public HudEditorScreen() { super(Component.literal("MergeClient HUD Editor")); }
+ 
+@@ -188,9 +190,10 @@ public final class HudEditorScreen extends Screen {
+                 int index = (int) (my - panelY - header) / rowH;
+                 HudOption option = HUD_OPTIONS.get(index);
+                 selected = option.id();
+-                if (mx >= panelX + panelW - 30)
+-                    MergeClientPvP.setEnabled(option.key(),
+-                            !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
++                // The whole option row is the hit target, not only the tiny visual switch.
++                // This makes the ON/OFF control reliable at every GUI scale.
++                MergeClientPvP.setEnabled(option.key(),
++                        !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                 return true;
+             }
+             int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
+@@ -212,6 +215,8 @@ public final class HudEditorScreen extends Screen {
+                     dragging = e.id();
+                     offsetX = (int) mx - e.x();
+                     offsetY = (int) my - e.y();
++                    dragPointerX = mx;
++                    dragPointerY = my;
+                     return true;
+                 }
+             }
+@@ -220,8 +225,12 @@ public final class HudEditorScreen extends Screen {
+     }
+ 
+     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+-        double mx = event.x(), my = event.y();
+         if (dragging != null) {
++            // In this API event.x()/y() retain the original button-press position.
++            // dx/dy are incremental movement since the previous drag callback.
++            dragPointerX += dx;
++            dragPointerY += dy;
++            double mx = dragPointerX, my = dragPointerY;
+             PvPHud.Element selected = elements().stream().filter(e -> e.id().equals(dragging)).findFirst().orElse(null);
+             if (selected == null) return true;
+             int[] position = HudScale.dragPosition((int) mx, (int) my, offsetX, offsetY,
+@@ -235,6 +244,8 @@ public final class HudEditorScreen extends Screen {
+ 
+     @Override public boolean mouseReleased(MouseButtonEvent event) {
+         dragging = null;
++        dragPointerX = dragPointerY = 0;
++        dragPointerX = dragPointerY = 0;
+         MergeClientPvP.saveConfig();
+         return super.mouseReleased(event);
+     }
+diff --git a/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java b/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
+index e357abd..ab1669d 100644
+--- a/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -93,6 +93,8 @@ public final class MergeMenuScreen extends Screen {
+             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
+             slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
+ 
++    private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()
++            .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();
+     private static final int[] UI_PALETTE = {
+             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
+             0xFFAD75F0, 0xFFE0B7FF, 0xFF6741A5, 0xFFF2F3F5
+@@ -687,17 +689,24 @@ public final class MergeMenuScreen extends Screen {
+     }
+ 
+     private void drawCardDescription(GuiGraphicsExtractor c, String description, int x, int y, int maxWidth) {
++        final float descriptionScale = 1.10f;
++        int wrapWidth = Math.max(24, (int) (maxWidth / descriptionScale));
+         String first = "", second = "";
+         for (String word : description.split("\\s+")) {
+             String next = first.isEmpty() ? word : first + " " + word;
+-            if (tw(next) <= maxWidth) {
+-                first = next;
+-            } else {
+-                second = second.isEmpty() ? word : second + " " + word;
+-            }
++            if (tw(next) <= wrapWidth) first = next;
++            else second = second.isEmpty() ? word : second + " " + word;
++        }
++        var matrices = c.pose();
++        RenderCompat.push(matrices);
++        try {
++            RenderCompat.translate(matrices, x, y, 0f);
++            RenderCompat.scale(matrices, descriptionScale, descriptionScale, 1f);
++            if (!first.isEmpty()) text(c, ellipsize(first, wrapWidth), 0, 0, DIM, false);
++            if (!second.isEmpty()) text(c, ellipsize(second, wrapWidth), 0, 9, DIM, false);
++        } finally {
++            RenderCompat.pop(matrices);
+         }
+-        text(c, ellipsize(first, maxWidth), x, y, DIM, false);
+-        if (!second.isEmpty()) text(c, ellipsize(second, maxWidth), x, y + 10, DIM, false);
+     }
+ 
+     private void drawModSettings(GuiGraphicsExtractor c, int mx, int my) {
+@@ -740,7 +749,7 @@ public final class MergeMenuScreen extends Screen {
+             boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
+             float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
+             rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
+-            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 126 : 145);
++            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 174 : 145);
+             text(c, ellipsize(s.label(), labelSpace), x0 + 9, y + 8, TXT, false);
+             int right = x1 - 10;
+             if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
+@@ -794,11 +803,11 @@ public final class MergeMenuScreen extends Screen {
+ 
+     private void drawColorRow(GuiGraphicsExtractor c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
+         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
+-        int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())
+-                ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
++        int[] pal = "ui.accent".equals(s.key()) ? THEME_ACCENTS
++                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+                 ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
+                 : MergeClientPvP.PALETTE;
+-        int size = 11, gap = 3;
++        int size = 10, gap = 3;
+         int start = right - (pal.length * (size + gap) - gap);
+         for (int i = 0; i < pal.length; i++) {
+             int sx = start + i * (size + gap), sy = y + 6;
+diff --git a/compatibility/26.3/java/com/mergeclient/pvp/mixin/InGameHudMixin.java b/compatibility/26.3/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+index 05079e3..c2a1007 100644
+--- a/compatibility/26.3/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+@@ -33,10 +33,10 @@ public class InGameHudMixin {
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getFoodData().getSaturationLevel()));
+         for (int i = 0; i < 10; i++) {
+-            int width = SaturationMeter.indicatorWidth(saturation, i, PvPHud.hudScale());
++            int width = SaturationMeter.indicatorWidth(saturation, i);
+             if (width <= 0) continue;
+             int left = right - i * 8 - 9;
+-            context.fill(left + 1, top + 9, left + 1 + width, top + 10, 0xD4C89A42);
++            context.fill(left + 1, top + 7, left + 1 + width, top + 8, 0xB8D6A43A);
+         }
+     }
+ 
+diff --git a/game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java b/game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java
+index 3770f8d..26084cd 100644
+--- a/game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -185,9 +185,10 @@ public final class HudEditorScreen extends Screen {
+                 int index = (int) (my - panelY - header) / rowH;
+                 HudOption option = HUD_OPTIONS.get(index);
+                 selected = option.id();
+-                if (mx >= panelX + panelW - 30)
+-                    MergeClientPvP.setEnabled(option.key(),
+-                            !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
++                // The whole option row is the hit target, not only the tiny visual switch.
++                // This keeps the toggle responsive across screen sizes and GUI scales.
++                MergeClientPvP.setEnabled(option.key(),
++                        !MergeClientPvP.enabled(option.key(), option.enabledByDefault()));
+                 return true;
+             }
+             int scaleY = panelY + header + HUD_OPTIONS.size() * rowH + 6;
+diff --git a/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java b/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
+index b10bee6..4c8327d 100644
+--- a/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -93,6 +93,8 @@ public final class MergeMenuScreen extends Screen {
+             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
+             slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
+ 
++    private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()
++            .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();
+     private static final int[] UI_PALETTE = {
+             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
+             0xFFAD75F0, 0xFFE0B7FF, 0xFF6741A5, 0xFFF2F3F5
+@@ -596,17 +598,24 @@ public final class MergeMenuScreen extends Screen {
+     }
+ 
+     private void drawCardDescription(DrawContext c, String description, int x, int y, int maxWidth) {
++        final float descriptionScale = 1.10f;
++        int wrapWidth = Math.max(24, (int) (maxWidth / descriptionScale));
+         String first = "", second = "";
+         for (String word : description.split("\\s+")) {
+             String next = first.isEmpty() ? word : first + " " + word;
+-            if (tw(next) <= maxWidth) {
+-                first = next;
+-            } else {
+-                second = second.isEmpty() ? word : second + " " + word;
+-            }
++            if (tw(next) <= wrapWidth) first = next;
++            else second = second.isEmpty() ? word : second + " " + word;
++        }
++        var matrices = c.getMatrices();
++        RenderCompat.push(matrices);
++        try {
++            RenderCompat.translate(matrices, x, y, 0f);
++            RenderCompat.scale(matrices, descriptionScale, descriptionScale, 1f);
++            if (!first.isEmpty()) text(c, ellipsize(first, wrapWidth), 0, 0, DIM, false);
++            if (!second.isEmpty()) text(c, ellipsize(second, wrapWidth), 0, 9, DIM, false);
++        } finally {
++            RenderCompat.pop(matrices);
+         }
+-        text(c, ellipsize(first, maxWidth), x, y, DIM, false);
+-        if (!second.isEmpty()) text(c, ellipsize(second, maxWidth), x, y + 10, DIM, false);
+     }
+ 
+     private void drawModSettings(DrawContext c, int mx, int my) {
+@@ -649,7 +658,7 @@ public final class MergeMenuScreen extends Screen {
+             boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
+             float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
+             rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
+-            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 126 : 145);
++            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 174 : 145);
+             text(c, ellipsize(s.label(), labelSpace), x0 + 9, y + 8, TXT, false);
+             int right = x1 - 10;
+             if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
+@@ -703,11 +712,11 @@ public final class MergeMenuScreen extends Screen {
+ 
+     private void drawColorRow(DrawContext c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
+         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
+-        int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())
+-                ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
++        int[] pal = "ui.accent".equals(s.key()) ? THEME_ACCENTS
++                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+                 ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
+                 : MergeClientPvP.PALETTE;
+-        int size = 11, gap = 3;
++        int size = 10, gap = 3;
+         int start = right - (pal.length * (size + gap) - gap);
+         for (int i = 0; i < pal.length; i++) {
+             int sx = start + i * (size + gap), sy = y + 6;
+diff --git a/game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java b/game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java
+index d138084..c2189cd 100644
+--- a/game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java
+@@ -1,17 +1,19 @@
+ package com.mergeclient.pvp;
+ 
++/** Converts Minecraft's 0..20 saturation value into a thin per-food-icon marker. */
+ public final class SaturationMeter {
+     private SaturationMeter() {}
+ 
+     public static int indicatorWidth(float saturation, int iconIndex) {
+-        return indicatorWidth(saturation, iconIndex, 100);
+-    }
+-
+-    public static int indicatorWidth(float saturation, int iconIndex, int hudScalePercent) {
+         if (iconIndex < 0 || iconIndex >= 10) return 0;
+         float clamped = Math.max(0.0f, Math.min(20.0f, saturation));
++        // Icon zero is the rightmost food icon; each icon represents two saturation points.
+         float points = Math.max(0.0f, Math.min(2.0f, clamped - iconIndex * 2.0f));
+-        float scale = Math.max(25, Math.min(200, hudScalePercent)) / 100.0f;
+-        return Math.min(7, Math.round(points * 3.5f * scale));
++        return Math.min(7, Math.round(points * 3.5f));
++    }
++
++    /** Kept for source compatibility; vanilla food icons do not use the custom HUD scale. */
++    public static int indicatorWidth(float saturation, int iconIndex, int ignoredHudScalePercent) {
++        return indicatorWidth(saturation, iconIndex);
+     }
+ }
+diff --git a/game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java b/game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+index 39477c2..48ac43a 100644
+--- a/game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java
+@@ -31,10 +31,10 @@ public class InGameHudMixin {
+         if (!MergeClientPvP.enabled("hud.saturation", true)) return;
+         float saturation = Math.max(0.0f, Math.min(20.0f, player.getHungerManager().getSaturationLevel()));
+         for (int i = 0; i < 10; i++) {
+-            int width = SaturationMeter.indicatorWidth(saturation, i, PvPHud.hudScale());
++            int width = SaturationMeter.indicatorWidth(saturation, i);
+             if (width <= 0) continue;
+             int left = right - i * 8 - 9;
+-            context.fill(left + 1, top + 9, left + 1 + width, top + 10, 0xD4C89A42);
++            context.fill(left + 1, top + 7, left + 1 + width, top + 8, 0xB8D6A43A);
+         }
+     }
+ 
+diff --git a/test/fixtures/SaturationMeterHarness.java b/test/fixtures/SaturationMeterHarness.java
+index 866e7b5..4dd4694 100644
+--- a/test/fixtures/SaturationMeterHarness.java
++++ b/test/fixtures/SaturationMeterHarness.java
+@@ -7,8 +7,8 @@ public final class SaturationMeterHarness {
+         check(SaturationMeter.indicatorWidth(0.5f, 0) == 2, "Partial saturation rounds to visible pixels");
+         check(SaturationMeter.indicatorWidth(1.0f, 0) == 4, "One saturation point");
+         check(SaturationMeter.indicatorWidth(2.0f, 0) == 7, "One full food icon");
+-        check(SaturationMeter.indicatorWidth(2.0f, 0, 65) == 5, "Global HUD scale applies to saturation");
+-        check(SaturationMeter.indicatorWidth(2.0f, 0, 200) == 7, "Saturation remains within native icon bounds");
++        check(SaturationMeter.indicatorWidth(2.0f, 0, 65) == 7, "Vanilla food marker ignores custom HUD scaling");
++        check(SaturationMeter.indicatorWidth(2.0f, 0, 200) == 7, "Marker stays within native food icon bounds");
+         check(SaturationMeter.indicatorWidth(2.5f, 1) == 2, "Fractional saturation advances to the next icon");
+         check(SaturationMeter.indicatorWidth(2.0f, 1) == 0, "Saturation is assigned to the rightmost icon first");
+         check(SaturationMeter.indicatorWidth(20.0f, 9) == 7, "Maximum saturation fills all ten indicators");
+diff --git a/test/hud-editor-input-and-menu-polish.test.js b/test/hud-editor-input-and-menu-polish.test.js
+new file mode 100644
+index 0000000..77a5c66
+--- /dev/null
++++ b/test/hud-editor-input-and-menu-polish.test.js
+@@ -0,0 +1,40 @@
++'use strict';
++
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++
++const ROOT = path.resolve(__dirname, '..');
++const VERSIONS = ['26.1', '26.2', '26.3'];
++const MENU_PORTS = [
++  'game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java',
++  ...VERSIONS.map(v => `compatibility/${v}/java/com/mergeclient/pvp/MergeMenuScreen.java`)
++];
++
++test('26.x HUD editor accumulates live pointer displacement from the original press', () => {
++  for (const version of VERSIONS) {
++    const source = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/HudEditorScreen.java`), 'utf8');
++    assert.match(source, /mouseDragged\(MouseButtonEvent event, double dx, double dy\)[\s\S]*?dragPointerX \+= dx;\s*dragPointerY \+= dy;/);
++    assert.match(source, /offsetX\s*=\s*\(int\)\s*mx\s*-\s*e\.x\(\)/);
++    assert.match(source, /offsetY\s*=\s*\(int\)\s*my\s*-\s*e\.y\(\)/);
++  }
++});
++
++test('accent picker exposes the twelve actual theme accents in every menu port', () => {
++  for (const file of MENU_PORTS) {
++    const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
++    assert.match(source, /THEME_ACCENTS\s*=\s*MenuPalette\.NAMES\.stream\(\)[\s\S]*MenuPalette\.forName\(name\)\.accent\(\)/);
++    assert.match(source, /"ui\.accent"\.equals\(s\.key\(\)\)\s*\?\s*THEME_ACCENTS/);
++    assert.match(source, /int size = 10, gap = 3/);
++    assert.match(source, /s\.type\(\) == T_COLOR \? 174/);
++  }
++});
++
++test('module descriptions are rendered 10 percent larger in every menu port', () => {
++  for (const file of MENU_PORTS) {
++    const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
++    assert.match(source, /descriptionScale\s*=\s*1\.10f/);
++    assert.match(source, /RenderCompat\.scale\(matrices, descriptionScale, descriptionScale, 1f\)/);
++  }
++});
+diff --git a/test/hud-editor-interaction-saturation.test.js b/test/hud-editor-interaction-saturation.test.js
+new file mode 100644
+index 0000000..a8981cd
+--- /dev/null
++++ b/test/hud-editor-interaction-saturation.test.js
+@@ -0,0 +1,42 @@
++'use strict';
++
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++
++const ROOT = path.resolve(__dirname, '..');
++const EDITORS = [
++  'game-mod/src/main/java/com/mergeclient/pvp/HudEditorScreen.java',
++  ...['26.1', '26.2', '26.3'].map(v => `compatibility/${v}/java/com/mergeclient/pvp/HudEditorScreen.java`)
++];
++
++test('every HUD editor toggles modules when any part of the row is clicked', () => {
++  for (const relative of EDITORS) {
++    const source = fs.readFileSync(path.join(ROOT, relative), 'utf8');
++    const click = source.slice(source.indexOf('mouseClicked('), source.indexOf('mouseDragged('));
++    assert.match(click, /if \(mx >= panelX \+ 6 && mx < panelX \+ panelW - 6/);
++    assert.match(click, /MergeClientPvP\.setEnabled\(option\.key\(\),\s*!MergeClientPvP\.enabled\(option\.key\(\), option\.enabledByDefault\(\)\)\)/);
++    assert.doesNotMatch(click, /if \(mx >= panelX \+ panelW - 30\)/);
++  }
++});
++
++test('saturation is a scale-independent one-pixel gold marker inside each vanilla food icon', () => {
++  for (const relative of [
++    'game-mod/src/main/java/com/mergeclient/pvp/SaturationMeter.java',
++    'compatibility/26-common/java/com/mergeclient/pvp/SaturationMeter.java'
++  ]) {
++    const meter = fs.readFileSync(path.join(ROOT, relative), 'utf8');
++    assert.match(meter, /return Math\.min\(7, Math\.round\(points \* 3\.5f\)\)/);
++    assert.match(meter, /ignoredHudScalePercent/);
++  }
++  const mixins = [
++    'game-mod/src/main/java/com/mergeclient/pvp/mixin/InGameHudMixin.java',
++    ...['26.1', '26.2', '26.3'].map(v => `compatibility/${v}/java/com/mergeclient/pvp/mixin/InGameHudMixin.java`)
++  ];
++  for (const relative of mixins) {
++    const source = fs.readFileSync(path.join(ROOT, relative), 'utf8');
++    assert.match(source, /SaturationMeter\.indicatorWidth\(saturation, i\)/);
++    assert.match(source, /top \+ 7,[\s\S]{0,60}top \+ 8, 0xB8D6A43A/);
++  }
++});
+diff --git a/test/hud-rendering.test.js b/test/hud-rendering.test.js
+index 15efa62..168985f 100644
+--- a/test/hud-rendering.test.js
++++ b/test/hud-rendering.test.js
+@@ -195,11 +195,11 @@ test('1.21.9+ Click-based menu routes forward inverse-scaled coordinates to vani
+   assert.ok(build.includes('RenderCompat.drawBorder(c, selectedElement.x() - 2, selectedElement.y() - 2,'));
+ });
+ 
+-test('saturation overlay draws a thin gold marker below each hunger icon', () => {
++test('saturation overlay draws a thin gold marker inside each hunger icon', () => {
+   for (const port of PORTS) {
+     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
+-    assert.ok(mixin.includes('SaturationMeter.indicatorWidth(saturation, i, PvPHud.hudScale())'));
+-    assert.ok(mixin.includes('top + 9, left + 1 + width, top + 10'));
++    assert.ok(mixin.includes('SaturationMeter.indicatorWidth(saturation, i)'));
++    assert.ok(mixin.includes('top + 7, left + 1 + width, top + 8'));
+     assert.ok(!mixin.includes('iconRight'));
+     assert.ok(!mixin.includes('bottom - fillHeight'));
+   }
+diff --git a/test/pvp-visual-regressions.test.js b/test/pvp-visual-regressions.test.js
+index 18f7cb8..e135b03 100644
+--- a/test/pvp-visual-regressions.test.js
++++ b/test/pvp-visual-regressions.test.js
+@@ -56,7 +56,7 @@ test('armor layout and keystrokes controls are configurable on every port', () =
+   }
+ });
+ 
+-test('saturation is a scaled one-pixel marker outside the vanilla hunger sprites', () => {
++test('saturation is a scale-independent one-pixel marker inside the vanilla hunger sprites', () => {
+   for (const port of PORTS) {
+     const mixin = fs.readFileSync(path.join(ROOT, port.source, 'mixin/InGameHudMixin.java'), 'utf8');
+     const meterPath = port.source.startsWith('compatibility/')
+@@ -70,9 +70,9 @@ test('saturation is a scaled one-pixel marker outside the vanilla hunger sprites
+     assert.match(mixin, /@Inject\(method = "(?:renderFood|extractFood)", at = @At\("TAIL"\), require = 1\)/);
+     assert.match(mixin, /saturationInjectionReported/);
+     assert.match(mixin, /Saturation HUD render injection executing/);
+-    assert.match(mixin, /SaturationMeter\.indicatorWidth\(saturation, i, PvPHud\.hudScale\(\)\)/);
+-    assert.match(mixin, /context\.fill\(left \+ 1, top \+ 9, left \+ 1 \+ width, top \+ 10, 0xD4C89A42\)/);
+-    assert.match(meter, /Math\.min\(7, Math\.round\(points \* 3\.5f \* scale\)\)/);
++    assert.match(mixin, /SaturationMeter\.indicatorWidth\(saturation, i\)/);
++    assert.match(mixin, /context\.fill\(left \+ 1, top \+ 7, left \+ 1 \+ width, top \+ 8, 0xB8D6A43A\)/);
++    assert.match(meter, /Math\.min\(7, Math\.round\(points \* 3\.5f\)\)/);
+     assert.doesNotMatch(mixin, /AppleSkin-style saturation cue/);
+     assert.doesNotMatch(mixin, /iconRight/);
+     assert.doesNotMatch(mixin, /bottom - fillHeight/);

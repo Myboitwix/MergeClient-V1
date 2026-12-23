@@ -14,5 +14,6 @@ contextBridge.exposeInMainWorld('merge', {
   chooseFolder: () => ipcRenderer.invoke('dialog:folder'), chooseFile: () => ipcRenderer.invoke('dialog:file'),
   search: (q, t) => ipcRenderer.invoke('modrinth:search', q, t), lookupPlayer: name => ipcRenderer.invoke('player:lookup', name), install: (id, t, v) => ipcRenderer.invoke('modrinth:install', id, t, v), toggleFile: (p, enabled, t) => ipcRenderer.invoke('file:toggle', p, enabled, t), removeFile: p => ipcRenderer.invoke('file:remove', p),
   launch: p => ipcRenderer.invoke('game:launch', p), open: url => ipcRenderer.invoke('external:open', url), pvpStatus: version => ipcRenderer.invoke('pvp:status', version), installPvpMod: () => ipcRenderer.invoke('pvp:install'), openPvpSource: () => ipcRenderer.invoke('pvp:open-source'),
-  onLog: cb => ipcRenderer.on('game:log', (_, line) => cb(line)), onClosed: cb => ipcRenderer.on('game:closed', (_, code) => cb(code))
+  onLog: cb => ipcRenderer.on('game:log', (_, line) => cb(line)), onClosed: cb => ipcRenderer.on('game:closed', (_, code) => cb(code)),
+  onAccountSelected: cb => ipcRenderer.on('accounts:selected', (_, account) => cb(account))
 });

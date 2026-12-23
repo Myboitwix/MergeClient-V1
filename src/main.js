@@ -12,12 +12,14 @@ const {
   minimumJavaForVersion,
   targetAvailability,
   shouldEnablePvpLaunch,
+  migratePvpDefault,
   requirePvpTargetAvailable
 } = require('./compatibility');
 const { defaultMinecraftDirectory } = require('./platform-paths');
 const { getArtifactRoot, findBundledPvpJar, disableManagedPvpMods, installBundledPvpMod } = require('./pvp-artifacts');
 const { isVanillaMetadata, mergeFabricMetadata } = require('./launch-metadata');
 const { collectMinecraftCrashDiagnostics } = require('./minecraft-crash-diagnostics');
+const { writeAccountsSnapshot, consumeSwitchRequest } = require('./in-game-account-bridge');
 
 let win;
 let tray = null;
@@ -177,6 +179,17 @@ function saveSettings(value) {
   fs.writeFileSync(configPath(), JSON.stringify(value, null, 2));
   return true;
 }
+
+function pollInGameAccountSwitchRequest() {
+  const settings = readSettings();
+  const gameDir = settings.gameDir || defaultGameDir();
+  const account = consumeSwitchRequest(gameDir, settings.accounts || []);
+  if (!account) return false;
+  settings.selectedAccount = account.name;
+  saveSettings(settings);
+  win?.webContents.send('accounts:selected', { name: account.name, type: account.type || 'offline' });
+  return true;
+}
 function showLauncher() {
   if (!win || win.isDestroyed()) createWindow();
   if (win.isMinimized()) win.restore();
@@ -207,8 +220,16 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 }
 app.whenReady().then(() => {
+  // Earlier builds persisted the old OFF default. Flip it ON exactly once, then respect
+  // any later choice the player makes in Settings.
+  const existingSettings = readSettings();
+  const pvpMigratedSettings = migratePvpDefault(existingSettings);
+  if (pvpMigratedSettings !== existingSettings) saveSettings(pvpMigratedSettings);
   createTray();
   createWindow();
+  pollInGameAccountSwitchRequest();
+  const accountRequestPoll = setInterval(pollInGameAccountSwitchRequest, 750);
+  accountRequestPoll.unref?.();
   // The first updater-enabled installer is installed manually once. Later releases
   // are discovered automatically from this project's public GitHub Releases page.
   if (app.isPackaged && process.platform === 'win32') {
@@ -720,6 +741,9 @@ ipcMain.handle('game:launch', async (_, payload) => {
 
   const accountName = payload.account || s.selectedAccount || 'Player';
   const account = (s.accounts || []).find(item => item.name === accountName) || { name: accountName, type: 'offline' };
+  // The in-game picker can switch the selected saved identity for the NEXT launch.
+  // Only public profile names/types cross into the game directory; Microsoft tokens stay in safeStorage.
+  writeAccountsSnapshot(gameDir, s.accounts || [account], account.name);
   const authorization = account.type === 'microsoft'
     ? await getMicrosoftAuthorization(account)
     : Authenticator.getAuth(accountName);
@@ -752,7 +776,7 @@ ipcMain.handle('game:launch', async (_, payload) => {
     try {
       fs.mkdirSync(path.dirname(activeLaunchLogPath), { recursive: true });
       const selectedMetadata = pvpEnabledMetadata(fabricLaunchMetadata, vanillaLaunchMetadata);
-      fs.writeFileSync(activeLaunchLogPath, `MergeClient launch ${new Date().toISOString()}\nGame directory: ${gameDir}\nMinecraft: ${requestedVersion}\nLaunch profile: ${launchVersion}\nProfile JSON: ${selectedMetadata?.versionJson || 'MCLC default version metadata'}\nMain class: ${selectedMetadata?.metadata?.mainClass || (pvpModEnabled ? 'Fabric profile' : 'vanilla profile')}\nFabric libraries: ${pvpModEnabled ? (selectedMetadata?.metadata?.libraries || []).filter(item => /fabric-loader/.test(item.name || '')).map(item => item.name).join(', ') : 'not required'}\nJava: ${javaRuntime.version} (${javaRuntime.executable})\nPvP target: ${target?.id || 'none'}\nPvP mod requested: ${s.enablePvpMod === true}\n` , 'utf8');
+      fs.writeFileSync(activeLaunchLogPath, `MergeClient launch ${new Date().toISOString()}\nGame directory: ${gameDir}\nMinecraft: ${requestedVersion}\nLaunch profile: ${launchVersion}\nProfile JSON: ${selectedMetadata?.versionJson || 'MCLC default version metadata'}\nMain class: ${selectedMetadata?.metadata?.mainClass || (pvpModEnabled ? 'Fabric profile' : 'vanilla profile')}\nFabric libraries: ${pvpModEnabled ? (selectedMetadata?.metadata?.libraries || []).filter(item => /fabric-loader/.test(item.name || '')).map(item => item.name).join(', ') : 'not required'}\nJava: ${javaRuntime.version} (${javaRuntime.executable})\nPvP target: ${target?.id || 'none'}\nPvP mod requested: ${s.enablePvpMod !== false}\n` , 'utf8');
     } catch { /* Continue launch even if diagnostics cannot be written. */ }
     let settled = false;
     let childProcess = null;

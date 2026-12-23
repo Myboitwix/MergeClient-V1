@@ -1,15 +1,14 @@
 {
-  "version": "1.1.10",
-  "title": "MergeClient 1.1.10",
-  "sections": [
-    {
-      "title": "Fixed",
-      "items": [
-        "Fixed the 1.21.4 potion HUD render-layer factory so status-effect icons use DrawContext\u2019s required Identifier-to-RenderLayer function.",
-        "Made a MergeClient HUD rendering failure disable only the custom HUD for the current session instead of crashing the game render loop.",
-        "Captured the current launch\u2019s Minecraft crash report and latest.log tail in MergeClient launch-latest.log when Java exits.",
-        "Kept the 1.1.9 vanilla/Fabric launch metadata repair."
-      ]
-    }
+  "version": "1.1.15",
+  "title": "MergeClient 1.1.15",
+  "date": "2026-12-23",
+  "notes": [
+    "PvP navigation section removed; MergeClient PvP now migrates to ON by default once while preserving later manual choices.",
+    "AppleSkin-style saturation prediction now previews the selected food and caps predicted saturation by resulting hunger.",
+    "Hit Color now applies the selected tint to the actual living entity outline briefly after a hit.",
+    "HUD positions are migrated away from the old top-left pile-up; new default elements stack down the left side, clear of the right-side editor controls, and remain draggable.",
+    "Keystrokes rebuilt as a conventional WASD, SPACE, LMB and RMB layout with transparent fill control.",
+    "Removed HUD Studio branding and added an in-game account selector that saves the account for the next launcher start.",
+    "Right Shift keeps the established two-column dark menu and DPI-matched font/icon rendering."
   ]
 }

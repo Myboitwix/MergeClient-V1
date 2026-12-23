@@ -50,14 +50,15 @@ final class Gfx {
 
     /** 20x20 icon centered on cx. Index follows the order of the icon sheet. */
     static void icon(GuiGraphicsExtractor c, int index, int cx, int y, int color) {
-        draw(c, Component.literal(String.valueOf((char) (0xE000 + index))).setStyle(style("icons")), cx - 10, y, color);
+        int safeIndex = Math.max(0, Math.min(25, index));
+        draw(c, Component.literal(String.valueOf((char) (0xE000 + safeIndex))).setStyle(style("icons")), cx - 10, y, color);
     }
 
     static void gear(GuiGraphicsExtractor c, int x, int y, int color) {
         draw(c, Component.literal(String.valueOf((char) 0xE100)).setStyle(style("gear")), x, y, color);
     }
 
-    /** Rounded rectangle with anti-aliased corners, rasterized at real screen resolution. */
+    /** Rounded rectangle rasterized at physical resolution and normalized equally on both axes. */
     static void round(GuiGraphicsExtractor c, int x, int y, int w, int h, int radius, int color) {
         if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
         int k = scale();
@@ -67,7 +68,7 @@ final class Gfx {
         RenderCompat.push(m);
         try {
             RenderCompat.translate(m, (float) x, (float) y, 0f);
-            RenderCompat.scale(m, 1f / k, 1f, 1f);
+            RenderCompat.scale(m, 1f / k, 1f / k, 1f);
             c.fill(0, r, pw, ph - r, color);
             int a = color >>> 24, rgb = color & 0xFFFFFF;
             for (int i = 0; i < r; i++) {

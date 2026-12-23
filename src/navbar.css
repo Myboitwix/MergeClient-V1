@@ -1,0 +1,355 @@
+@font-face {
+  font-family: Inter;
+  src: url("../game-mod/src/main/resources/assets/mergeclient_pvp/font/inter_medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url("../game-mod/src/main/resources/assets/mergeclient_pvp/font/inter_bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700 800;
+  font-display: swap;
+}
+
+body,
+body * {
+  font-family: Inter, "Segoe UI", Arial, sans-serif !important;
+}
+
+.topbar {
+  height: 68px;
+  min-height: 60px;
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto auto;
+  gap: 14px;
+  padding: 0 20px;
+}
+
+.brand {
+  min-width: 170px;
+  flex: 0 0 auto;
+}
+
+.tabs {
+  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid rgba(220, 239, 255, 0.18);
+  border-radius: 13px;
+  background: rgba(7, 24, 43, 0.78);
+  box-shadow: none;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 0;
+  min-width: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 10px 11px;
+  border-radius: 9px;
+  color: #b9c9dc;
+  font-size: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.tab::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+.tab > span {
+  margin: 0;
+  font-size: 12px;
+}
+
+.tab[data-page="play"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m10 8 6 4-6 4V8z'/%3E%3C/svg%3E");
+}
+
+.tab[data-page="mods"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='8' height='8' rx='1'/%3E%3Crect x='13' y='3' width='8' height='8' rx='1'/%3E%3Crect x='3' y='13' width='8' height='8' rx='1'/%3E%3Crect x='13' y='13' width='8' height='8' rx='1'/%3E%3C/svg%3E");
+}
+
+.tab[data-page="packs"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3 9 5-9 5-9-5 9-5z'/%3E%3Cpath d='m3 12 9 5 9-5'/%3E%3Cpath d='m3 16 9 5 9-5'/%3E%3C/svg%3E");
+}
+
+.tab[data-page="versions"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3 9 5v8l-9 5-9-5V8l9-5z'/%3E%3Cpath d='m3.3 7.8 8.7 5 8.7-5M12 13v8'/%3E%3C/svg%3E");
+}
+
+.tab[data-page="accounts"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M5 21v-2a7 7 0 0 1 14 0v2'/%3E%3C/svg%3E");
+}
+
+.tab[data-page="settings"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'/%3E%3Cpath d='m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 1.8z' transform='translate(-2 -2)'/%3E%3C/svg%3E");
+}
+
+.tab:hover,
+.tab.active {
+  background: rgba(89, 157, 221, 0.16);
+  color: #f4f9ff;
+  box-shadow: inset 0 0 0 1px rgba(181, 218, 250, 0.12);
+}
+
+.tab:hover::before {
+  transform: translateY(-1px);
+}
+
+.tab.active::after {
+  position: absolute;
+  right: 12px;
+  bottom: 3px;
+  left: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: "";
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1200px) {
+  .topbar {
+    grid-template-columns: minmax(130px, auto) minmax(0, 1fr) 34px auto;
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .brand {
+    min-width: 130px;
+  }
+
+  .tabs {
+    gap: 2px;
+  }
+
+  .tab {
+    gap: 5px;
+    padding-right: 7px;
+    padding-left: 7px;
+  }
+
+  .tab > span {
+    font-size: 11px;
+  }
+
+  .update-button {
+    max-width: 34px;
+  }
+
+  .update-button span {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .topbar {
+    grid-template-columns: minmax(120px, auto) minmax(0, 1fr) 34px auto;
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .brand {
+    min-width: 120px;
+  }
+
+  .tab {
+    gap: 6px;
+    padding-right: 7px;
+    padding-left: 7px;
+  }
+
+  .update-button {
+    max-width: 34px;
+  }
+
+  .update-button span {
+    display: none;
+  }
+}
+
+@media (max-width: 850px) {
+  .topbar {
+    grid-template-columns: minmax(120px, auto) minmax(0, 1fr) 34px auto;
+    gap: 9px;
+    padding: 0 12px;
+  }
+
+  .brand {
+    min-width: 120px;
+  }
+
+  .brand small {
+    font-size: 7px;
+    letter-spacing: 1px;
+  }
+
+  .tabs {
+    gap: 2px;
+  }
+
+  .tab {
+    padding: 8px 7px;
+  }
+
+  .tab > span {
+    display: none;
+  }
+
+  .tab.active::after {
+    right: 10px;
+    left: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    grid-template-columns: 34px minmax(0, 1fr) 34px auto;
+  }
+
+  .brand {
+    min-width: 34px;
+  }
+
+  .brand > span {
+    display: none;
+  }
+
+  .tabs {
+    min-width: 0;
+  }
+
+  .tab {
+    min-width: 34px;
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+}
+
+
+/* Keep the full window-control cluster visible on short/narrow launcher windows. */
+@media (max-width: 760px) {
+  .topbar {
+    height: 58px;
+    min-height: 58px;
+    grid-template-columns: 32px minmax(0, 1fr) 30px 64px;
+    gap: 6px;
+    padding: 0 8px;
+    overflow: hidden;
+  }
+  .brand {
+    width: 32px;
+    min-width: 32px;
+    gap: 0;
+    overflow: hidden;
+  }
+  .brand > span { display: none; }
+  .brand-mark { width: 28px; height: 28px; flex: 0 0 28px; }
+  .tabs {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 3px;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 6px 3px;
+  }
+  .tab::before { width: 16px; height: 16px; }
+  .update-button {
+    grid-column: 3;
+    width: 30px;
+    min-width: 30px;
+    max-width: 30px;
+    height: 30px;
+    padding: 0;
+    margin: 0;
+    justify-content: center;
+  }
+  .window-controls {
+    grid-column: 4;
+    width: 64px;
+    min-width: 64px;
+    flex: 0 0 64px;
+    margin: 0;
+    gap: 4px;
+    justify-content: flex-end;
+  }
+  .window-controls button {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar {
+    grid-template-columns: 26px minmax(0, 1fr) 26px 58px;
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .brand, .brand-mark { width: 26px; min-width: 26px; height: 26px; }
+  .tab { flex-basis: 29px; min-width: 29px; }
+  .update-button { grid-column: 3; width: 26px; min-width: 26px; max-width: 26px; }
+  .window-controls { grid-column: 4; width: 58px; min-width: 58px; flex-basis: 58px; gap: 3px; }
+  .window-controls button { width: 27px; min-width: 27px; flex-basis: 27px; height: 27px; }
+}
+
+
+/* Do not reserve an empty update-button column when no update is available. */
+.topbar:has(.update-button[hidden]) {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+}
+.topbar:has(.update-button[hidden]) .window-controls {
+  grid-column: 3;
+}
+
+@media (max-width: 760px) {
+  .topbar:has(.update-button[hidden]) {
+    grid-template-columns: 32px minmax(0, 1fr) 64px;
+  }
+  .topbar:has(.update-button[hidden]) .window-controls {
+    grid-column: 3;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar:has(.update-button[hidden]) {
+    grid-template-columns: 26px minmax(0, 1fr) 58px;
+  }
+  .topbar:has(.update-button[hidden]) .window-controls {
+    grid-column: 3;
+  }
+}

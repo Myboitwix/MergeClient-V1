@@ -1,0 +1,357 @@
+diff --git a/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java b/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
+--- a/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -220,7 +220,7 @@
+     }
+ 
+     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+-        double mx = event.x(), my = event.y();
++        double mx = event.x() + dx, my = event.y() + dy;
+         if (dragging != null) {
+             PvPHud.Element selected = elements().stream().filter(e -> e.id().equals(dragging)).findFirst().orElse(null);
+             if (selected == null) return true;
+diff --git a/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java b/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
+--- a/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -220,7 +220,7 @@
+     }
+ 
+     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+-        double mx = event.x(), my = event.y();
++        double mx = event.x() + dx, my = event.y() + dy;
+         if (dragging != null) {
+             PvPHud.Element selected = elements().stream().filter(e -> e.id().equals(dragging)).findFirst().orElse(null);
+             if (selected == null) return true;
+diff --git a/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java b/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
+--- a/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/HudEditorScreen.java
+@@ -220,7 +220,7 @@
+     }
+ 
+     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+-        double mx = event.x(), my = event.y();
++        double mx = event.x() + dx, my = event.y() + dy;
+         if (dragging != null) {
+             PvPHud.Element selected = elements().stream().filter(e -> e.id().equals(dragging)).findFirst().orElse(null);
+             if (selected == null) return true;
+diff --git a/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java b/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
+--- a/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -93,6 +93,8 @@
+             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
+             slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
+ 
++    private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()
++            .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();
+     private static final int[] UI_PALETTE = {
+             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
+             0xFFAD75F0, 0xFFE0B7FF, 0xFF6741A5, 0xFFF2F3F5
+@@ -596,17 +598,24 @@
+     }
+ 
+     private void drawCardDescription(DrawContext c, String description, int x, int y, int maxWidth) {
++        final float descriptionScale = 1.10f;
++        int wrapWidth = Math.max(24, (int) (maxWidth / descriptionScale));
+         String first = "", second = "";
+         for (String word : description.split("\\s+")) {
+             String next = first.isEmpty() ? word : first + " " + word;
+-            if (tw(next) <= maxWidth) {
+-                first = next;
+-            } else {
+-                second = second.isEmpty() ? word : second + " " + word;
+-            }
+-        }
+-        text(c, ellipsize(first, maxWidth), x, y, DIM, false);
+-        if (!second.isEmpty()) text(c, ellipsize(second, maxWidth), x, y + 10, DIM, false);
++            if (tw(next) <= wrapWidth) first = next;
++            else second = second.isEmpty() ? word : second + " " + word;
++        }
++        var matrices = c.getMatrices();
++        RenderCompat.push(matrices);
++        try {
++            RenderCompat.translate(matrices, x, y, 0f);
++            RenderCompat.scale(matrices, descriptionScale, descriptionScale, 1f);
++            if (!first.isEmpty()) text(c, ellipsize(first, wrapWidth), 0, 0, DIM, false);
++            if (!second.isEmpty()) text(c, ellipsize(second, wrapWidth), 0, 9, DIM, false);
++        } finally {
++            RenderCompat.pop(matrices);
++        }
+     }
+ 
+     private void drawModSettings(DrawContext c, int mx, int my) {
+@@ -649,7 +658,7 @@
+             boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
+             float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
+             rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
+-            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 126 : 145);
++            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 174 : 145);
+             text(c, ellipsize(s.label(), labelSpace), x0 + 9, y + 8, TXT, false);
+             int right = x1 - 10;
+             if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
+@@ -703,11 +712,11 @@
+ 
+     private void drawColorRow(DrawContext c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
+         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
+-        int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())
+-                ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
++        int[] pal = "ui.accent".equals(s.key()) ? THEME_ACCENTS
++                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+                 ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
+                 : MergeClientPvP.PALETTE;
+-        int size = 11, gap = 3;
++        int size = 10, gap = 3;
+         int start = right - (pal.length * (size + gap) - gap);
+         for (int i = 0; i < pal.length; i++) {
+             int sx = start + i * (size + gap), sy = y + 6;
+diff --git a/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java b/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
+--- a/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.1/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -93,6 +93,8 @@
+             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
+             slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
+ 
++    private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()
++            .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();
+     private static final int[] UI_PALETTE = {
+             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
+             0xFFAD75F0, 0xFFE0B7FF, 0xFF6741A5, 0xFFF2F3F5
+@@ -592,17 +594,24 @@
+     }
+ 
+     private void drawCardDescription(GuiGraphicsExtractor c, String description, int x, int y, int maxWidth) {
++        final float descriptionScale = 1.10f;
++        int wrapWidth = Math.max(24, (int) (maxWidth / descriptionScale));
+         String first = "", second = "";
+         for (String word : description.split("\\s+")) {
+             String next = first.isEmpty() ? word : first + " " + word;
+-            if (tw(next) <= maxWidth) {
+-                first = next;
+-            } else {
+-                second = second.isEmpty() ? word : second + " " + word;
+-            }
+-        }
+-        text(c, ellipsize(first, maxWidth), x, y, DIM, false);
+-        if (!second.isEmpty()) text(c, ellipsize(second, maxWidth), x, y + 10, DIM, false);
++            if (tw(next) <= wrapWidth) first = next;
++            else second = second.isEmpty() ? word : second + " " + word;
++        }
++        var matrices = c.pose();
++        RenderCompat.push(matrices);
++        try {
++            RenderCompat.translate(matrices, x, y, 0f);
++            RenderCompat.scale(matrices, descriptionScale, descriptionScale, 1f);
++            if (!first.isEmpty()) text(c, ellipsize(first, wrapWidth), 0, 0, DIM, false);
++            if (!second.isEmpty()) text(c, ellipsize(second, wrapWidth), 0, 9, DIM, false);
++        } finally {
++            RenderCompat.pop(matrices);
++        }
+     }
+ 
+     private void drawModSettings(GuiGraphicsExtractor c, int mx, int my) {
+@@ -645,7 +654,7 @@
+             boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
+             float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
+             rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
+-            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 126 : 145);
++            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 174 : 145);
+             text(c, ellipsize(s.label(), labelSpace), x0 + 9, y + 8, TXT, false);
+             int right = x1 - 10;
+             if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
+@@ -699,11 +708,11 @@
+ 
+     private void drawColorRow(GuiGraphicsExtractor c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
+         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
+-        int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())
+-                ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
++        int[] pal = "ui.accent".equals(s.key()) ? THEME_ACCENTS
++                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+                 ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
+                 : MergeClientPvP.PALETTE;
+-        int size = 11, gap = 3;
++        int size = 10, gap = 3;
+         int start = right - (pal.length * (size + gap) - gap);
+         for (int i = 0; i < pal.length; i++) {
+             int sx = start + i * (size + gap), sy = y + 6;
+diff --git a/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java b/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
+--- a/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.2/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -93,6 +93,8 @@
+             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
+             slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
+ 
++    private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()
++            .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();
+     private static final int[] UI_PALETTE = {
+             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
+             0xFFAD75F0, 0xFFE0B7FF, 0xFF6741A5, 0xFFF2F3F5
+@@ -609,17 +611,24 @@
+     }
+ 
+     private void drawCardDescription(GuiGraphicsExtractor c, String description, int x, int y, int maxWidth) {
++        final float descriptionScale = 1.10f;
++        int wrapWidth = Math.max(24, (int) (maxWidth / descriptionScale));
+         String first = "", second = "";
+         for (String word : description.split("\\s+")) {
+             String next = first.isEmpty() ? word : first + " " + word;
+-            if (tw(next) <= maxWidth) {
+-                first = next;
+-            } else {
+-                second = second.isEmpty() ? word : second + " " + word;
+-            }
+-        }
+-        text(c, ellipsize(first, maxWidth), x, y, DIM, false);
+-        if (!second.isEmpty()) text(c, ellipsize(second, maxWidth), x, y + 10, DIM, false);
++            if (tw(next) <= wrapWidth) first = next;
++            else second = second.isEmpty() ? word : second + " " + word;
++        }
++        var matrices = c.pose();
++        RenderCompat.push(matrices);
++        try {
++            RenderCompat.translate(matrices, x, y, 0f);
++            RenderCompat.scale(matrices, descriptionScale, descriptionScale, 1f);
++            if (!first.isEmpty()) text(c, ellipsize(first, wrapWidth), 0, 0, DIM, false);
++            if (!second.isEmpty()) text(c, ellipsize(second, wrapWidth), 0, 9, DIM, false);
++        } finally {
++            RenderCompat.pop(matrices);
++        }
+     }
+ 
+     private void drawModSettings(GuiGraphicsExtractor c, int mx, int my) {
+@@ -662,7 +671,7 @@
+             boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
+             float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
+             rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
+-            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 126 : 145);
++            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 174 : 145);
+             text(c, ellipsize(s.label(), labelSpace), x0 + 9, y + 8, TXT, false);
+             int right = x1 - 10;
+             if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
+@@ -716,11 +725,11 @@
+ 
+     private void drawColorRow(GuiGraphicsExtractor c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
+         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
+-        int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())
+-                ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
++        int[] pal = "ui.accent".equals(s.key()) ? THEME_ACCENTS
++                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+                 ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
+                 : MergeClientPvP.PALETTE;
+-        int size = 11, gap = 3;
++        int size = 10, gap = 3;
+         int start = right - (pal.length * (size + gap) - gap);
+         for (int i = 0; i < pal.length; i++) {
+             int sx = start + i * (size + gap), sy = y + 6;
+diff --git a/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java b/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
+--- a/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
++++ b/compatibility/26.3/java/com/mergeclient/pvp/MergeMenuScreen.java
+@@ -93,6 +93,8 @@
+             slider("HUD scale", "hud.scale", 25, 230, 75, 1, "%"),
+             slider("Right Shift menu scale", "ui.menu_scale", 575, 1000, 575, 10, "%"));
+ 
++    private static final int[] THEME_ACCENTS = MenuPalette.NAMES.stream()
++            .mapToInt(name -> MenuPalette.forName(name).accent()).toArray();
+     private static final int[] UI_PALETTE = {
+             0xFFB36BFF, 0xFF914DDB, 0xFFCB8DFF, 0xFF7C3AED,
+             0xFFAD75F0, 0xFFE0B7FF, 0xFF6741A5, 0xFFF2F3F5
+@@ -687,17 +689,24 @@
+     }
+ 
+     private void drawCardDescription(GuiGraphicsExtractor c, String description, int x, int y, int maxWidth) {
++        final float descriptionScale = 1.10f;
++        int wrapWidth = Math.max(24, (int) (maxWidth / descriptionScale));
+         String first = "", second = "";
+         for (String word : description.split("\\s+")) {
+             String next = first.isEmpty() ? word : first + " " + word;
+-            if (tw(next) <= maxWidth) {
+-                first = next;
+-            } else {
+-                second = second.isEmpty() ? word : second + " " + word;
+-            }
+-        }
+-        text(c, ellipsize(first, maxWidth), x, y, DIM, false);
+-        if (!second.isEmpty()) text(c, ellipsize(second, maxWidth), x, y + 10, DIM, false);
++            if (tw(next) <= wrapWidth) first = next;
++            else second = second.isEmpty() ? word : second + " " + word;
++        }
++        var matrices = c.pose();
++        RenderCompat.push(matrices);
++        try {
++            RenderCompat.translate(matrices, x, y, 0f);
++            RenderCompat.scale(matrices, descriptionScale, descriptionScale, 1f);
++            if (!first.isEmpty()) text(c, ellipsize(first, wrapWidth), 0, 0, DIM, false);
++            if (!second.isEmpty()) text(c, ellipsize(second, wrapWidth), 0, 9, DIM, false);
++        } finally {
++            RenderCompat.pop(matrices);
++        }
+     }
+ 
+     private void drawModSettings(GuiGraphicsExtractor c, int mx, int my) {
+@@ -740,7 +749,7 @@
+             boolean hover = in(mx, my, x0, y, x1 - x0, rowH) && my >= top && my < bottom;
+             float hv = an("row" + s.key() + s.label(), hover ? 1f : 0f, 16f);
+             rrBorder(c, x0, y, x1 - x0, rowH, LINE, mix(CARD, CARD_HOVER, hv));
+-            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 126 : 145);
++            int labelSpace = x1 - x0 - (s.type() == T_TOGGLE ? 52 : s.type() == T_COLOR ? 174 : 145);
+             text(c, ellipsize(s.label(), labelSpace), x0 + 9, y + 8, TXT, false);
+             int right = x1 - 10;
+             if (s.type() == T_TOGGLE) drawToggleRow(c, s, x0, y, x1 - x0, rowH, right, top, bottom);
+@@ -794,11 +803,11 @@
+ 
+     private void drawColorRow(GuiGraphicsExtractor c, Setting s, int y, int right, int mx, int my, int top, int bottom) {
+         int current = 0xFF000000 | MergeClientPvP.number(s.key(), s.def());
+-        int[] pal = "ui.accent".equals(s.key()) || "hud.keystrokes.pressed_color".equals(s.key())
+-                ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
++        int[] pal = "ui.accent".equals(s.key()) ? THEME_ACCENTS
++                : "hud.keystrokes.pressed_color".equals(s.key()) ? UI_PALETTE : "hud.keystrokes.text_color".equals(s.key())
+                 ? new int[]{0xFF777983, 0xFFA3A5B0, 0xFFD5D0DB, 0xFFFFFFFF, 0xFFFFD84A, 0xFFFF6B3D, 0xFFFF5F6D, 0xFFB36BFF}
+                 : MergeClientPvP.PALETTE;
+-        int size = 11, gap = 3;
++        int size = 10, gap = 3;
+         int start = right - (pal.length * (size + gap) - gap);
+         for (int i = 0; i < pal.length; i++) {
+             int sx = start + i * (size + gap), sy = y + 6;
+diff --git a/test/hud-editor-input-and-menu-polish.test.js b/test/hud-editor-input-and-menu-polish.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/hud-editor-input-and-menu-polish.test.js
+@@ -0,0 +1,40 @@
++'use strict';
++
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++
++const ROOT = path.resolve(__dirname, '..');
++const VERSIONS = ['26.1', '26.2', '26.3'];
++const MENU_PORTS = [
++  'game-mod/src/main/java/com/mergeclient/pvp/MergeMenuScreen.java',
++  ...VERSIONS.map(v => `compatibility/${v}/java/com/mergeclient/pvp/MergeMenuScreen.java`)
++];
++
++test('26.x HUD editor drag uses the live pointer displacement from the original press', () => {
++  for (const version of VERSIONS) {
++    const source = fs.readFileSync(path.join(ROOT, `compatibility/${version}/java/com/mergeclient/pvp/HudEditorScreen.java`), 'utf8');
++    assert.match(source, /mouseDragged\(MouseButtonEvent event, double dx, double dy\)[\s\S]{0,100}event\.x\(\)\s*\+\s*dx[\s\S]{0,40}event\.y\(\)\s*\+\s*dy/);
++    assert.match(source, /offsetX\s*=\s*\(int\)\s*mx\s*-\s*e\.x\(\)/);
++    assert.match(source, /offsetY\s*=\s*\(int\)\s*my\s*-\s*e\.y\(\)/);
++  }
++});
++
++test('accent picker exposes the twelve actual theme accents in every menu port', () => {
++  for (const file of MENU_PORTS) {
++    const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
++    assert.match(source, /THEME_ACCENTS\s*=\s*MenuPalette\.NAMES\.stream\(\)[\s\S]*MenuPalette\.forName\(name\)\.accent\(\)/);
++    assert.match(source, /"ui\.accent"\.equals\(s\.key\(\)\)\s*\?\s*THEME_ACCENTS/);
++    assert.match(source, /int size = 10, gap = 3/);
++    assert.match(source, /s\.type\(\) == T_COLOR \? 174/);
++  }
++});
++
++test('module descriptions are rendered 10 percent larger in every menu port', () => {
++  for (const file of MENU_PORTS) {
++    const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
++    assert.match(source, /descriptionScale\s*=\s*1\.10f/);
++    assert.match(source, /RenderCompat\.scale\(matrices, descriptionScale, descriptionScale, 1f\)/);
++  }
++});

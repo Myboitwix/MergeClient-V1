@@ -24,8 +24,14 @@ if %NODE_MAJOR% LSS 20 (
   goto :fail
 )
 
-echo Checking the eleven prebuilt, exact-version PvP artifacts...
+echo Checking the fourteen prebuilt, exact-version PvP artifacts...
 for %%V in (1.21.1 1.21.2 1.21.3 1.21.4 1.21.5 1.21.6 1.21.7 1.21.8 1.21.9 1.21.10 1.21.11) do (
+  if not exist "pvp-mod\variants\fabric-%%V.jar" (
+    echo ERROR: Missing pvp-mod\variants\fabric-%%V.jar. No JAR will be rebuilt or substituted.
+    goto :fail
+  )
+)
+for %%V in (26.1 26.2 26.3) do (
   if not exist "pvp-mod\variants\fabric-%%V.jar" (
     echo ERROR: Missing pvp-mod\variants\fabric-%%V.jar. No JAR will be rebuilt or substituted.
     goto :fail
@@ -64,6 +70,12 @@ if not exist "%INSTALLER%" (
   goto :fail
 )
 for %%V in (1.21.1 1.21.2 1.21.3 1.21.4 1.21.5 1.21.6 1.21.7 1.21.8 1.21.9 1.21.10 1.21.11) do (
+  if not exist "release\win-unpacked\resources\pvp-mod\variants\fabric-%%V.jar" (
+    echo ERROR: The packaged application is missing fabric-%%V.jar.
+    goto :fail
+  )
+)
+for %%V in (26.1 26.2 26.3) do (
   if not exist "release\win-unpacked\resources\pvp-mod\variants\fabric-%%V.jar" (
     echo ERROR: The packaged application is missing fabric-%%V.jar.
     goto :fail
